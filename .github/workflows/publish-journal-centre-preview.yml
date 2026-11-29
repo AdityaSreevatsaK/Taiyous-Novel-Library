@@ -1,0 +1,73 @@
+name: Publish isolated Literary Journal preview
+on:
+  push:
+    branches: [preview/journal-centre-20261129]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: journal-centre-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' && github.ref == 'refs/heads/preview/journal-centre-20261129'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck && npm test
+      - name: Build static-only design preview
+        env:
+          VITE_DESIGN_PREVIEW: 'true'
+        run: |
+          npm run build
+          python3 scripts/check_deployment_package.py
+          cp scripts/standalone-headers.txt dist/_headers
+          printf '\n/*\n  X-Robots-Tag: noindex, nofollow\n' >> dist/_headers
+          test -s dist/index.html
+          test ! -e dist/functions
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: journal-centre-preview
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: build
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' && github.ref == 'refs/heads/preview/journal-centre-20261129'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: standalone-staging
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: journal-centre-preview
+          path: preview-dist
+      - name: Deploy static assets only to the non-production preview alias
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          test "$CF_PAGES_PROJECT" = 'taiyous-personal-library'
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -s preview-dist/index.html
+          test -s preview-dist/_headers
+          test ! -e preview-dist/functions
+          mkdir -p "$RUNNER_TEMP/journal-centre-preview"
+          cp -a preview-dist/. "$RUNNER_TEMP/journal-centre-preview/"
+          cd "$RUNNER_TEMP/journal-centre-preview"
+          test ! -e functions
+          npx --yes wrangler@4 pages deploy . --project-name "$CF_PAGES_PROJECT" --branch journal-centre-preview --commit-hash "$GITHUB_SHA"
+      - name: Record isolated preview URL
+        run: echo 'https://journal-centre-preview.taiyous-personal-library.pages.dev/' >> "$GITHUB_STEP_SUMMARY"
