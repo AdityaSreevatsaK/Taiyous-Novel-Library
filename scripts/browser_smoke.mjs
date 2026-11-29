@@ -400,6 +400,16 @@ try {
     await grand.waitFor({ state: 'visible' });
     if (await page.title() !== 'TNL - Home Page') throw new Error('Home tab title is not concise');
     await page.locator('.editorial-journal').waitFor({ state: 'visible' });
+    // True horizontal centring, independent of uneven side ornaments.
+    const axes = await page.locator('.editorial-journal').evaluate(journal => {
+      const midpoint = el => { const rect = el.getBoundingClientRect(); return rect.x + rect.width / 2; };
+      const label = journal.querySelector('.editorial-journal-rule > span:nth-child(2)');
+      const title = journal.querySelector('.editorial-journal-masthead h2');
+      return { journal: midpoint(journal), title: midpoint(title),
+        label: label && getComputedStyle(label).display !== 'none' ? midpoint(label) : null };
+    });
+    if (Math.abs(axes.title - axes.journal) > 2 || (axes.label !== null && Math.abs(axes.label - axes.title) > 2))
+      throw new Error('Literary Journal centre mismatch: ' + JSON.stringify(axes));
     await page.locator('.editorial-index-row').first().waitFor();
     await page.getByText('Keep the story close.', {exact:true}).waitFor({state:'visible'});
     await page.getByText('Make room for a different world. Your chapters, notes and reading history remain where you left them.', {exact:true}).waitFor({state:'visible'});
