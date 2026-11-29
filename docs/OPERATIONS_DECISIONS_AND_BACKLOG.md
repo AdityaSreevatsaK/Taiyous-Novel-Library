@@ -1,6 +1,6 @@
 # Operations, Decisions and Backlog
 
-Last reconciled: 23 November 2026, against master commit d774b9121999c15d233b144e522fee5959305cd1 and PR #111 documentation review. Recheck live issues, workflows and code before acting; this is not live telemetry.
+Last reconciled: 29 November 2026, against base master commit 122b597873609ea5c2f0bf299bff2ee800616107. Recheck subsequent CI and deployment for the latest SHA. Recheck live issues, workflows and code before acting; this is not live telemetry.
 
 ## Operational invariants
 
@@ -32,7 +32,7 @@ Last reconciled: 23 November 2026, against master commit d774b9121999c15d233b144
 | Bulk personal-state GET | Implemented | PR #110 merged; one bulk snapshot replaces speculative per-ID GETs |
 | Legacy sidecar bootstrap | Implemented | Revision-bound, non-destructive index; old sidecars retained |
 | Revision-safe PATCH and conflict handling | Implemented | PR #110 merged; disposable HF two-browser acceptance passed |
-| Real Hugging Face hosted OAuth consent/PKCE E2E | Unverified | PR #112 now covers mock-provider browser redirects and PKCE; real hosted consent and owner account sign-in still require manual acceptance |
+| Real Hugging Face hosted OAuth consent/PKCE E2E | Owner-reported pass | Owner confirmed 29 November 2026 Incognito HF sign-in and private novel reading; isolated mock-provider browser/PKCE suite remains distinct |
 | Sync of every local preference | Not implemented by this change | Verify current code; do not promise universal sync |
 | Real-device mobile acceptance | Unverified | Synthetic viewports are not physical-device acceptance |
 | Dataset-wide independent backup and local restore drill | Local read-only capture and synthetic integrity checks delivered in this workstream; live production backup remains unverified | Independent encrypted production archive and verified restore drill required before destructive migration/deletion |
@@ -139,10 +139,10 @@ Before any destructive request, identify its exact scope: local cached EPUB, one
 
 ## Backlog and follow-up
 
-1. High: perform real-provider interactive HF consent, callback and owner-session acceptance in the user's browser. Isolated mock-provider browser checks already pass (PR #112); do not use production data for destructive tests.
-2. Medium: owner-device acceptance for mobile layout, offline launch and real reading/storage behaviour.
-3. Medium: document and verify independent production dataset backup/restore before destructive operations.
-4. Medium: reassess local-only preferences/metadata sync only if requested; do not silently expand scope.
+1. Completed by owner report, 29 November: Incognito HF sign-in and private novel access. Repeat only if real-provider login regresses.
+2. High: owner-device acceptance for mobile layout, offline launch and real reading/storage behaviour; use [manual acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md).
+3. High: independently encrypt, capture and verify a real private HF production dataset backup, then perform the local restore drill. Synthetic CI and utility implementation are already delivered.
+4. Medium: synthetic large-library stress checks exercise up to 840 progress/review records and browser offline continuity; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md). Reassess local-only preference/metadata sync only if requested.
 5. Low: continue reconciling stale historical documentation. Recheck open issues and current code before claiming an item remains open.
 
 ## Troubleshooting
