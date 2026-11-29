@@ -53,6 +53,10 @@ The two-browser acceptance did not exercise Hugging Face interactive consent/PKC
 
 The [private-data backup runbook](PRIVATE_DATA_BACKUP_AND_RECOVERY.md) covers a read-only, immutable-revision HF snapshot, byte-wise SHA-256 checks and a purely local restore drill. It contains no remote upload or deletion actions. The normal Verify workflow runs all standard-library backup/restore tests on synthetic EPUB/catalogue/personal-state fixtures, including corruption and unsafe ZIP inputs. **A green synthetic test does not prove an independently stored, restorable production backup exists.** Obtain and verify that separately before any destructive data operation.
 
+## Scale, mobile and remaining manual acceptance
+
+[Scale/mobile/recovery acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md) records the 840-synthetic-record gateway tests (pagination, bounded concurrency, migration/index, 950-record fail-closed limit, CAS races), and a separate 320-book/24-cached-EPUB mobile Chromium offline cold-start and integrity test. Both run in normal Verify, with no production credentials or private files. The real HF login was accepted by the owner on 29 November using an Incognito session and an opened private novel. Physical-device mobile checks and actual independent production archive verification are **not** replaced by simulated CI.
+
 ## Release process
 
 1. Work from a short-lived branch based on latest master.

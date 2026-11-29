@@ -1,9 +1,9 @@
 # Project State Snapshot
 
-**Verified:** 24 November 2026  
+**Verified:** 29 November 2026  
 **Repository:** AdityaSreevatsaK/Taiyous-Personal-Library  
 **Default/production branch:** master  
-**Verified master SHA:** befe35bf33b2ad86a471e9190af2b5878eac1aa8  
+**Audited base master SHA:** 122b597873609ea5c2f0bf299bff2ee800616107  
 **Production URL:** https://taiyous-personal-library.pages.dev
 
 This is a dated evidence snapshot, not live telemetry. Future agents must repeat the dynamic preflight in AGENTS.md before relying on it.
@@ -22,8 +22,8 @@ This is a dated evidence snapshot, not live telemetry. Future agents must repeat
 | Revision-safe selective PATCH and conflict handling | Implemented | PR #110 code and two-browser disposable acceptance |
 | Two isolated authenticated browser sessions against real Pages Functions + disposable HF | Implemented/tested | Run 44924684751; temporary dataset deleted |
 | Browser OAuth redirect/PKCE/callback/session with an isolated mock HF provider | Implemented and deployed via PR #112 | [Master Verify](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/45124678716), [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/45124678529) and [deployment](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/45124935580) passed on befe35bf |
-| Real Hugging Face hosted consent/PKCE token exchange E2E | Unverified | Requires the account owner's credentialed, non-destructive interactive acceptance; PR #110 deliberately excluded it |
-| Physical mobile-device acceptance | Unverified | CI uses browser viewports, not owner's physical device |
+| Real Hugging Face hosted consent/PKCE token exchange E2E | Owner-reported pass | On 29 November 2026 the owner reported successful Incognito sign-in and opening a private novel; automated mock-provider browser tests remain separate |
+| Physical mobile-device acceptance | Unverified | CI uses mobile-sized Chromium and synthetic offline assets, not the owner's physical device; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md) |
 | Independent production dataset backup/restore drill | Unverified | Read-only HF capture, integrity manifest and local drill added with synthetic tests; an actual independent production backup still needs separate verification |
 | Historical HF Spaces/staging deployment paths | Deprecated | Not current hosting/deployment instructions |
 | Universal cross-device sync for every preference/tag/custom summary | Not established | Inspect current persistence paths; PR #110 scope is progress, reviews and collections |
@@ -40,7 +40,7 @@ The two-browser test exercised real shipping Pages Functions locally over HTTPS,
 
 ## Current priority
 
-PR #112 has merged and deployed following complete Verify and CodeQL checks. Complete real-provider consent sign-in without sharing secrets, owner-device mobile/offline acceptance, and an independently stored and verified production dataset backup before any destructive migration. Synthetic recovery tests alone do not establish the last gate.
+PR #112 and #113 have merged and deployed following Verify and CodeQL. On 29 November the owner reported real HF Incognito sign-in with private novel access. The remaining owner-dependent gates are a real physical-device mobile/offline check and an independently encrypted, verified production HF dataset backup. [Synthetic scale and recovery matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md) describes the new CI tests and their limits.
 
 ## How to keep this file current
 

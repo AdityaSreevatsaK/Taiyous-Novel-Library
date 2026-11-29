@@ -59,7 +59,7 @@ For complete behaviour, see [Capabilities and offline behaviour](docs/CAPABILITI
 
 **Novel catalogue integrity:** The production code already guards imports with revision-checked commits and refuses unsafe catalogue overwrites. The web upload limit is about **70 MiB per file / 75 MiB per request**; use the separate Storage Controller for larger archives.
 
-**Personal sync:** PR #110 implements one bulk GET for progress/reviews/collections, non-destructive legacy sidecar bootstrap to `data/personal/state.json`, revision-checked selective PATCH and explicit conflict resolution. The disposable private-HF and two-browser acceptance runs passed for the merged change. Interactive HF consent/PKCE redirect remains untested by that isolated suite. Do not infer that all device-local preferences or metadata are synchronised.
+**Personal sync:** PR #110 implements one bulk GET for progress/reviews/collections, non-destructive legacy sidecar bootstrap to `data/personal/state.json`, revision-checked selective PATCH and explicit conflict resolution. The disposable private-HF and two-browser acceptance runs passed for the merged change. Interactive HF consent/PKCE redirect remains outside that isolated suite, but the owner reported successful Incognito Hugging Face sign-in and opening a private novel on 29 November 2026. Do not infer that all device-local preferences or metadata are synchronised. See [scale/mobile/recovery acceptance](docs/SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md).
 
 **Backups:** Browser storage can be cleared or evicted. Keep EPUB/ZIP backups separately. Offline storage from the historical `dev.taiyous-personal-library.pages.dev` hostname does not transfer automatically to the permanent URL.
 
