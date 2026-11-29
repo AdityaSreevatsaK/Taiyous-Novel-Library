@@ -590,3 +590,27 @@
 @media(prefers-reduced-motion:reduce){
   .editorial-home .editorial-art-book .editorial-art-hover-label {transition:none}
 }
+
+
+/* Shared Novel / Manga alignment: the journal rule and heading use the same
+ * geometric centre irrespective of the left or right decoration width. */
+.editorial-journal-rule{
+ display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ align-items:center;column-gap:12px
+}
+.editorial-journal-rule>span:first-child{grid-column:1;justify-self:start}
+.editorial-journal-rule>span:nth-child(2){grid-column:2;justify-self:center;text-align:center}
+.editorial-journal-rule>span:last-child{grid-column:3;justify-self:end}
+.editorial-journal-masthead{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);
+ align-items:center
+}
+.editorial-journal-masthead>svg:first-child{justify-self:end}
+.editorial-journal-masthead>svg:last-child{justify-self:start}
+.editorial-journal-masthead>div{min-width:0}
+@media(max-width:540px){
+ .editorial-journal-rule{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+ .editorial-journal-rule>span:nth-child(2){display:none}
+ .editorial-journal-rule>span:last-child{grid-column:2}
+ .editorial-journal-masthead{gap:9px}
+}
