@@ -206,3 +206,12 @@ Before merging a PR affecting a screen:
 No manga image pages, comics reader gestures, video playback, server-side third-party analytics, forced Shared Core migration, global cross-app SSO, new database provider, or paid API dependency. These belong to separate proposals and repositories. Never remove novel-specific behaviour to make other media apps easier.
 
 **Related:** [AI agent playbook](AI_AGENT_PLAYBOOK.md), [architecture/data](ARCHITECTURE_AND_DATA_LIFECYCLE.md), [test/release](TESTING_RELEASE_RUNBOOK.md).
+
+
+## 29 November 2026: Literary Journal axis consistency
+
+The owner identified that `COLLECTION NOTES & INDEX` and the `Literary Journal` masthead appeared visually misaligned because their original flex layouts centred the items relative to unequal left/right ornaments. Their true centres must coincide independently of the surrounding decoration.
+
+The `editorial-journal-rule` and `editorial-journal-masthead` now use symmetric three-column CSS grids, with corresponding mobile rules. The same isolated visual correction is included on the Manga Library parity branch. No reading, import, private storage, authentication or catalogue behaviour changes.
+
+Acceptance: compare the two titles' bounding-box midpoints on 1280px and 768px desktop/split-screen, verify mobile layout at 320px and 390px, and visually check all six themes. The Novel Library remains independent from the Manga runtime.
