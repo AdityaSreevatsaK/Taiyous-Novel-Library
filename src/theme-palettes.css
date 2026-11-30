@@ -70,3 +70,17 @@
 @media(max-width:600px) {
  .app-shell .topbar .theme-swatches { max-width:100%; }
 }
+
+/* Night is genuinely black, including EPUB paper. Sage is a quiet green light palette. */
+.theme-night {
+ --bg:#000;--surface:#111;--border:#393939;--text:#f0f0f0;--subtext:#aaa;
+ --pale:#1b1b1b;--surface-soft:#242424;--reader-paper:#000;
+ --accent:#bbb;--accent-ink:#111;--shadow:0 16px 50px #0008;color-scheme:dark;
+}
+.theme-sage {
+ --bg:#dce7d7;--surface:#f0f5eb;--border:#adbfaa;--text:#263d30;--subtext:#526b59;
+ --pale:#e1ebdc;--surface-soft:#cedecb;--reader-paper:#e8efe3;
+ --accent:#42724e;--accent-ink:#fff;--shadow:0 16px 50px #254b3015;color-scheme:light;
+}
+html:has(.theme-night){--library-scroll-track:#000;--library-scroll-thumb:#555;--library-scroll-hover:#888;background:#000}
+html:has(.theme-sage){--library-scroll-track:#e1ebdc;--library-scroll-thumb:#879e87;--library-scroll-hover:#526b59}
