@@ -215,3 +215,7 @@ The owner identified that `COLLECTION NOTES & INDEX` and the `Literary Journal` 
 The `editorial-journal-rule` and `editorial-journal-masthead` now use symmetric three-column CSS grids, with corresponding mobile rules. The same isolated visual correction is included on the Manga Library parity branch. No reading, import, private storage, authentication or catalogue behaviour changes.
 
 Acceptance: compare the two titles' bounding-box midpoints on 1280px and 768px desktop/split-screen, verify mobile layout at 320px and 390px, and visually check all six themes. The Novel Library remains independent from the Manga runtime.
+
+## 30 November 2026: eight palettes
+
+Night uses true black (#000000) for the reader paper and app background, with neutral near-black controls and readable text. Sage is a muted green light palette. Both are selectable on the library, details and reader surfaces, persist using new IDs, and preserve all existing IDs and the Sepia default. Browser acceptance checks theme switching, EPUB paper and contrast.
