@@ -1,6 +1,6 @@
 import type { CloudPersonalReview, CloudReadingProgress, CloudRevisionSnapshot } from './lib/cloud';
 
-export type ReaderTheme = 'light' | 'dark' | 'sepia' | 'midnight' | 'ocean' | 'plum';
+export type ReaderTheme = 'light' | 'dark' | 'sepia' | 'midnight' | 'ocean' | 'plum' | 'night' | 'sage';
 import type { PublicationStatus } from './lib/publication-status';
 export type FontChoice = 'literary' | 'classic' | 'georgia' | 'sans' | 'clear';
 
