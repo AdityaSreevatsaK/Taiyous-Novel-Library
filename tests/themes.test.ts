@@ -3,10 +3,10 @@ import { DEFAULT_SETTINGS } from '../src/types';
 import { THEME_IDS, THEME_OPTIONS, isReaderTheme, nextReaderTheme, themeById } from '../src/lib/themes';
 import { readSettings, writeSettings } from '../src/lib/storage';
 
-describe('six one-tap reader palettes', () => {
+describe('eight one-tap reader palettes', () => {
   it('has unique, valid, complete themes and EPUB paper/ink values', () => {
-    expect(THEME_IDS).toEqual(['sepia', 'light', 'dark', 'midnight', 'ocean', 'plum']);
-    expect(new Set(THEME_IDS).size).toBe(6);
+    expect(THEME_IDS).toEqual(['sepia', 'light', 'dark', 'midnight', 'ocean', 'plum', 'night', 'sage']);
+    expect(new Set(THEME_IDS).size).toBe(8);
     for (const theme of THEME_OPTIONS) {
       expect(isReaderTheme(theme.id)).toBe(true);
       expect(theme.name.length).toBeGreaterThan(2);
@@ -16,10 +16,11 @@ describe('six one-tap reader palettes', () => {
       expect(themeById(theme.id)).toBe(theme);
     }
     expect(isReaderTheme('jade')).toBe(false);
+    expect(themeById('night').paper).toBe('#000000');
     expect(isReaderTheme(null)).toBe(false);
     expect(isReaderTheme('__proto__')).toBe(false);
   });
-  it('cycles through all six choices and returns to original', () => {
+  it('cycles through all eight choices and returns to original', () => {
     let theme = DEFAULT_SETTINGS.theme;
     const visited = [];
     for (let i = 0; i < THEME_IDS.length; i++) {
