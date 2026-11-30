@@ -19,6 +19,8 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   { id: 'midnight', name: 'Midnight', swatch: '#12213b', foreground: '#e7edf9', paper: '#12213b', ink: '#e8effa', muted: '#b6c4da' },
   { id: 'ocean', name: 'Ocean', swatch: '#dcecf6', foreground: '#244464', paper: '#e8f3fb', ink: '#244464', muted: '#58738c' },
   { id: 'plum', name: 'Plum', swatch: '#332638', foreground: '#f5e7f2', paper: '#302536', ink: '#f2e9f4', muted: '#c2aac6' },
+  { id: 'night', name: 'Night', swatch: '#000000', foreground: '#f0f0f0', paper: '#000000', ink: '#dcdcdc', muted: '#aaaaaa' },
+  { id: 'sage', name: 'Sage', swatch: '#dce7d7', foreground: '#263d30', paper: '#e8efe3', ink: '#293d32', muted: '#526b59' },
 ] as const;
 
 export const THEME_IDS: readonly ReaderTheme[] = THEME_OPTIONS.map(option => option.id);
