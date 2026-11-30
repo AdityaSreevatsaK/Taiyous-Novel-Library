@@ -55,7 +55,7 @@ export default function App() {
   useEffect(() => {
     const icon = document.getElementById('taiyou-favicon') as HTMLLinkElement | null;
     if (!icon) return;
-    const light = settings.theme === 'light' || settings.theme === 'ocean' || settings.theme === 'sepia';
+    const light = settings.theme === 'light' || settings.theme === 'ocean' || settings.theme === 'sepia' || settings.theme === 'sage';
     icon.href = light ? '/branding/favicon-transparent-light.svg' : '/branding/favicon-transparent-dark.svg';
   }, [settings.theme]);
 

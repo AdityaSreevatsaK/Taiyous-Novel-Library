@@ -48,7 +48,7 @@ function applyAppearance(rendition: any, settings: ReaderSettings) {
   const current = themeById(settings.theme);
   const tone = { foreground: current.ink, background: current.paper, muted: current.muted };
   // Pure white/black, at full opacity, gives the dividers maximum contrast.
-  const ruleInk = ['dark', 'midnight', 'plum'].includes(settings.theme) ? '#ffffff' : '#000000';
+  const ruleInk = ['dark', 'midnight', 'plum', 'night'].includes(settings.theme) ? '#ffffff' : '#000000';
   const font = FONTS[settings.font] || FONTS.literary;
   // EPUB content is rendered inside an iframe. Its width and internal padding
   // must be controlled here: the app's ordinary CSS cannot style that document.

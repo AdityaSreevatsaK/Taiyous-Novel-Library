@@ -146,12 +146,12 @@ try {
     if (!(await page.locator('link#taiyou-favicon').getAttribute('href'))?.includes('favicon-transparent-light.svg')) {
       throw new Error('Favicon does not match current light reading theme');
     }
-    // Six palette swatches change the entire app in ONE click, and persist.
-    const palettes = ['Sepia', 'Paper', 'Charcoal', 'Midnight', 'Ocean', 'Plum'];
+    // Eight palette swatches change the entire app in ONE click, and persist.
+    const palettes = ['Sepia', 'Paper', 'Charcoal', 'Midnight', 'Ocean', 'Plum', 'Night', 'Sage'];
     for (const name of palettes) {
       await page.getByRole('button', { name: 'Use ' + name + ' theme' }).click();
       const id = { Sepia: 'sepia', Paper: 'light', Charcoal: 'dark',
-        Midnight: 'midnight', Ocean: 'ocean', Plum: 'plum' }[name];
+        Midnight: 'midnight', Ocean: 'ocean', Plum: 'plum', Night: 'night', Sage: 'sage' }[name];
       await page.locator('.app-shell.theme-' + id).waitFor({ state: 'visible' });
       // One cloud icon. Simulate the alternate state without a cloud login.
       const iconState = await page.evaluate(() => {
@@ -187,9 +187,9 @@ try {
          iconState.dotSize.height!==6||iconState.contrast<4.5) {
         throw new Error('Two-state cloud icon not readable in '+name+': '+JSON.stringify(iconState));
       }
-      const expectedLogo = ['Sepia','Paper','Ocean'].includes(name) ? 'sun-light.webp' : 'sun-dark.webp';
+      const expectedLogo = ['Sepia','Paper','Ocean','Sage'].includes(name) ? 'sun-light.webp' : 'sun-dark.webp';
       await page.locator('.taiyou-brand-mark[src$="' + expectedLogo + '"]').waitFor();
-      const expectedFavicon = ['Sepia','Paper','Ocean'].includes(name) ? 'favicon-transparent-light.svg' : 'favicon-transparent-dark.svg';
+      const expectedFavicon = ['Sepia','Paper','Ocean','Sage'].includes(name) ? 'favicon-transparent-light.svg' : 'favicon-transparent-dark.svg';
       if (!(await page.locator('link#taiyou-favicon').getAttribute('href'))?.includes(expectedFavicon)) {
         throw new Error('Favicon did not update with selected theme: ' + name);
       }
@@ -198,7 +198,7 @@ try {
       }
     }
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('.app-shell.theme-plum').waitFor({ state: 'visible' });
+    await page.locator('.app-shell.theme-sage').waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Use Sepia theme' }).click();
     await page.locator('.app-shell.theme-sepia').waitFor({ state: 'visible' });
     // Local private analytics must be usable and switchable without a server.
@@ -1803,7 +1803,7 @@ try {
           measuredRangeBottom: range.getBoundingClientRect().bottom,
         };
       });
-      const expectedInk = ['dark', 'midnight', 'plum'].includes(theme)
+      const expectedInk = ['dark', 'midnight', 'plum', 'night'].includes(theme)
         ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)';
       if (!found || found.headerColour === found.paperColour ||
           found.chapterColour === found.paperColour ||
@@ -1823,13 +1823,13 @@ try {
     if (!initialReaderTheme) throw new Error('Missing active reader theme');
     await verifyChapterSeparators(initialReaderTheme);
     for (const [themeName, themeId] of [['Plum', 'plum'], ['Paper', 'light'], ['Ocean', 'ocean'],
-      ['Charcoal', 'dark'], ['Midnight', 'midnight'], ['Sepia', 'sepia']]) {
+      ['Charcoal', 'dark'], ['Midnight', 'midnight'], ['Night','night'], ['Sage','sage'], ['Sepia', 'sepia']]) {
       await page.getByRole('button', { name:/Choose colour theme, currently/ }).click();
       await page.getByRole('button', { name:'Use ' + themeName + ' theme' }).click();
       await page.locator('.reader-shell.theme-' + themeId).waitFor();
       // Reader appearance propagates to the independently styled EPUB iframe
       // in a React effect; wait for the new ink rather than racing that effect.
-      const expected = ['dark', 'midnight', 'plum'].includes(themeId)
+      const expected = ['dark', 'midnight', 'plum', 'night'].includes(themeId)
         ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)';
       await page.waitForFunction(ink => {
         const iframe = document.querySelector('.reader-page iframe');
@@ -1837,6 +1837,10 @@ try {
         return !!heading && iframe.contentWindow.getComputedStyle(heading).borderBottomColor === ink;
       }, expected);
       await verifyChapterSeparators(themeId);
+      if (themeId === 'night') {
+        const paper = await page.locator('.reader-page iframe').evaluate(frame => frame.contentWindow.getComputedStyle(frame.contentDocument.body).backgroundColor);
+        if (paper !== 'rgb(0, 0, 0)') throw new Error('Night EPUB paper is not true black: '+paper);
+      }
     }
     await chapterJump.click();
     await page.getByRole('dialog', { name: 'Choose chapter' })
@@ -2332,7 +2336,7 @@ try {
         await adminPage.evaluate(()=>{
           const app=document.querySelector('.app-shell');
           if(!app)throw new Error('App shell missing');
-          for(const name of ['theme-sepia','theme-light','theme-dark','theme-midnight','theme-ocean','theme-plum'])
+          for(const name of ['theme-sepia','theme-light','theme-dark','theme-midnight','theme-ocean','theme-plum','theme-night','theme-sage'])
             app.classList.remove(name);
           app.classList.add('theme-plum');
         });

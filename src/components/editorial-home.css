@@ -614,3 +614,6 @@
  .editorial-journal-rule>span:last-child{grid-column:2}
  .editorial-journal-masthead{gap:9px}
 }
+
+.theme-night .editorial-home{--journal-row-hover:#242424;--journal-row-stripe:#bbb}
+.theme-sage .editorial-home{--journal-row-hover:#d2e3ce;--journal-row-stripe:#42724e}
