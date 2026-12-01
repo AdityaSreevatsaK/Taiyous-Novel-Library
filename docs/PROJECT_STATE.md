@@ -1,9 +1,9 @@
 # Project State Snapshot
 
-**Verified:** 29 November 2026  
+**Verified baseline:** 2 December 2026  
 **Repository:** AdityaSreevatsaK/Taiyous-Personal-Library  
 **Default/production branch:** master  
-**Audited base master SHA:** 122b597873609ea5c2f0bf299bff2ee800616107  
+**Audited base master SHA:** 818d022ade105c778edfd4a16a85530efe5d2c75  
 **Production URL:** https://taiyous-personal-library.pages.dev
 
 This is a dated evidence snapshot, not live telemetry. Future agents must repeat the dynamic preflight in AGENTS.md before relying on it.
@@ -26,7 +26,7 @@ This is a dated evidence snapshot, not live telemetry. Future agents must repeat
 | Physical mobile-device acceptance | Unverified | CI uses mobile-sized Chromium and synthetic offline assets, not the owner's physical device; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md) |
 | Independent production dataset backup/restore drill | Unverified | Read-only HF capture, integrity manifest and local drill added with synthetic tests; an actual independent production backup still needs separate verification |
 | Historical HF Spaces/staging deployment paths | Deprecated | Not current hosting/deployment instructions |
-| Cross-device personal tags and custom summaries | Implemented in source; production acceptance pending | Optional fields in revisioned private notes; legacy annotations preserved, device preferences remain local |
+| Cross-device personal tags and custom summaries | Implemented and deployment workflow passed; physical-device production acceptance pending | Optional fields in revisioned private notes; legacy annotations preserved, device preferences remain local |
 
 ## PR #110 release evidence
 
@@ -37,6 +37,10 @@ PR #110 merged 21 November 2026 at 16:43 UTC. Its merge SHA is `d774b9121999c15d
 - Two-browser Pages/HF acceptance: https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44924684751
 
 The two-browser test exercised real shipping Pages Functions locally over HTTPS, two separate encrypted HttpOnly sessions, a disposable private HF dataset, offline edits/reconnect, competing revisions, explicit conflict approval and second-browser recovery. It did not exercise interactive HF consent/PKCE. The test dataset was deleted.
+
+## PR #117 baseline release evidence
+
+At the 2 December 2026 preflight, master was `818d022ade105c778edfd4a16a85530efe5d2c75`. GitHub recorded successful [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719305553), [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719305308), [auto-deploy](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719822029) and [Deploy Application](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719853881) runs for that exact SHA. This is workflow evidence, not a credentialed production or physical-device acceptance test.
 
 ## Current priority
 

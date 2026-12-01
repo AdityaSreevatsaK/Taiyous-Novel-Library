@@ -88,7 +88,7 @@ Always inspect the imports and newest code before asserting a component's owners
 ## 5. Rules for user-facing changes
 
 - Follow [UX behaviour contract](UX_BEHAVIOUR_CONTRACT.md). It records approved layouts and exact prior regressions.
-- Preserve the eight navigation destinations, the approved Sun brand, six themes, theme-specific contrast, mobile defaults, reader right-hand controls, and the bottom Previous / chapter picker / Next navigation.
+- Preserve the eight navigation destinations, the approved Sun brand, eight themes, theme-specific contrast, mobile defaults, reader right-hand controls, and the bottom Previous / chapter picker / Next navigation.
 - Make functionality visible. A selected collection must have a real **Remove** action, not an ambiguous **Added** button.
 - Prefer small themed app-owned dialogs and stacked toasts over browser-native confirmation boxes and giant overlays.
 - Existing imported genres and personal tags appear identically, alphabetically; the novel page is **add-only** for personal tags. Removal is in Master Controls, not via an accidental cross.

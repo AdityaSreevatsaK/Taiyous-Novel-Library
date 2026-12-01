@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../src/types';
 import { THEME_IDS, THEME_OPTIONS, isReaderTheme, nextReaderTheme, themeById } from '../src/lib/themes';
@@ -61,5 +62,54 @@ describe('persisted settings retain new themes without changing other preference
     expect(readSettings().theme).toBe('sepia');
     writeSettings({ ...DEFAULT_SETTINGS, theme: 'midnight' });
     expect(readSettings().theme).toBe('midnight');
+  });
+});
+
+// WCAG 2.2 relative luminance and contrast, including short CSS hex colours.
+function luminance(hex: string): number {
+  const raw = hex.slice(1);
+  const rgb = raw.length === 3 ? raw.split('').map(c => c + c).join('') : raw;
+  const channels = [0, 2, 4].map(i => parseInt(rgb.slice(i, i + 2), 16) / 255)
+    .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+}
+function contrast(a: string, b: string): number {
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+describe('semantic theme accessibility and documentation', () => {
+  it('meets AA normal-text contrast for reader and swatch tokens', () => {
+    for (const theme of THEME_OPTIONS) {
+      for (const [fg, bg] of [[theme.ink, theme.paper], [theme.muted, theme.paper], [theme.foreground, theme.swatch]]) {
+        expect(contrast(fg, bg), theme.id + ': ' + fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+  it('meets AA for primary and secondary text on shared palette surfaces', () => {
+    const css = readFileSync(new URL('../src/theme-palettes.css', import.meta.url), 'utf8');
+    for (const id of THEME_IDS) {
+      const block = css.match(new RegExp('\\.theme-' + id + '\\s*\\{([^}]+)\\}'))?.[1];
+      expect(block, id).toBeTruthy();
+      const tokens = Object.fromEntries(Array.from(block!.matchAll(/--([\\w-]+):\\s*(#[\\da-f]{3,6})(?=[;\\s}])/gi), m => [m[1], m[2]]));
+      for (const fg of ['text', 'subtext']) {
+        for (const bg of ['bg', 'surface', 'pale', 'surface-soft', 'reader-paper']) {
+          expect(tokens[fg], id + ': ' + fg).toBeTruthy();
+          expect(tokens[bg], id + ': ' + bg).toBeTruthy();
+          expect(contrast(tokens[fg], tokens[bg]), id + ': ' + fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      expect(contrast(tokens['accent-ink'], tokens.accent), id + ': accent text').toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('keeps README and the UX contract aligned with stored theme IDs', () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const ux = readFileSync(new URL('../docs/UX_BEHAVIOUR_CONTRACT.md', import.meta.url), 'utf8');
+    const row = readme.split('\n').find(line => line.startsWith('- **Reading:**'));
+    expect(row).toBeTruthy();
+    const documented = ux.split('### Themes and typography')[1].split('The app must preserve')[0];
+    const ids = Array.from(documented.matchAll(/\\| \`([a-z]+)\` \\|/g), m => m[1]);
+    expect(ids).toEqual(THEME_IDS);
+    for (const theme of THEME_OPTIONS) expect(row).toContain(theme.name);
   });
 });

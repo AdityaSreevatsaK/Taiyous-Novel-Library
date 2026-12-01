@@ -70,6 +70,18 @@ The [private-data backup runbook](PRIVATE_DATA_BACKUP_AND_RECOVERY.md) covers a 
 
 Never force-push, bypass checks or create one-shot release workflows. Do not publish a version tag/GitHub Release without explicit owner approval.
 
+## Sync, storage and security change self-review
+
+Before merging a PR touching private state, storage, recovery or security, record in its description:
+
+- Data-loss and partial-failure paths; immutable identity, CAS and legacy-client invariants.
+- Offline/reconnection and competing-edit behaviour, including what remains pending or conflicted.
+- Migration and rollback compatibility, independent backup requirement and whether production data would be changed.
+- Exact PR head SHA and required Verify/CodeQL results; after merge, record the separate master SHA, deployment job and manual acceptance status.
+- Evidence gaps (physical devices, real provider, private backup) and any separate owner approval required.
+
+This is a recorded self-review, not a substitute for required checks or an independent review when available.
+
 ## High-risk operation boundaries
 
 Routine code/documentation PRs and verified deployments are pre-authorised. This does not authorise production HF dataset/catalogue/sidecar mutation or migration, bulk source EPUB/cover deletion, OAuth/Owner permission changes, publication of private data, release tags/GitHub Releases or sibling-repository changes. Obtain explicit approval, verify independent backup and test in non-production first.

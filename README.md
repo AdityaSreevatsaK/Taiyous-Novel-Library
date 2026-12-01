@@ -37,7 +37,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 
 - **Library:** responsive bookshelf, alphabetic browsing, global/advanced search, imported and personal tags, independent named collections, and a **Trying out** shelf.
 - **Novel details:** synopsis, chapter list and jump-to-chapter, progress, optional private-dataset covers, 1–10 ratings, comments and source metadata. Personal synopsis and tag edits require confirmation.
-- **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, six themes (Sepia, Paper, Charcoal, Midnight, Ocean and Plum), typography and reading-width controls.
+- **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, eight themes (Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage), typography and reading-width controls. Font stacks use locally installed or system fonts without third-party font requests.
 - **Files:** import EPUB or supported novel ZIP files; download EPUBs and original ZIPs where available.
 - **Offline:** installable PWA, local bookshelf management and **Save all offline**. A downloaded EPUB can be removed with ordinary confirmation only after the hosted replacement is verified.
 - **Private cloud:** Hugging Face OAuth for novel imports, covers, reading progress, personal reviews and collections. Personal tags and custom summaries use the same revision-safe private notes sync; reader settings remain device-local.
