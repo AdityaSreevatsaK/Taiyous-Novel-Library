@@ -91,7 +91,7 @@ describe('semantic theme accessibility and documentation', () => {
     for (const id of THEME_IDS) {
       const block = css.match(new RegExp('\\.theme-' + id + '\\s*\\{([^}]+)\\}'))?.[1];
       expect(block, id).toBeTruthy();
-      const tokens = Object.fromEntries(Array.from(block!.matchAll(/--([\\w-]+):\\s*(#[\\da-f]{3,6})(?=[;\\s}])/gi), m => [m[1], m[2]]));
+      const tokens = Object.fromEntries(Array.from(block!.matchAll(/--([\w-]+):\s*(#[\da-f]{3,6})(?=[;\s}])/gi), m => [m[1], m[2]]));
       for (const fg of ['text', 'subtext']) {
         for (const bg of ['bg', 'surface', 'pale', 'surface-soft', 'reader-paper']) {
           expect(tokens[fg], id + ': ' + fg).toBeTruthy();
@@ -108,7 +108,7 @@ describe('semantic theme accessibility and documentation', () => {
     const row = readme.split('\n').find(line => line.startsWith('- **Reading:**'));
     expect(row).toBeTruthy();
     const documented = ux.split('### Themes and typography')[1].split('The app must preserve')[0];
-    const ids = Array.from(documented.matchAll(/\\| \`([a-z]+)\` \\|/g), m => m[1]);
+    const ids = Array.from(documented.matchAll(/\| `([a-z]+)` \|/g), m => m[1]);
     expect(ids).toEqual(THEME_IDS);
     for (const theme of THEME_OPTIONS) expect(row).toContain(theme.name);
   });
