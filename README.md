@@ -40,7 +40,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 - **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, six themes (Sepia, Paper, Charcoal, Midnight, Ocean and Plum), typography and reading-width controls.
 - **Files:** import EPUB or supported novel ZIP files; download EPUBs and original ZIPs where available.
 - **Offline:** installable PWA, local bookshelf management and **Save all offline**. A downloaded EPUB can be removed with ordinary confirmation only after the hosted replacement is verified.
-- **Private cloud:** Hugging Face OAuth for novel imports, covers, reading progress, personal reviews and collections. Personal tags, custom summaries and reader settings remain device-local.
+- **Private cloud:** Hugging Face OAuth for novel imports, covers, reading progress, personal reviews and collections. Personal tags and custom summaries use the same revision-safe private notes sync; reader settings remain device-local.
 
 For complete behaviour, see [Capabilities and offline behaviour](docs/CAPABILITIES.md). A migration converted **89 existing novel folders** to human-readable names while preserving their IDs and personal sidecar paths. The live library can contain more novels than that historical migration count. See [migration compatibility sign-off](docs/READABLE_FOLDER_MIGRATION_SIGNOFF_2026-11-14.md).
 

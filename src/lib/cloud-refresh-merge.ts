@@ -19,19 +19,14 @@ export function reconcileCompletedCloudRefresh(
   const reviewFields = [
     'personalRating', 'personalReview', 'personalReviewUpdatedAt',
     'pendingReviewSync', 'shelfStatus', 'reviewCloudRevision', 'reviewSyncConflict',
+    'personalTags', 'userDescription', 'reviewMetadataSynced',
   ] as const;
 
   const checked = refreshed.flatMap(book => {
     const current = liveById.get(book.id);
     // An in-progress local deletion must not be undone by an older refresh.
     if (!current) return [];
-    const merged: LibraryBook = {
-      ...book,
-      // Personal-only fields are never supplied by the authoritative HF
-      // catalogue and may be edited while remote notes are loading.
-      personalTags: current.personalTags,
-      userDescription: current.userDescription,
-    };
+    const merged: LibraryBook = { ...book };
     const previous = initialById.get(book.id);
     // On a long refresh, the most recent LOCAL edit wins regardless of another
     // device's wall clock. The remote revision is retained for explicit CAS.
@@ -45,7 +40,9 @@ export function reconcileCompletedCloudRefresh(
        current.pendingReviewSync !== previous.pendingReviewSync ||
        current.personalRating !== previous.personalRating ||
        current.personalReview !== previous.personalReview ||
-       current.shelfStatus !== previous.shelfStatus);
+       current.shelfStatus !== previous.shelfStatus ||
+       JSON.stringify(current.personalTags ?? []) !== JSON.stringify(previous.personalTags ?? []) ||
+       current.userDescription !== previous.userDescription);
     // The provider's observed revision is authoritative across devices.
     // A different device can have an earlier wall clock; do not resurrect
     // an obsolete, fully-synchronised local value just because its timestamp

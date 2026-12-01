@@ -23,6 +23,70 @@ const progress = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('revision-aware progress and review sync', () => {
+  it('publishes previously device-only tags even when an absent cloud review was already observed', async () => {
+    const fetchMock = vi.fn(async (_url: unknown, opts?: RequestInit) => {
+      const body = JSON.parse(String(opts?.body));
+      expect(body.baseRevision).toBeNull();
+      return new Response(JSON.stringify({ value: body.value, revision: savedRevision }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await syncReviewRecord('owner/private', session, bookId,
+      localBook({ personalTags: ['Cheats'], reviewCloudRevision: null, pendingReviewSync: false }),
+      { value: null, revision: null });
+    expect(result.personalTags).toEqual(['Cheats']);
+    expect(result.reviewMetadataSynced).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('uploads legacy device tags without overwriting an existing cloud rating or comments', async () => {
+    const remote = { version: 1 as const, bookId, rating: 8, comments: 'Existing cloud review', updatedAt: 100 };
+    const calls: Array<{method: string; body?: any}> = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, opts?: RequestInit) => {
+      const body = opts?.body ? JSON.parse(String(opts.body)) : undefined;
+      calls.push({ method: opts?.method || 'GET', body });
+      return new Response(JSON.stringify({ value: body?.value ?? remote, revision: body ? savedRevision : newer }));
+    }));
+    const uploaded = await syncReviewRecord('owner/private', session, bookId, localBook({ personalTags: ['Cheats'] }));
+    expect(uploaded.personalRating).toBe(8);
+    expect(uploaded.personalReview).toBe('Existing cloud review');
+    expect(uploaded.personalTags).toEqual(['Cheats']);
+    expect(uploaded.reviewMetadataSynced).toBe(true);
+    expect(calls[1].body.baseRevision).toBe(newer);
+    const freshDevice = await syncReviewRecord('owner/private', session, bookId, localBook(),
+      { value: calls[1].body.value, revision: savedRevision });
+    expect(freshDevice.personalTags).toEqual(['Cheats']);
+    expect(freshDevice.personalRating).toBe(8);
+  });
+
+  it('preserves tags from both legacy devices and flags competing summaries', async () => {
+    const remote = { version: 1 as const, bookId, rating: null, comments: '', updatedAt: 100,
+      personalTags: ['Adventure'], userDescription: 'Cloud summary' };
+    const fetchMock = vi.fn(async (_url: unknown, opts?: RequestInit) => {
+      const body = opts?.body ? JSON.parse(String(opts.body)) : undefined;
+      return new Response(JSON.stringify({ value: body?.value ?? remote, revision: body ? savedRevision : newer }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const merged = await syncReviewRecord('owner/private', session, bookId, localBook({ personalTags: ['Cheats'] }));
+    expect(merged.personalTags).toEqual(['Adventure', 'Cheats']);
+    expect(merged.userDescription).toBe('Cloud summary');
+    fetchMock.mockClear();
+    const conflict = await syncReviewRecord('owner/private', session, bookId,
+      localBook({ personalTags: ['Cheats'], userDescription: 'Device summary' }));
+    expect(conflict.userDescription).toBe('Device summary');
+    expect(conflict.reviewSyncConflict?.value?.userDescription).toBe('Cloud summary');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('adopts a confirmed tag removal on another device without re-adding it', async () => {
+    const remote = { version: 1 as const, bookId, rating: null, comments: '', updatedAt: 100,
+      personalTags: [], userDescription: '' };
+    const result = await syncReviewRecord('owner/private', session, bookId,
+      localBook({ personalTags: ['Cheats'], reviewMetadataSynced: true, reviewCloudRevision: first }),
+      { value: remote, revision: newer });
+    expect(result.personalTags).toEqual([]);
+    expect(result.reviewCloudRevision).toBe(newer);
+  });
+
   it('preserves local progress and the competing cloud copy despite remote clock skew', async () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: unknown, opts?: RequestInit) => {

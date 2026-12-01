@@ -93,6 +93,8 @@ The precise responsive positions may evolve, but **the order and visibility of t
 
 ### Tags and genres
 
+- Personal tags and summary overrides sync privately for hosted novels via HF OAuth; offline changes stay pending. Returning to an open app refreshes cloud state, and conflicts require explicit cloud/device selection.
+
 - Imported genres (`sourceTags`) and added personal tags (`personalTags`) appear as **identically styled browse-only chips** on the novel details page. No cross/remove button on the chips, and no visual distinction encouraging accidental deletion.
 - The visible merged list is **always A–Z**, case-insensitive, with numeric-aware natural order, and must reorder **immediately** after a tag is added and again after successful save.
 - Users may **add** personal tags on the detail page using an input, existing-tag suggestions and a confirmation prompt; tag removal belongs to **Master Controls**.

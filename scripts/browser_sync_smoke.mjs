@@ -95,7 +95,7 @@ async function attachMock(context, connected = () => true) {
           conflict: true, revision: previous.revision, value: previous.value,
           error: 'Another device changed this record',
         });
-        const next = { value: body.value, revision: revisionIndex.toString(16).padStart(1, '0').repeat(64) };
+        const next = { value: body.value, revision: revisionIndex.toString(16).padStart(64, '0') };
         revisionIndex += 1;
         cloud.set(body.path, next);
         writes.push({ path: body.path, value: body.value, baseRevision: body.baseRevision });
@@ -195,7 +195,7 @@ try {
     'Offline review was lost on first cloud refresh');
 
   const progressRow = pageA.locator('.sync-conflict-item').filter({hasText: 'Reading position: Sync Regression Novel'});
-  const reviewRow = pageA.locator('.sync-conflict-item').filter({hasText: 'Rating, comments or Trying shelf'});
+  const reviewRow = pageA.locator('.sync-conflict-item').filter({hasText: 'Personal annotations or Trying shelf'});
   const collectionRow = pageA.locator('.sync-conflict-item').filter({hasText: 'Reading collections'});
   assert(await progressRow.count() === 1, 'Missing reading progress conflict');
   assert(await reviewRow.count() === 1, 'Missing personal review conflict');
@@ -279,8 +279,37 @@ try {
   assert(persisted.progress === 80 && persisted.personalRating === 6,
     'Second device did not load the chosen progress and review');
   assert(persisted.shelfStatus === 'trying', 'Trying shelf status was not synchronised');
+  // Reproduce the owner-reported desktop/mobile discrepancy using actual
+  // tag and synopsis controls, not a direct edit to the browser database.
+  const detailsUrl = base + '/novels/sync-regression-novel';
+  await pageA.goto(detailsUrl, {waitUntil: 'domcontentloaded'});
+  await pageA.getByRole('heading', {name: book.title, exact: true}).waitFor({timeout: 25000});
+  await pageA.getByRole('textbox', {name: 'New personal tag'}).fill('Cheats');
+  await pageA.getByRole('button', {name: 'Add tag', exact: true}).click();
+  await pageA.getByRole('button', {name: 'Review & save tags'}).click();
+  await pageA.getByRole('dialog', {name: 'Save tag additions?'}).getByRole('button', {name: 'Save tags'}).click();
+  await pageA.getByText('Your tags are saved', {exact: true}).waitFor({timeout: 25000});
+  assert(cloud.get(reviewPath).value.personalTags?.includes('Cheats'), 'Desktop tag never reached cloud notes');
+  assert(cloud.get(reviewPath).value.rating === 6, 'Tag edit overwrote the existing rating');
+
+  await pageA.getByRole('button', {name: 'Edit summary'}).click();
+  await pageA.locator('#summary-editor').fill('Synthetic synced synopsis');
+  await pageA.getByRole('button', {name: 'Save summary'}).click();
+  await pageA.getByRole('dialog', {name: 'Save revised synopsis?'}).getByRole('button', {name: 'Save synopsis'}).click();
+  await pageA.getByText('Synthetic synced synopsis', {exact: true}).waitFor({timeout: 25000});
+  assert(cloud.get(reviewPath).value.userDescription === 'Synthetic synced synopsis', 'Desktop synopsis never reached cloud notes');
+  assert(cloud.get(reviewPath).value.personalTags.includes('Cheats'), 'Synopsis edit removed the existing tag');
+
+  // A position in chapter two of a long novel can still round to zero percent.
+  cloud.set(progressPath, {value: {...progress(0, 1_400_000), currentChapter: 'Chapter 2',
+    currentChapterIndex: 1, currentChapterNumber: 2}, revision: rev('f')});
+  await pageB.goto(detailsUrl, {waitUntil: 'domcontentloaded'});
+  await pageB.locator('.details-hero-tags').getByRole('button', {name: 'Browse novels tagged Cheats'}).waitFor({timeout: 25000});
+  await pageB.getByText('Synthetic synced synopsis', {exact: true}).waitFor({timeout: 25000});
+  await pageB.getByRole('link', {name: 'Continue reading'}).waitFor({timeout: 25000});
+  assert((await readBook(pageB)).personalRating === 6, 'Mobile did not preserve the synced rating');
   assert(errors.length === 0, 'Browser console exceptions: ' + errors.join(' | '));
-  console.log('Two-browser revision sync passed: 3 conflicts, third-device race, selective resolution, private data recovery, responsive device');
+  console.log('Two-browser revision sync passed: 3 conflicts, third-device race, selective resolution, private data recovery, desktop-to-mobile tags and synopsis, zero-percent resume');
 } finally {
   await browser.close();
 }

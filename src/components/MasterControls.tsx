@@ -189,11 +189,11 @@ function BookRow({ book, onCorrectMetadata, onCorrectPublicationStatus, onMarkCo
           <h3>Synopsis</h3>
           <label htmlFor={'master-summary-' + book.id}>Personal synopsis override</label>
           <textarea id={'master-summary-' + book.id} rows={5} maxLength={24000} value={summary} onChange={event => setSummary(event.target.value)} />
-          <p>Saved locally; the original imported synopsis is preserved.</p>
+          <p>Saved privately and synchronised when connected; the original imported synopsis is preserved.</p>
           <button type="button" disabled={busy || !summaryChanged}
             onClick={() => {
               void confirm({ title: 'Save synopsis?', message: '“' + book.title + '”', confirmLabel: 'Save synopsis' })
-                .then(ok => { if (ok) void run(() => onSaveSummary(book.id, summary), 'Synopsis saved locally'); });
+                .then(ok => { if (ok) void run(() => onSaveSummary(book.id, summary), 'Synopsis saved'); });
             }}>Save synopsis</button>
         </div>
       </div>

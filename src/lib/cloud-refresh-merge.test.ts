@@ -12,6 +12,14 @@ const book: LibraryBook = {
 };
 
 describe('cloud refresh cannot clobber live reading and annotations', () => {
+  it('adopts remote tags and summary when the device has no concurrent edit', () => {
+    const remote = { ...book, personalTags: ['Cheats'], userDescription: 'Synced synopsis',
+      reviewMetadataSynced: true, reviewCloudRevision: 'b'.repeat(64), pendingReviewSync: false };
+    const result = reconcileCompletedCloudRefresh([book], [remote], [book]);
+    expect(result[0].personalTags).toEqual(['Cheats']);
+    expect(result[0].userDescription).toBe('Synced synopsis');
+  });
+
   it('preserves current progress, pending writes, tags and review changes', () => {
     const remote = { ...book, title: 'Updated source title', progress: 15,
       progressUpdatedAt: 200, pendingProgressSync: false, personalRating: 8,

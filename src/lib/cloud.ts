@@ -429,6 +429,9 @@ export interface CloudPersonalReview {
   comments: string;
   /** Saved with private notes so the Trying out shelf follows the owner across devices. */
   shelfStatus?: 'trying' | null;
+  /** Optional for backwards-compatible version-1 note documents. */
+  personalTags?: string[];
+  userDescription?: string;
   updatedAt: number;
 }
 
@@ -444,6 +447,9 @@ export function parseCloudPersonalReview(value: unknown, bookId: string): CloudP
     !(note.rating === null || (Number.isInteger(note.rating) && typeof note.rating === 'number' && note.rating >= 1 && note.rating <= 10)) ||
     typeof note.comments !== 'string' || note.comments.length > 10000 ||
     !(note.shelfStatus === undefined || note.shelfStatus === null || note.shelfStatus === 'trying') ||
+    (note.personalTags !== undefined && (!Array.isArray(note.personalTags) || note.personalTags.length > 50 ||
+      note.personalTags.some(tag => typeof tag !== 'string' || !tag.trim() || tag.length > 45))) ||
+    (note.userDescription !== undefined && (typeof note.userDescription !== 'string' || note.userDescription.length > 24000)) ||
     typeof note.updatedAt !== 'number' || !Number.isFinite(note.updatedAt) || note.updatedAt < 0) {
     throw new Error('Unsupported personal review document.');
   }
@@ -485,7 +491,7 @@ export async function fetchCloudArchive(repo: string, entry: CloudEntry, session
 }
 
 function cloudMetadata(book: LibraryBook): LibraryBook {
-  // Personal tags, reading position and per-device timestamps are NOT published.
+  // Personal annotations and reading positions are private sidecars, never catalogue metadata.
   return {
     id: book.id, title: book.title, author: book.author, language: book.language,
     chapterCount: book.chapterCount, description: book.description,
@@ -582,6 +588,7 @@ export function blendCloudAndLocal(remote: CloudEntry[], local: LibraryBook[]): 
         personalRating: prior.personalRating, personalReview: prior.personalReview,
         shelfStatus: prior.shelfStatus,
         reviewCloudRevision: prior.reviewCloudRevision,
+        reviewMetadataSynced: prior.reviewMetadataSynced,
         reviewSyncConflict: prior.reviewSyncConflict,
         progressCloudRevision: prior.progressCloudRevision,
         progressSyncConflict: prior.progressSyncConflict,
@@ -791,6 +798,7 @@ export const writeVersionedPersonalReview = (
     version: 1, bookId: id, rating: book.personalRating ?? null,
     comments: (book.personalReview ?? '').trim().slice(0, 10000),
     shelfStatus: book.shelfStatus ?? null, updatedAt: book.personalReviewUpdatedAt ?? Date.now(),
+    personalTags: book.personalTags ?? [], userDescription: book.userDescription ?? '',
   }, id);
   return writeRevisionedPersonal(repo, session, personalReviewPath(id), value, baseRevision,
     raw => parseCloudPersonalReview(raw, id));

@@ -74,7 +74,9 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
   const { confirm } = useAppDialogs();
   const originalTags = book.sourceTags || [];
   const customTags = tagDraft;
-  const tagsChanged = JSON.stringify(tagDraft) !== JSON.stringify(book.personalTags || []);
+  const savedTagsKey = JSON.stringify(book.personalTags || []);
+  const tagsChanged = JSON.stringify(tagDraft) !== savedTagsKey;
+  const previousSavedTags = useRef({ id: book.id, tags: book.personalTags || [] });
   const allTags = alphabeticalBookTags(book);
   const existingTagSuggestions = suggestExistingTags(tagInput, availableTags);
   // React re-renders this A–Z list immediately on add, and again after save.
@@ -88,7 +90,21 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
 
   useEffect(() => { setSummaryDraft(book.userDescription || book.description || ''); }, [book.id, book.userDescription, book.description]);
   useEffect(() => { setShowCollectionPicker(false); }, [book.id]);
-  useEffect(() => { setTagDraft(book.personalTags || []); setTagInput(''); }, [book.id, book.personalTags]);
+  useEffect(() => {
+    const saved = JSON.parse(savedTagsKey) as string[];
+    const previous = previousSavedTags.current;
+    previousSavedTags.current = { id: book.id, tags: saved };
+    if (previous.id !== book.id) {
+      setTagDraft(saved);
+      setTagInput('');
+      return;
+    }
+    // Foreground cloud refresh may return a different array instance. Keep
+    // unsaved additions, but do not resurrect tags removed on another device.
+    setTagDraft(draft => [...saved, ...draft.filter(tag =>
+      !previous.tags.some(old => tagKey(old) === tagKey(tag)) &&
+      !saved.some(current => tagKey(current) === tagKey(tag)))]);
+  }, [book.id, savedTagsKey]);
   useEffect(() => { setRatingDraft(book.personalRating); setReviewDraft(book.personalReview || ''); }, [book.id, book.personalRating, book.personalReview]);
 
   function addTagValue(value: string) {
@@ -117,6 +133,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
       // personal tag that is already saved; removal stays in Master Controls.
       const savedTags = book.personalTags || [];
       const additions = tagDraft.filter(tag => !savedTags.some(saved => tagKey(saved) === tagKey(tag)));
+      if (savedTags.length + additions.length > 50) throw new Error('Maximum 50 personal tags. Review existing tags in Master Controls.');
       await onSaveTags([...savedTags, ...additions]);
       setFeedback('Tag changes saved.');
     } catch (error) {
@@ -129,8 +146,8 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
     if (saving) return;
     if (!await confirm({ title: 'Save revised synopsis?', confirmLabel: 'Save synopsis' })) return;
     setSaving(true); setFeedback(null);
-    try { await onSaveSummary(summaryDraft); setEditingSummary(false); setFeedback('Summary saved on this device.'); }
-    catch { setFeedback('Could not save your summary.'); }
+    try { await onSaveSummary(summaryDraft); setEditingSummary(false); setFeedback('Summary saved. Private cloud sync follows when connected.'); }
+    catch (reason) { setFeedback(reason instanceof Error ? reason.message : 'Could not save your summary.'); }
     finally { setSaving(false); }
   }
 
@@ -147,8 +164,8 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
     setSaving(true); setFeedback(null);
     try {
       await onSaveReview(ratingDraft, reviewDraft);
-      setFeedback(cloudConnected && book.cloud
-        ? 'Your rating and comments are saved to your private cloud library.'
+      setFeedback(cloudConnected && book.cloud && navigator.onLine
+        ? 'Your rating and comments are saved.'
         : 'Saved on this device. Connect your private cloud library to synchronise across devices.');
     } catch (reason) {
       setFeedback(reason instanceof Error ? reason.message : 'Unable to save rating or comments.');
@@ -240,7 +257,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
                 .catch(reason => setFeedback(String(reason instanceof Error ? reason.message : reason)))
                 .finally(() => setSaving(false));
             }}>{book.shelfStatus === 'trying' ? 'Move to regular library' : 'Add to Trying out'}</button>
-            <a href={readHref} className="details-start" onClick={event => openNovelInCurrentTab(event, onRead)}>{book.progress > 0 ? 'Continue reading' : 'Start reading'} <ArrowRight size={20} /></a>
+            <a href={readHref} className="details-start" onClick={event => openNovelInCurrentTab(event, onRead)}>{book.progress > 0 || !!book.lastCfi || (book.currentChapterNumber ?? 0) > 1 || (book.currentChapterIndex ?? 0) > 0 ? 'Continue reading' : 'Start reading'} <ArrowRight size={20} /></a>
             <button type="button" className="details-download" disabled={downloading} onClick={() => {
               setDownloading(true); setFeedback(null);
               void onDownloadEpub().catch(reason => setFeedback(`Download failed: ${String(reason)}`)).finally(() => setDownloading(false));
@@ -301,7 +318,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
               })}</div>
             </div>}
             <div className="tag-draft-actions">
-              <span>{tagsChanged ? 'Unsaved tag changes' : 'Your tags are saved'}</span>
+              <span>{tagsChanged ? 'Unsaved tag changes' : book.pendingReviewSync ? 'Saved locally; cloud sync pending' : 'Your tags are saved'}</span>
               {tagsChanged && <><button type="button" className="secondary-button" onClick={() => { setTagDraft(book.personalTags || []); setFeedback(null); }}>Discard changes</button>
                 <button type="button" className="primary-button" disabled={saving} onClick={() => void saveTags()}>Review & save tags</button></>}
             </div>
@@ -357,7 +374,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
         <div className="details-main-column">
           <section className="details-card details-description" aria-labelledby="detail-summary-heading">
             <div className="details-section-header"><div><span className="details-label">ABOUT THE STORY</span><h2 id="detail-summary-heading">Synopsis</h2></div><button className="details-text-action" onClick={() => { if (editingSummary) setSummaryDraft(book.userDescription || book.description || ''); setEditingSummary(!editingSummary); }} type="button"><Pencil size={15} /> {editingSummary ? 'Cancel' : 'Edit summary'}</button></div>
-            {editingSummary ? <form onSubmit={(e) => void saveSummary(e)} className="summary-form"><label htmlFor="summary-editor" className="setting-help">Your version is stored only in this browser; the imported summary remains available.</label><textarea id="summary-editor" value={summaryDraft} onChange={(e) => setSummaryDraft(e.target.value)} maxLength={24000} rows={9} placeholder="Write a short summary of the story..." /><div className="summary-form-actions"><button type="button" className="secondary-button" onClick={() => setEditingSummary(false)}>Cancel</button><button type="submit" className="primary-button" disabled={saving}><Check size={16} /> Save summary</button></div></form>
+            {editingSummary ? <form onSubmit={(e) => void saveSummary(e)} className="summary-form"><label htmlFor="summary-editor" className="setting-help">Your version syncs privately when signed in; the imported summary remains available.</label><textarea id="summary-editor" value={summaryDraft} onChange={(e) => setSummaryDraft(e.target.value)} maxLength={24000} rows={9} placeholder="Write a short summary of the story..." /><div className="summary-form-actions"><button type="button" className="secondary-button" onClick={() => setEditingSummary(false)}>Cancel</button><button type="submit" className="primary-button" disabled={saving}><Check size={16} /> Save summary</button></div></form>
               : summary ? <p className="details-synopsis" role="region" aria-label="Novel synopsis text" tabIndex={0}>{summary}</p>
                 : <p className="details-muted">No synopsis is present in this EPUB. You can add your own with <strong>Edit summary</strong>.</p>}
           </section>

@@ -26,7 +26,7 @@ This is a dated evidence snapshot, not live telemetry. Future agents must repeat
 | Physical mobile-device acceptance | Unverified | CI uses mobile-sized Chromium and synthetic offline assets, not the owner's physical device; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md) |
 | Independent production dataset backup/restore drill | Unverified | Read-only HF capture, integrity manifest and local drill added with synthetic tests; an actual independent production backup still needs separate verification |
 | Historical HF Spaces/staging deployment paths | Deprecated | Not current hosting/deployment instructions |
-| Universal cross-device sync for every preference/tag/custom summary | Not established | Inspect current persistence paths; PR #110 scope is progress, reviews and collections |
+| Cross-device personal tags and custom summaries | Implemented in source; production acceptance pending | Optional fields in revisioned private notes; legacy annotations preserved, device preferences remain local |
 
 ## PR #110 release evidence
 
