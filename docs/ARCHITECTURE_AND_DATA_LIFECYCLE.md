@@ -62,6 +62,8 @@ Inspect current imports/call sites before assuming a module still owns a behavio
 
 ## Personal state after PR #110
 
+Personal tags and custom synopsis overrides extend the existing version-1 review record with optional fields. Older cached clients' omitted fields are preserved by the CAS gateway. On first sync, legacy device-only tags are merged without truncation; different non-empty summaries or over-limit tag unions require an explicit conflict decision. No catalogue or EPUB migration is required.
+
 Merged to master on 21 November 2026 (d774b9121999c15d233b144e522fee5959305cd1):
 - GET /api/library?action=personal-bulk returns a validated compact index of existing progress, reviews and collections in one request.
 - First access enumerates legacy v1 sidecars at an immutable HF revision and non-destructively materialises data/personal/state.json using compare-and-set. Existing sidecars are not deleted at bootstrap. Later selective PATCH commits update the affected sidecar and the index together; they are not immutable historical backups. Keep an independently restorable backup for recovery.

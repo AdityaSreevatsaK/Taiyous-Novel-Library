@@ -22,7 +22,7 @@ export interface LibraryBook {
   chapterCount?: number;
   /** Automatically extracted genres and subjects from the ZIP/EPUB. */
   sourceTags?: string[];
-  /** User-created tags stored only in IndexedDB. */
+  /** User-created tags cached in IndexedDB and synced in private notes. */
   personalTags?: string[];
   description?: string;
   /** Optional user-supplied replacement summary. */
@@ -38,6 +38,8 @@ export interface LibraryBook {
   /** Saved locally and awaiting publication to the private dataset. */
   pendingReviewSync?: boolean;
   reviewCloudRevision?: string | null;
+  /** Distinguishes pre-sync device-only annotations from revisioned notes. */
+  reviewMetadataSynced?: boolean;
   reviewSyncConflict?: CloudRevisionSnapshot<CloudPersonalReview>;
   /** Source publication state. Legacy unrecognised strings remain readable. */
   status?: PublicationStatus | (string & {});

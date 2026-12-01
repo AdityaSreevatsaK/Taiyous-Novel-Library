@@ -81,6 +81,25 @@ const doc = (method: 'GET' | 'PATCH', path: string, baseRevision?: string | null
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe('bulk personal-state migration and selective PATCH', () => {
+  it('persists annotation fields and preserves them when an older client saves a rating', async () => {
+    fixture({ [reviewPath]: review });
+    expect((await bulk('POST')).status).toBe(200);
+    const before = await (await doc('GET', reviewPath)).json() as {revision: string};
+    const first = await doc('PATCH', reviewPath, before.revision,
+      { ...review, personalTags: ['Cheats'], userDescription: 'Private summary' });
+    expect(first.status).toBe(200);
+    const saved = await first.json() as {revision: string};
+    const second = await doc('PATCH', reviewPath, saved.revision, { ...review, rating: 10 });
+    expect(second.status).toBe(200);
+    expect(JSON.parse(files.get(reviewPath)!)).toMatchObject({
+      rating: 10, personalTags: ['Cheats'], userDescription: 'Private summary',
+    });
+    const bulkState = await (await bulk()).json() as {records: Record<string, {value: unknown}>};
+    expect(bulkState.records[reviewPath].value).toMatchObject({personalTags: ['Cheats'], userDescription: 'Private summary'});
+    expect((await doc('PATCH', reviewPath, before.revision, {...review, personalTags: ['Stale']})).status).toBe(409);
+    expect((await doc('PATCH', reviewPath, saved.revision, {...review, personalTags: ['x'.repeat(46)]})).status).toBe(400);
+  });
+
   it('loads only real sidecars in one browser GET, without probing missing novel IDs', async () => {
     fixture({ [progressPath]: progress(id, 32), [reviewPath]: review });
     const response = await bulk();

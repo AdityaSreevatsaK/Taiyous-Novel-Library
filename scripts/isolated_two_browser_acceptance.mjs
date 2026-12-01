@@ -123,7 +123,7 @@ try {
   const progressRow=pageA.locator('.sync-conflict-item')
     .filter({hasText:'Reading position:'});
   const reviewRow=pageA.locator('.sync-conflict-item')
-    .filter({hasText:'Rating, comments or Trying shelf'});
+    .filter({hasText:'Personal annotations or Trying shelf'});
   const collectionsRow=pageA.locator('.sync-conflict-item')
     .filter({hasText:'Reading collections'});
   assert(await progressRow.count()===1&&await reviewRow.count()===1&&

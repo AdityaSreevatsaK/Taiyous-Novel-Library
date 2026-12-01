@@ -6,6 +6,7 @@ import {
   type CloudPersonalReview, type CloudReadingProgress, type CloudRevisionSnapshot, type CloudSession,
 } from './cloud';
 import { decidePersonalSync } from './revision-sync';
+import { tagKey } from './tags';
 
 function hasLocalReading(book: LibraryBook): boolean {
   return book.progress > 0 || !!book.completedAt || !!book.lastCfi || !!book.currentChapter ||
@@ -22,10 +23,34 @@ function sameReading(book: LibraryBook, remote: CloudReadingProgress): boolean {
 function hasLocalReview(book: LibraryBook): boolean {
   return book.personalRating !== undefined || !!book.personalReview || book.shelfStatus === 'trying';
 }
-function sameReview(book: LibraryBook, remote: CloudPersonalReview): boolean {
+function sameReviewCore(book: LibraryBook, remote: CloudPersonalReview): boolean {
   return (book.personalRating ?? null) === remote.rating &&
     (book.personalReview ?? '') === remote.comments &&
     (book.shelfStatus ?? null) === (remote.shelfStatus ?? null);
+}
+function sameTags(a: readonly string[] = [], b: readonly string[] = []): boolean {
+  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+}
+function sameReview(book: LibraryBook, remote: CloudPersonalReview): boolean {
+  return sameReviewCore(book, remote) &&
+    sameTags(book.personalTags, remote.personalTags) &&
+    (book.userDescription ?? '') === (remote.userDescription ?? '');
+}
+function hasLocalMetadata(book: LibraryBook): boolean {
+  return !!(book.personalTags?.length || book.userDescription);
+}
+
+/** Legacy browsers may have different local tags and a previously synced rating.
+ * Preserve additions from both copies on first adoption, but never silently
+ * select between two different custom summaries or truncate a tag union. */
+function mergeLegacyMetadata(book: LibraryBook, remote: CloudPersonalReview): Pick<LibraryBook, 'personalTags' | 'userDescription'> | null {
+  const tags = new Map<string, string>();
+  for (const tag of [...(remote.personalTags ?? []), ...(book.personalTags ?? [])]) {
+    if (!tags.has(tagKey(tag))) tags.set(tagKey(tag), tag);
+  }
+  if (tags.size > 50 || (book.userDescription && remote.userDescription &&
+      book.userDescription !== remote.userDescription)) return null;
+  return { personalTags: [...tags.values()], userDescription: book.userDescription || remote.userDescription };
 }
 
 function takeRemoteReading(book: LibraryBook, remote: CloudRevisionSnapshot<CloudReadingProgress>): LibraryBook {
@@ -51,6 +76,10 @@ function takeRemoteReview(book: LibraryBook, remote: CloudRevisionSnapshot<Cloud
     personalRating: note?.rating ?? undefined,
     personalReview: note?.comments ?? undefined,
     shelfStatus: note?.shelfStatus === 'trying' ? 'trying' : undefined,
+    personalTags: note?.personalTags === undefined ? book.personalTags :
+      sameTags(book.personalTags, note.personalTags) ? book.personalTags : note.personalTags,
+    userDescription: note?.userDescription === undefined ? book.userDescription : note.userDescription,
+    reviewMetadataSynced: note?.personalTags !== undefined && note?.userDescription !== undefined,
     personalReviewUpdatedAt: note?.updatedAt,
     reviewCloudRevision: remote.revision, pendingReviewSync: false, reviewSyncConflict: undefined };
 }
@@ -95,18 +124,31 @@ export async function syncReviewRecord(
   if (book.reviewSyncConflict) {
     return { ...book, pendingReviewSync: true, reviewSyncConflict: remote };
   }
+  const legacy = !book.reviewMetadataSynced;
   const decision = decidePersonalSync(book, remote.value, !!book.pendingReviewSync,
-    book.reviewCloudRevision, remote.revision, hasLocalReview(book),
-    (local, hosted) => sameReview(local, hosted));
-  if (decision === 'unchanged') return book;
-  if (decision === 'adopt') return takeRemoteReview(book, remote);
+    book.reviewCloudRevision, remote.revision, hasLocalReview(book) || (!remote.value && hasLocalMetadata(book)),
+    legacy ? sameReviewCore : sameReview);
   if (decision === 'conflict') {
     return { ...book, pendingReviewSync: true, reviewSyncConflict: remote };
   }
+  let candidate = book;
+  let upload = decision === 'upload' ||
+    (legacy && remote.value === null && book.reviewCloudRevision == null && hasLocalMetadata(book));
+  if (legacy && remote.value) {
+    const metadata = mergeLegacyMetadata(book, remote.value);
+    if (!metadata) return { ...book, pendingReviewSync: true, reviewSyncConflict: remote };
+    candidate = { ...(upload ? book : takeRemoteReview(book, remote)), ...metadata };
+    // Only create new fields for actual legacy edits. An untouched v1 record
+    // needs no migration write, and the existing core review is retained.
+    upload ||= !sameReview(candidate, remote.value);
+  }
+  if (!upload) {
+    if (decision === 'adopt' || (legacy && remote.value)) return takeRemoteReview(candidate, remote);
+    return book;
+  }
   try {
-    const saved = await writeVersionedPersonalReview(repo, id, session, book, remote.revision);
-    return { ...book, reviewCloudRevision: saved.revision,
-      pendingReviewSync: false, reviewSyncConflict: undefined };
+    const saved = await writeVersionedPersonalReview(repo, id, session, candidate, remote.revision);
+    return takeRemoteReview(candidate, saved);
   } catch (error) {
     if (error instanceof CloudPersonalConflict) {
       return { ...book, pendingReviewSync: true,
@@ -156,8 +198,7 @@ export async function resolveReviewConflict(
   }
   try {
     const saved = await writeVersionedPersonalReview(repo, id, session, book, remote.revision);
-    return { ...book, reviewCloudRevision: saved.revision,
-      pendingReviewSync: false, reviewSyncConflict: undefined };
+    return takeRemoteReview(book, saved);
   } catch (error) {
     if (error instanceof CloudPersonalConflict) {
       return { ...book, pendingReviewSync: true,

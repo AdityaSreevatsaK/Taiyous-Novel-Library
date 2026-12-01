@@ -70,7 +70,7 @@ Known boundary: the test did not drive Hugging Face's interactive consent/author
 - Never delete/recreate production dataset, bulk-delete EPUBs, rewrite catalogue identities, or migrate/delete production records without separate explicit owner approval and a verified independent backup. See docs/PRIVATE_DATA_BACKUP_AND_RECOVERY.md for read-only pinned captures and strictly local restore drills.
 - Do not weaken owner checks, OAuth state/PKCE, cookie flags, path allowlists, revision checks, upload validation, CSP or security gates.
 - Preserve legacy folder and sidecar compatibility. Missing catalogue plus other data files is a recovery condition, not an empty library.
-- Keep cloud personal records distinct from device-local preferences/tags/summaries where code defines them separately. Inspect current state logic before promising sync scope.
+- Keep cloud personal records (including personal tags and custom summaries) distinct from device-local reader preferences. Inspect current state logic before promising sync scope.
 - Cache-only offline EPUB removal is not whole-novel deletion. Verify hosted replacement before deleting the only local copy.
 - Use synthetic records. Never put real private book data in public CI artefacts.
 

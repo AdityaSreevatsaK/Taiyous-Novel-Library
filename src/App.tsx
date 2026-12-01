@@ -426,13 +426,29 @@ export default function App() {
   }, [cloudRepo, cloudSession, applyCollectionsOutcome]);
 
   useEffect(() => { if (cloudRepo && cloudSession) void refreshCloud(); }, [cloudRepo, cloudSession, refreshCloud]);
-  // Once a token is re-entered, reconnect will also replay offline note edits.
-  // While the tab remains open, a browser online event retries automatically.
+  // Pull the other device's changes when returning to an already-open PWA.
+  // Retry pending notes while online, without polling the whole library when idle.
   useEffect(() => {
     if (!cloudRepo || !cloudSession) return;
-    const onReconnect = () => { void refreshCloud(cloudRepo, cloudSession); };
-    window.addEventListener('online', onReconnect);
-    return () => window.removeEventListener('online', onReconnect);
+    let lastRefresh = Date.now();
+    const refresh = () => {
+      if (!navigator.onLine || syncRef.current || document.visibilityState === 'hidden') return;
+      lastRefresh = Date.now();
+      void refreshCloud(cloudRepo, cloudSession);
+    };
+    const onForeground = () => { if (cloudSession.via === 'oauth' && Date.now() - lastRefresh >= 5000) refresh(); };
+    const timer = window.setInterval(() => {
+      if (cloudSession.via === 'oauth' && booksRef.current.some(book => book.cloud && book.pendingReviewSync && !book.reviewSyncConflict)) refresh();
+    }, 60000);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', onForeground);
+    document.addEventListener('visibilitychange', onForeground);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', onForeground);
+      document.removeEventListener('visibilitychange', onForeground);
+    };
   }, [cloudRepo, cloudSession, refreshCloud]);
 
 
@@ -575,7 +591,7 @@ export default function App() {
               if (result === 'added') published++;
               const current = booksRef.current.find(book => book.id === metadata.id) || metadata;
               const hasLocalNotes = !!(current.shelfStatus || current.personalRating ||
-                current.personalReview?.trim());
+                current.personalReview?.trim() || current.personalTags?.length || current.userDescription);
               await updateBook({
                 ...current, cloud: true,
                 ...(hasLocalNotes ? { pendingReviewSync: true,
@@ -633,7 +649,7 @@ export default function App() {
             const file = new File([epub], `${book.id}.epub`, { type: 'application/epub+zip' });
             await uploadNovelToCloud(cloudRepo, cloudSession, file, { metadata: book, epub });
             const hasLocalNotes = !!(book.shelfStatus || book.personalRating ||
-              book.personalReview?.trim());
+              book.personalReview?.trim() || book.personalTags?.length || book.userDescription);
             await updateBook({
               ...book, cloud: true,
               ...(hasLocalNotes ? { pendingReviewSync: true,
@@ -879,27 +895,60 @@ export default function App() {
     }
   }, [cloudRepo, cloudSession]);
 
+  // All personal annotations share the existing private revision-safe notes
+  // record. Save locally first, retaining edits if offline or a conflict occurs.
+  const savePrivateNotes = useCallback(async (bookId: string, changes: Partial<Pick<LibraryBook,
+    'personalTags' | 'userDescription' | 'personalRating' | 'personalReview' | 'shelfStatus'>>) => {
+    const current = booksRef.current.find(book => book.id === bookId);
+    if (!current) throw new Error('Novel not found in local library');
+    const updatedAt = nextLocalEditTimestamp(Date.now(), current.personalReviewUpdatedAt);
+    const updated = { ...current, ...changes, personalReviewUpdatedAt: updatedAt, pendingReviewSync: !!current.cloud };
+    await updateBook(updated);
+    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
+    setBooks(booksRef.current);
+    if (!current.cloud || !cloudRepo || cloudSession?.via !== 'oauth' || !navigator.onLine) return;
+    try {
+      let entry = findCloudEntryForBook([...cloudEntries.current.values()], current);
+      if (!entry) {
+        const catalog = await fetchCloudCatalog(cloudRepo, cloudSession);
+        cloudEntries.current = new Map(catalog.books.map(item => [item.id, item]));
+        entry = findCloudEntryForBook(catalog.books, current);
+      }
+      if (!entry) throw new Error('Hosted novel could not be matched');
+      const result = await syncReviewRecord(cloudRepo, cloudSession, entry.id, updated);
+      const latest = booksRef.current.find(item => item.id === bookId);
+      if (latest && latest.personalReviewUpdatedAt === updatedAt) {
+        const synced = { ...latest,
+          personalTags: result.personalTags, userDescription: result.userDescription,
+          personalRating: result.personalRating, personalReview: result.personalReview, shelfStatus: result.shelfStatus,
+          personalReviewUpdatedAt: result.personalReviewUpdatedAt,
+          reviewMetadataSynced: result.reviewMetadataSynced, reviewCloudRevision: result.reviewCloudRevision,
+          reviewSyncConflict: result.reviewSyncConflict, pendingReviewSync: result.pendingReviewSync };
+        await updateBook(synced);
+        booksRef.current = booksRef.current.map(item => item.id === bookId ? synced : item);
+        setBooks(booksRef.current);
+      }
+      if (result.reviewSyncConflict) {
+        setLastSyncError('Your annotations were saved locally. A cloud conflict needs your choice in Settings.');
+        throw new Error('A cloud conflict needs your choice in Settings');
+      }
+    } catch (error) {
+      throw new Error('Saved on this device, but cloud synchronisation is pending: ' + String(error));
+    }
+  }, [cloudRepo, cloudSession]);
+
   const savePersonalTags = useCallback(async (bookId: string, tags: string[]) => {
     const current = booksRef.current.find(book => book.id === bookId);
-    if (!current) return;
+    if (!current) throw new Error('Novel not found in local library');
     const knownTags = booksRef.current.flatMap(bookTags);
     const imported = new Set((current.sourceTags || []).map(tagKey));
-    const updated = { ...current,
-      personalTags: normalisePersonalTags(tags, knownTags)
-        .filter(tag => !imported.has(tagKey(tag))) };
-    await updateBook(updated);
-    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
-    setBooks(booksRef.current);
-  }, []);
+    await savePrivateNotes(bookId, { personalTags: normalisePersonalTags(tags, knownTags)
+      .filter(tag => !imported.has(tagKey(tag))) });
+  }, [savePrivateNotes]);
 
   const savePersonalSummary = useCallback(async (bookId: string, summary: string) => {
-    const current = booksRef.current.find(book => book.id === bookId);
-    if (!current) return;
-    const updated = { ...current, userDescription: summary.trim().slice(0, 24000) };
-    await updateBook(updated);
-    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
-    setBooks(booksRef.current);
-  }, []);
+    await savePrivateNotes(bookId, { userDescription: summary.trim().slice(0, 24000) });
+  }, [savePrivateNotes]);
 
   const savePersonalReview = useCallback(async (bookId: string, rating: number | undefined, review: string, trialStatus?: 'trying' | 'regular') => {
     const current = booksRef.current.find(book => book.id === bookId);
@@ -907,42 +956,9 @@ export default function App() {
     if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 10)) {
       throw new Error('Rating must be between 1 and 10');
     }
-    const updatedAt = nextLocalEditTimestamp(Date.now(), current.personalReviewUpdatedAt);
-    const updated = { ...current, personalRating: rating, personalReview: review.trim().slice(0, 10000),
-       shelfStatus: trialStatus === 'trying' ? 'trying' as const : trialStatus === 'regular' ? undefined : current.shelfStatus,
-      personalReviewUpdatedAt: updatedAt, pendingReviewSync: !!current.cloud };
-    await updateBook(updated);
-    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
-    setBooks(booksRef.current);
-    if (cloudRepo && cloudSession && current.cloud) {
-      const known = [...cloudEntries.current.values()];
-      let entry = findCloudEntryForBook(known, current);
-      if (!entry) {
-        const catalog = await fetchCloudCatalog(cloudRepo, cloudSession);
-        cloudEntries.current = new Map(catalog.books.map(item => [item.id, item]));
-        entry = findCloudEntryForBook(catalog.books, current);
-      }
-      if (!entry) throw new Error('Saved locally, but the hosted novel could not be matched. Cloud sync did not complete.');
-      try {
-        const result = await syncReviewRecord(cloudRepo, cloudSession, entry.id, updated);
-        const latest = booksRef.current.find(item => item.id === bookId);
-        if (latest && latest.personalReviewUpdatedAt === updatedAt) {
-          const synced = { ...latest,
-            reviewCloudRevision: result.reviewCloudRevision,
-            reviewSyncConflict: result.reviewSyncConflict,
-            pendingReviewSync: result.pendingReviewSync };
-          await updateBook(synced);
-          booksRef.current = booksRef.current.map(item => item.id === bookId ? synced : item);
-          setBooks(booksRef.current);
-        }
-        if (result.reviewSyncConflict) {
-          setLastSyncError('Your notes were saved locally. A cloud conflict needs your choice in Settings.');
-        }
-      } catch (error) {
-        throw new Error(`Saved on this device, but cloud synchronisation failed: ${String(error)}`);
-      }
-    }
-  }, [cloudRepo, cloudSession]);
+    await savePrivateNotes(bookId, { personalRating: rating, personalReview: review.trim().slice(0, 10000),
+      shelfStatus: trialStatus === 'trying' ? 'trying' : trialStatus === 'regular' ? undefined : current.shelfStatus });
+  }, [savePrivateNotes]);
 
   const downloadFile = useCallback((blob: Blob, title: string, extension: 'epub' | 'zip' | 'json') => {
     const safeName = (title.replace(/[^\p{L}\p{N} ._()-]/gu, '_').trim() || 'novel').slice(0, 100);
@@ -1459,6 +1475,8 @@ export default function App() {
               progressSyncConflict: updated.progressSyncConflict }
           : { ...latest, personalReview: updated.personalReview,
               personalRating: updated.personalRating, shelfStatus: updated.shelfStatus,
+              personalTags: updated.personalTags, userDescription: updated.userDescription,
+              reviewMetadataSynced: updated.reviewMetadataSynced,
               personalReviewUpdatedAt: updated.personalReviewUpdatedAt,
               reviewCloudRevision: updated.reviewCloudRevision,
               pendingReviewSync: updated.pendingReviewSync,
@@ -1493,13 +1511,15 @@ export default function App() {
     if (book.reviewSyncConflict) {
       const remote = book.reviewSyncConflict.value;
       syncConflicts.push({ kind: 'review', bookId: book.id,
-        title: 'Rating, comments or Trying shelf: ' + book.title,
+        title: 'Personal annotations or Trying shelf: ' + book.title,
         detail: 'This device rating: ' + (book.personalRating ?? 'unrated') +
           '/10; cloud rating: ' + (remote?.rating ?? 'unrated') + '/10. ' +
           'This device shelf: ' + (book.shelfStatus === 'trying' ? 'Trying' : 'Regular') +
           '; cloud shelf: ' + (remote?.shelfStatus === 'trying' ? 'Trying' : 'Regular') + '.',
-        localText: book.personalReview || '(no comments)',
-        remoteText: remote?.comments || '(no comments)' });
+        localText: 'Tags: ' + (book.personalTags?.join(', ') || '(none)') + '\nSummary: ' +
+          (book.userDescription || '(original synopsis)') + '\nComments: ' + (book.personalReview || '(no comments)'),
+        remoteText: 'Tags: ' + (remote?.personalTags?.join(', ') || '(none)') + '\nSummary: ' +
+          (remote?.userDescription || '(original synopsis)') + '\nComments: ' + (remote?.comments || '(no comments)') });
     }
   }
   if (collectionsConflict) {

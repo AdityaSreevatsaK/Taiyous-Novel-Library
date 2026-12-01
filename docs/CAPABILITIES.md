@@ -31,7 +31,7 @@
 - **Private Hugging Face Dataset:** `data/library.json` catalogue and catalogue-declared `data/novels/<book-id> - <sanitised-title>/source.epub` (legacy ID-only paths also supported); optional `original.zip`; per-book notes at `data/personal/reviews/<book-id>.json`; per-book reading positions at `data/personal/progress/<book-id>.json`; collections at `data/personal/collections.json`.
 - **GitHub repository/Cloudflare Pages:** source code and built UI only; **never** the private novel dataset or user tokens.
 
-**Sync scope and limitations (PR #110, merged 21 November 2026):** Reading progress/CFI, explicit Finished state, ratings/comments, Trying out status and collections use private version-1 records. An authenticated bulk GET reads existing records without per-book request waterfalls; first access can non-destructively materialise `data/personal/state.json` from existing sidecars. Selective PATCH writes each updated sidecar and the index together under an observed HF revision. Competing edits yield a 409 and require explicit cloud/device resolution, never timestamp-based silent overwrite. Offline edits remain locally pending until confirmed. Personal tags, custom summaries, typography and usage analytics are device-local. The isolated real-HF/two-browser test passed, but did **not** exercise interactive provider consent/PKCE or production private-data acceptance. A green ordinary CI run alone is not proof of those paths.
+**Sync scope and limitations (PR #110, merged 21 November 2026):** Reading progress/CFI, explicit Finished state, ratings/comments, Trying out status and collections use private version-1 records. An authenticated bulk GET reads existing records without per-book request waterfalls; first access can non-destructively materialise `data/personal/state.json` from existing sidecars. Selective PATCH writes each updated sidecar and the index together under an observed HF revision. Competing edits yield a 409 and require explicit cloud/device resolution, never timestamp-based silent overwrite. Offline edits remain locally pending until confirmed. Personal tags and custom summaries use optional fields in revisioned private notes; typography and usage analytics remain device-local. The isolated real-HF/two-browser test passed, but did **not** exercise interactive provider consent/PKCE or production private-data acceptance. A green ordinary CI run alone is not proof of those paths.
 
 ### Name-based deep-link behaviour
 
@@ -57,7 +57,7 @@ The dedicated **Offline tab** displays connectivity, downloaded EPUB count, PWA 
 | Offline edits to personal ratings/comments | Saved locally with a persisted pending flag; authorised reconnect uses a revision-checked update. Competing remote changes require an explicit choice rather than being silently overwritten |
 | Offline collection edits | Retained locally with pending state. Reconnection uses observed cloud revisions and explicit conflict resolution if another device changed the collection |
 | Offline progress | Saved locally with a pending-sync marker; authorised reconnection uses revision-checked PATCH and preserves both versions on conflicts |
-| Personal tags and custom summaries | Local to that browser, not synchronised across devices |
+| Personal tags and custom summaries | Saved locally, then synchronised through private revision-safe notes on authenticated reconnect; conflicts retain both copies |
 
 ### Prepare to read without internet
 

@@ -41,6 +41,9 @@ function validDocument(path: string, value: unknown): boolean {
     return (v.rating === null ||
       (typeof v.rating === 'number' && Number.isInteger(v.rating) && v.rating >= 1 && v.rating <= 10)) &&
       typeof v.comments === 'string' && v.comments.length <= 10000 &&
+      (v.personalTags === undefined || (Array.isArray(v.personalTags) && v.personalTags.length <= 50 &&
+        v.personalTags.every(tag => typeof tag === 'string' && !!tag.trim() && tag.length <= 45))) &&
+      (v.userDescription === undefined || (typeof v.userDescription === 'string' && v.userDescription.length <= 24000)) &&
       (v.shelfStatus === undefined || v.shelfStatus === null || v.shelfStatus === 'trying') &&
       typeof v.updatedAt === 'number' && Number.isFinite(v.updatedAt) && v.updatedAt >= 0;
   }
@@ -318,21 +321,35 @@ export async function personalRequest(
       const state = await loadState(repo, token, sha);
       return json(atPath(state.data, path));
     }
-    const content = JSON.stringify(value, null, 2) + '\n';
-    if (encoder.encode(content).byteLength > MAX_DOCUMENT_BYTES) {
-      return json({ error: 'Personal document too large' }, 413);
-    }
-    const revision = await contentRevision(content);
     for (let attempt = 0; attempt < 3; attempt++) {
       const sha = await datasetRevision(repo, token);
       const state = await loadState(repo, token, sha);
       const current = atPath(state.data, path);
+      // Older installed PWAs do not know the new optional annotation fields.
+      // Preserve omitted fields from the observed revision, never interpret
+      // omission as deletion. Explicit [] or "" is still a valid edit.
+      let candidate = value;
+      if (path.includes('/reviews/') && current.value) {
+        const previous = current.value as Record<string, unknown>;
+        const incoming = value as Record<string, unknown>;
+        candidate = { ...incoming,
+          ...(incoming.personalTags === undefined && previous.personalTags !== undefined
+            ? { personalTags: previous.personalTags } : {}),
+          ...(incoming.userDescription === undefined && previous.userDescription !== undefined
+            ? { userDescription: previous.userDescription } : {}),
+        };
+      }
+      const content = JSON.stringify(candidate, null, 2) + '\n';
+      if (encoder.encode(content).byteLength > MAX_DOCUMENT_BYTES) {
+        return json({ error: 'Personal document too large' }, 413);
+      }
+      const revision = await contentRevision(content);
       if (current.revision !== expected) {
         // Idempotent recovery after an ambiguous successful commit is safe.
-        if (current.revision === revision) return json({ saved: true, value, revision });
+        if (current.revision === revision) return json({ saved: true, value: candidate, revision });
         return json({ error: 'Another device changed this record', conflict: true, ...current }, 409);
       }
-      const records = { ...state.data.records, [path]: { value, revision } };
+      const records = { ...state.data.records, [path]: { value: candidate, revision } };
       const indexed = stateBody({ version: 1, records });
       try {
         // An atomic CAS commit updates both the fast index and original sidecar.
@@ -347,7 +364,7 @@ export async function personalRequest(
               content: new Blob([indexed], { type: 'application/json' }) },
           ],
         });
-        return json({ saved: true, value, revision });
+        return json({ saved: true, value: candidate, revision });
       } catch (error) {
         if (!/409|412|parent.commit|revision|conflict/i.test(String(error))) {
           return json({ error: 'Private personal data could not be saved; local changes were retained' }, 502);
