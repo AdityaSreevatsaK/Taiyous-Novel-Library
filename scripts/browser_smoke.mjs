@@ -20,7 +20,7 @@ async function makeTestEpub() {
   zip.file('OEBPS/chapter-two.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 2</title></head><body>
 <p style="text-align:left">Chapter 2: The Next Step</p>
-<p>A new chapter for the reader navigation smoke test.</p></body></html>`);
+<p>A new <em>chapter</em> for the reader navigation smoke test.</p><p>Boundary marker alpha </p><p>beta marker.</p></body></html>`);
   return Array.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
 }
 const epubBytes = await makeTestEpub();
@@ -1997,6 +1997,9 @@ try {
       await page.getByText('Chapter 1 of 2').waitFor();
       await page.getByRole('button', { name: 'Jump to chapter' }).click();
       await page.getByRole('button', { name: 'Search book text' }).click();
+      await page.getByRole('searchbox', { name: 'Search text in this book' }).fill('Boundary marker alpha beta marker');
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: '0 matches' }).waitFor();
       await page.getByRole('searchbox', { name: 'Search text in this book' }).fill('A new chapter for the reader navigation smoke test');
       await page.getByRole('button', { name: 'Search', exact: true }).click();
       await page.getByRole('button', { name: /A new chapter for the reader navigation smoke test/ }).click();

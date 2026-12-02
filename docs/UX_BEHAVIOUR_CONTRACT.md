@@ -144,7 +144,7 @@ Source: `src/components/Reader.tsx`, `src/styles.css`, `src/lib/chapters.ts`.
 - Fixed footer: **Previous chapter** at bottom-left, jump-to-chapter dropdown/picker in the centre, **Next chapter** at bottom-right.
 - Correct disabled/active states at first and last chapter; buttons should have obvious contrast and focus.
 - Chapter picker must support selecting a different starting chapter and searching by chapter number. Use an app-owned dialog, not a huge native OS dropdown or browser popup.
-- The chapter picker also opens local EPUB text search. Search scans the current archive on demand, matches literal words/phrases within text nodes, shows up to 100 CFI-linked excerpts, supports cancellation and returning to the pre-search position. No text or query is uploaded or persisted. Phrases spanning separate markup text nodes are not matched; skipped sections are reported.
+- The chapter picker also opens local EPUB text search. Search scans the current archive on demand, matches literal words/phrases across inline formatting within a paragraph, shows up to 100 CFI-linked excerpts, supports cancellation and returning to the pre-search position. No text or query is uploaded or persisted. Explicit line breaks, paragraph boundaries and separate chapters are not joined; skipped sections are reported.
 - Ensure the chapter footer does not cover the end of readable content. Do not reintroduce a persistent horizontal page scrollbar.
 - Preserve deep links to `/novels/<slug>/read/chapter-N`, legacy ID paths, Back/Forward, explicit chapter override and remembered CFI progress.
 - Keep reader full-screen/focused, with purposeful return links to novel details and main library, rather than duplicating a large site header.
