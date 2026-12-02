@@ -338,6 +338,8 @@ export async function personalRequest(
             ? { personalTags: previous.personalTags } : {}),
           ...(incoming.userDescription === undefined && previous.userDescription !== undefined
             ? { userDescription: previous.userDescription } : {}),
+          ...(incoming.shelfStatus === undefined && previous.shelfStatus !== undefined
+            ? { shelfStatus: previous.shelfStatus } : {}),
         };
       }
       const content = JSON.stringify(candidate, null, 2) + '\n';

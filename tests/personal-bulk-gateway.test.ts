@@ -89,13 +89,17 @@ describe('bulk personal-state migration and selective PATCH', () => {
       { ...review, personalTags: ['Cheats'], userDescription: 'Private summary' });
     expect(first.status).toBe(200);
     const saved = await first.json() as {revision: string};
-    const second = await doc('PATCH', reviewPath, saved.revision, { ...review, rating: 10 });
+    const { shelfStatus: _omitted, ...legacyReview } = review;
+    const second = await doc('PATCH', reviewPath, saved.revision, { ...legacyReview, rating: 10 });
     expect(second.status).toBe(200);
     expect(JSON.parse(files.get(reviewPath)!)).toMatchObject({
-      rating: 10, personalTags: ['Cheats'], userDescription: 'Private summary',
+      rating: 10, personalTags: ['Cheats'], userDescription: 'Private summary', shelfStatus: 'trying',
     });
     const bulkState = await (await bulk()).json() as {records: Record<string, {value: unknown}>};
     expect(bulkState.records[reviewPath].value).toMatchObject({personalTags: ['Cheats'], userDescription: 'Private summary'});
+    const clearedBase = await second.json() as {revision: string};
+    expect((await doc('PATCH', reviewPath, clearedBase.revision, { ...legacyReview, rating: 10, shelfStatus: null })).status).toBe(200);
+    expect(JSON.parse(files.get(reviewPath)!)).toMatchObject({ shelfStatus: null });
     expect((await doc('PATCH', reviewPath, before.revision, {...review, personalTags: ['Stale']})).status).toBe(409);
     expect((await doc('PATCH', reviewPath, saved.revision, {...review, personalTags: ['x'.repeat(46)]})).status).toBe(400);
   });
