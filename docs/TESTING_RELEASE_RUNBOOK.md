@@ -116,3 +116,7 @@ See docs/ISOLATED_TWO_BROWSER_ACCEPTANCE.md and docs/HF_DISPOSABLE_INTEGRATION.m
 ### Catalogue scale benchmark
 
 Verify runs `scripts/large_library_benchmark.mjs` against the compiled application using independent synthetic IndexedDB fixtures of 500, 1,000 and 5,000 novels. It checks complete catalogue rendering, last-title search and canonical detail navigation, logs seed/render/search/navigation elapsed milliseconds and DOM count, and publishes JSON as `catalogue-scale-benchmark`. Measurements are CI-host observations, not physical mobile latency targets or authenticated HF performance. Route construction uses a per-catalogue index preserving legacy slug collisions; cached IDs and selected collection membership use sets. The full grid remains rendered; use the benchmark evidence before further windowing or pagination changes.
+
+### Bounded catalogue rendering
+
+Library grids render at most 120 matching novels per page. The existing full-catalogue search, sort, filters, direct links and total counts remain authoritative. Explicit Previous/Next and page selection controls are available above and below larger grids; changing the view/search/sort resets to page one, while background updates clamp the current page. Scale benchmarks now verify the exact first-page cap, total catalogue count, navigation to the final page and last-title search/detail navigation. Compare DOM count and latency against the previously recorded full-grid benchmark; these are synthetic CI measurements only.
