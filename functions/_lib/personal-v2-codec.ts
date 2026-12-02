@@ -4,7 +4,7 @@ export const V2_MANIFEST_PATH = 'data/personal/v2/manifest.json';
 export const V2_MAX_SHARD_BYTES = 1024 * 1024;
 export const V2_MAX_SHARD_RECORDS = 500;
 const MAX_RECORDS = 20_000;
-const MAX_MANIFEST_BYTES = 256 * 1024;
+export const MAX_MANIFEST_BYTES = 256 * 1024;
 const MAX_SHARDS = 1024;
 const ROOT = 'data/personal/v2/';
 const PATH = /^data\/personal\/(?:collections\.json|(?:progress|reviews)\/[0-9a-f]{24}\.json)$/;
@@ -13,8 +13,8 @@ const encoder = new TextEncoder();
 
 export type IndexedRecord = { value: unknown; revision: string | null };
 export type RecordValidator = (path: string, value: unknown) => boolean;
-type Descriptor = { path: string; count: number; bytes: number; sha256: string };
-type Manifest = { version: 2; count: number; shards: Descriptor[] };
+export type Descriptor = { path: string; count: number; bytes: number; sha256: string };
+export type Manifest = { version: 2; count: number; shards: Descriptor[] };
 
 const bytes = (s: string) => encoder.encode(s).byteLength;
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -102,21 +102,16 @@ export async function encodeV2(
   return files;
 }
 
-/** Verify the complete manifest before returning any records. The caller
- * supplies only files read at one immutable provider revision. Missing,
- * unexpected, duplicate, misrouted or corrupt shards fail closed. */
-export async function decodeV2(
-  files: ReadonlyMap<string, string>, validate: RecordValidator,
-): Promise<Record<string, IndexedRecord>> {
-  const rawManifest = files.get(V2_MANIFEST_PATH);
-  if (rawManifest === undefined) throw Error('Missing personal-state manifest');
-  const manifest = parse(rawManifest, MAX_MANIFEST_BYTES);
+/** Validate the complete descriptor inventory before fetching any shard. */
+export function parseV2Manifest(raw: string): Manifest {
+  const manifest = parse(raw, MAX_MANIFEST_BYTES);
   if (!object(manifest) || manifest.version !== 2 ||
       typeof manifest.count !== 'number' || !Number.isSafeInteger(manifest.count) ||
       manifest.count < 0 || manifest.count > MAX_RECORDS ||
-      !Array.isArray(manifest.shards) || manifest.shards.length > MAX_SHARDS ||
-      files.size !== manifest.shards.length + 1) throw Error('Invalid personal-state manifest');
-  const result: Record<string, IndexedRecord> = Object.create(null);
+      !Array.isArray(manifest.shards) || manifest.shards.length > MAX_SHARDS) {
+    throw Error('Invalid personal-state manifest');
+  }
+  const shards: Descriptor[] = [];
   const seen = new Set<string>();
   const pages = new Map<string, number>();
   let total = 0;
@@ -132,17 +127,55 @@ export async function decodeV2(
     if (!match || Number(match[2]) !== (pages.get(match[1]) ?? 0)) throw Error('Invalid personal-state shard path');
     pages.set(match[1], Number(match[2]) + 1);
     seen.add(item.path);
-    const raw = files.get(item.path);
-    if (raw === undefined || bytes(raw) !== item.bytes || await digest(raw) !== item.sha256) {
-      throw Error('Missing or corrupt personal-state shard');
-    }
-    const shard = parse(raw, V2_MAX_SHARD_BYTES);
-    if (!object(shard) || shard.version !== 2 || !object(shard.records) ||
-        Object.keys(shard.records).length !== item.count) throw Error('Invalid personal-state shard');
-    for (const [path, entry] of Object.entries(shard.records)) {
-      if (bucket(path) !== match[1] || Object.hasOwn(result, path)) throw Error('Duplicate or misrouted personal-state record');
-      result[path] = record(path, entry, validate);
-      if (++total > MAX_RECORDS) throw Error('Too many personal-state records');
+    total += item.count;
+    shards.push({ path: item.path, count: item.count, bytes: item.bytes, sha256: item.sha256 });
+  }
+  if (total !== manifest.count) throw Error('Incomplete personal-state manifest');
+  return { version: 2, count: total, shards };
+}
+
+/** Decode one descriptor-verified page; the reader must validate the manifest
+ * at the same immutable provider revision before selecting a descriptor. */
+export async function decodeV2Shard(
+  descriptor: Descriptor, raw: string, validate: RecordValidator,
+): Promise<Record<string, IndexedRecord>> {
+  const match = descriptor.path.match(/^data\/personal\/v2\/((?:progress|reviews)\/[0-9a-f]|collections\/0)\/(\d{4})\.json$/);
+  if (!match || bytes(raw) !== descriptor.bytes || await digest(raw) !== descriptor.sha256) {
+    throw Error('Missing or corrupt personal-state shard');
+  }
+  const shard = parse(raw, V2_MAX_SHARD_BYTES);
+  if (!object(shard) || shard.version !== 2 || !object(shard.records) ||
+      Object.keys(shard.records).length !== descriptor.count ||
+      descriptor.count < 1 || descriptor.count > V2_MAX_SHARD_RECORDS) {
+    throw Error('Invalid personal-state shard');
+  }
+  const result: Record<string, IndexedRecord> = Object.create(null);
+  for (const [path, entry] of Object.entries(shard.records)) {
+    if (bucket(path) !== match[1]) throw Error('Misrouted personal-state record');
+    result[path] = record(path, entry, validate);
+  }
+  return result;
+}
+
+/** Verify the complete manifest before returning any records. The caller
+ * supplies only files read at one immutable provider revision. */
+export async function decodeV2(
+  files: ReadonlyMap<string, string>, validate: RecordValidator,
+): Promise<Record<string, IndexedRecord>> {
+  const rawManifest = files.get(V2_MANIFEST_PATH);
+  if (rawManifest === undefined) throw Error('Missing personal-state manifest');
+  const manifest = parseV2Manifest(rawManifest);
+  if (files.size !== manifest.shards.length + 1) throw Error('Invalid personal-state file inventory');
+  const result: Record<string, IndexedRecord> = Object.create(null);
+  let total = 0;
+  for (const descriptor of manifest.shards) {
+    const raw = files.get(descriptor.path);
+    if (raw === undefined) throw Error('Missing personal-state shard');
+    const page = await decodeV2Shard(descriptor, raw, validate);
+    for (const [path, entry] of Object.entries(page)) {
+      if (Object.hasOwn(result, path)) throw Error('Duplicate personal-state record');
+      result[path] = entry;
+      total++;
     }
   }
   if (total !== manifest.count) throw Error('Incomplete personal-state manifest');
