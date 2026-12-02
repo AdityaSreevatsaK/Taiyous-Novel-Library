@@ -112,3 +112,7 @@ Routine code/documentation PRs and verified deployments are pre-authorised. This
 - HF inconsistency: stop writes, inspect immutable revision/tree, preserve copies and obtain approval before repair mutations.
 
 See docs/ISOLATED_TWO_BROWSER_ACCEPTANCE.md and docs/HF_DISPOSABLE_INTEGRATION.md for provider test detail.
+
+### Catalogue scale benchmark
+
+Verify runs `scripts/large_library_benchmark.mjs` against the compiled application using independent synthetic IndexedDB fixtures of 500, 1,000 and 5,000 novels. It checks complete catalogue rendering, last-title search and canonical detail navigation, logs seed/render/search/navigation elapsed milliseconds and DOM count, and publishes JSON as `catalogue-scale-benchmark`. Measurements are CI-host observations, not physical mobile latency targets or authenticated HF performance. Route construction uses a per-catalogue index preserving legacy slug collisions; cached IDs and selected collection membership use sets. The full grid remains rendered; use the benchmark evidence before further windowing or pagination changes.

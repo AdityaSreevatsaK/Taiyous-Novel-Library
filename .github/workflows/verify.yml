@@ -120,6 +120,7 @@ jobs:
           done
           node scripts/browser_smoke.mjs
           node scripts/large_library_offline_acceptance.mjs
+          node scripts/large_library_benchmark.mjs
       - name: Test cross-device conflicts in two isolated simulated browsers
         run: |
           node scripts/browser_sync_smoke.mjs
@@ -136,6 +137,14 @@ jobs:
           done
           SMOKE_URL=http://127.0.0.1:8791 node scripts/csp_browser_smoke.mjs
           SMOKE_URL=http://127.0.0.1:8791 node scripts/epub_security_smoke.mjs
+      - name: Publish synthetic catalogue benchmark
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalogue-scale-benchmark
+          path: artifacts/catalogue-benchmark.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Publish synthetic-only design screenshots for review
         if: ${{ always() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'design/') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
