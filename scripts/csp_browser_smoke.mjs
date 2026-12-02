@@ -33,6 +33,10 @@ try {
     }));
     const page = await context.newPage();
     const errors = [];
+    const fontRequests = [];
+    context.on('request', request => {
+      if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(request.url()).hostname)) fontRequests.push(request.url());
+    });
     page.on('pageerror', error => errors.push('JavaScript: '+error.message));
     page.on('console', message => {
       if (message.type()==='error' && /content security policy|refused to load|violates the following|unsafe-eval/i.test(message.text())) {
@@ -44,6 +48,7 @@ try {
     const policy = response.headers()['content-security-policy'] || '';
     if (!policy.includes("script-src 'self'") || !policy.includes("object-src 'none'") ||
         policy.includes("'unsafe-eval'") ||
+        policy.split(/[;\s]+/).some(source => ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(source)) ||
         !policy.includes("img-src 'self' blob: data:") ||
         !policy.includes('https://images.unsplash.com') ||
         !response.headers()['strict-transport-security']?.includes('max-age=31536000')) {
@@ -113,6 +118,7 @@ try {
       const frame=document.querySelector('.reader-page iframe');
       return Boolean(frame?.contentDocument?.body?.innerText?.includes('Chapter 1'));
     }, {timeout:20000});
+    if(fontRequests.length)throw new Error('Private reading must not contact Google Fonts');
     if(errors.length)throw new Error(errors.join(' | '));
     await context.close();
     console.log('CSP browser and real EPUB iframe passed at '+viewport.width+'x'+viewport.height);

@@ -83,7 +83,7 @@ npm test
 npm run build
 npm run preview
 
-Use Node.js 22. Add focused regression tests. For UI/reader changes test desktop/mobile, all six themes, deep links, offline cold start and EPUB iframe rendering as applicable. For sync changes test revisions, conflicts, offline recovery, request counts and disposable HF/two-browser workflow. For security changes inspect server-side enforcement.
+Use Node.js 22. Add focused regression tests. For UI/reader changes test desktop/mobile, all eight themes, deep links, offline cold start and EPUB iframe rendering as applicable. For sync changes test revisions, conflicts, offline recovery, request counts and disposable HF/two-browser workflow. For security changes inspect server-side enforcement.
 
 Routine delivery:
 1. Branch from latest master.

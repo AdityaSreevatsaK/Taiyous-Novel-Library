@@ -17,7 +17,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   { id: 'light', name: 'Paper', swatch: '#f9f9f7', foreground: '#27303b', paper: '#fffefa', ink: '#252a2a', muted: '#626762' },
   { id: 'dark', name: 'Charcoal', swatch: '#30343c', foreground: '#f2f4f8', paper: '#22252c', ink: '#e0e4eb', muted: '#adb3bf' },
   { id: 'midnight', name: 'Midnight', swatch: '#12213b', foreground: '#e7edf9', paper: '#12213b', ink: '#e8effa', muted: '#b6c4da' },
-  { id: 'ocean', name: 'Ocean', swatch: '#dcecf6', foreground: '#244464', paper: '#e8f3fb', ink: '#244464', muted: '#58738c' },
+  { id: 'ocean', name: 'Ocean', swatch: '#dcecf6', foreground: '#244464', paper: '#e8f3fb', ink: '#244464', muted: '#506b83' },
   { id: 'plum', name: 'Plum', swatch: '#332638', foreground: '#f5e7f2', paper: '#302536', ink: '#f2e9f4', muted: '#c2aac6' },
   { id: 'night', name: 'Night', swatch: '#000000', foreground: '#f0f0f0', paper: '#000000', ink: '#dcdcdc', muted: '#aaaaaa' },
   { id: 'sage', name: 'Sage', swatch: '#dce7d7', foreground: '#263d30', paper: '#e8efe3', ink: '#293d32', muted: '#526b59' },

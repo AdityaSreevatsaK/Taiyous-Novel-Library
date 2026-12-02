@@ -22,6 +22,8 @@ Build performs TypeScript project compilation, Vite production bundling, icon ge
 
 CodeQL is separate. A green Verify alone does not mean CodeQL passed.
 
+The offline browser smoke waits for the observable service-worker controller with a bounded 12-second timeout, rather than relying on a one-shot controllerchange event. The subsequent offline reload and fresh offline launch remain mandatory; a missing controller still fails verification.
+
 ### Automated isolated OAuth browser acceptance (mock provider)
 
 The normal Verify workflow executes `node scripts/isolated_oauth_browser_acceptance.mjs` against **shipping Cloudflare Pages Functions** running in a temporary local Wrangler Pages HTTPS environment. A narrowly pinned, short-lived self-signed certificate is trusted only by its isolated browser. The temporary test copy replaces only the public origin, private dataset identifier, Hugging Face token API base URL and authorisation redirect target, all verified by exact-string guards. The permanent application source, production Cloudflare environment and private novel Dataset are untouched.
@@ -69,6 +71,18 @@ The [private-data backup runbook](PRIVATE_DATA_BACKUP_AND_RECOVERY.md) covers a 
 8. Where possible, inspect the public app and OAuth metadata. Record sign-in or real-device paths not manually exercised.
 
 Never force-push, bypass checks or create one-shot release workflows. Do not publish a version tag/GitHub Release without explicit owner approval.
+
+## Sync, storage and security change self-review
+
+Before merging a PR touching private state, storage, recovery or security, record in its description:
+
+- Data-loss and partial-failure paths; immutable identity, CAS and legacy-client invariants.
+- Offline/reconnection and competing-edit behaviour, including what remains pending or conflicted.
+- Migration and rollback compatibility, independent backup requirement and whether production data would be changed.
+- Exact PR head SHA and required Verify/CodeQL results; after merge, record the separate master SHA, deployment job and manual acceptance status.
+- Evidence gaps (physical devices, real provider, private backup) and any separate owner approval required.
+
+This is a recorded self-review, not a substitute for required checks or an independent review when available.
 
 ## High-risk operation boundaries
 
