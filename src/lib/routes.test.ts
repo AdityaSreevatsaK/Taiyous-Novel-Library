@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseLibraryRoute, novelUrl, namedNovelUrl, novelSlug,
-  resolveNovelRoute, slugifyNovelTitle,
+  resolveNovelRoute, slugifyNovelTitle, buildNovelRouteIndex,
 } from './routes';
 
 const id = '0123456789abcdef01234567';
@@ -10,6 +10,30 @@ const emperor = { id, title: "Emperor's Domination" };
 const martial = { id: second, title: 'Martial World' };
 
 describe('readable novel URLs', () => {
+  it('indexes Unicode, suffix collisions and duplicate titles with exactly the legacy URLs', () => {
+    const books = [
+      { id:'aaaaaaaa1111111111111111',title:'A Tale' },
+      { id:'aaaaaaaa2222222222222222',title:'A Tale' },
+      { id:'bbbbbbbb1111111111111111',title:'A Tale aaaaaaaa1111' },
+      emperor, martial, { id:'c'.repeat(24),title:'修仙 Résumé' },
+    ];
+    const indexed = buildNovelRouteIndex(books);
+    for (const book of books) expect(indexed.get(book.id)).toBe(namedNovelUrl(book,books));
+    expect(buildNovelRouteIndex([...books].reverse())).toEqual(indexed);
+  });
+  it('creates 5,000 unique deterministic URLs with a duplicate-heavy catalogue', () => {
+    const books = Array.from({length:5000},(_,i)=>({
+      id:i.toString(16).padStart(24,'0'), title:'Synthetic '+Math.floor(i/10)
+    }));
+    const index = buildNovelRouteIndex(books);
+    expect(index.size).toBe(5000);
+    expect(new Set(index.values()).size).toBe(5000);
+    for (const i of [0,9,499,999,4999]) {
+      expect(index.get(books[i].id)).toBe(namedNovelUrl(books[i],books));
+      expect(resolveNovelRoute(parseLibraryRoute(index.get(books[i].id)!),books)).toEqual(books[i]);
+    }
+  });
+
   it('uses novel titles instead of opaque IDs for details and reading', () => {
     const books = [emperor, martial];
     expect(namedNovelUrl(emperor, books)).toBe('/novels/emperors-domination');

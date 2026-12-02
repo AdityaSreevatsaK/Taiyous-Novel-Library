@@ -20,7 +20,8 @@ import { isFinished, isCurrentlyReading } from '../lib/reading-status';
 import { publicationStatusDisplay, publicationStatusRank, type PublicationStatus } from '../lib/publication-status';
 import PublicationCornerRibbon from './PublicationCornerRibbon';
 import { openNovelInCurrentTab, openInternalLinkInCurrentTab, revealClippedLinkTitle } from '../lib/novel-links';
-import { namedNovelUrl } from '../lib/routes';
+import { buildNovelRouteIndex, namedNovelUrl } from '../lib/routes';
+import { cataloguePage } from '../lib/catalogue-page';
 import { bookTags, includesTag, tagCounts } from '../lib/tags';
 import type { CloudSession } from '../lib/cloud';
 import { collectionAncestors, collectionChildren, collectionDescendantIds, collectionTree, type BookCollection } from '../lib/collections';
@@ -277,6 +278,8 @@ export default function LibraryDashboard({
   const [showAdvanced, setShowAdvanced] = useState(() => parseLibraryViewPath(libraryPath).advanced);
   const [sort, setSort] = useState<Sort>('title');
   const [query, setQuery] = useState('');
+  const [catalogueCursor, setCatalogueCursor] = useState({ scope: '', page: 1 });
+  const catalogueTop = useRef<HTMLDivElement | null>(null);
   const [selectedTag, setSelectedTag] = useState(() => parseLibraryViewPath(libraryPath).tag || initialTag);
   const [selectedAuthor, setSelectedAuthor] = useState(() => parseLibraryViewPath(libraryPath).author);
   const { prompt } = useAppDialogs();
@@ -306,6 +309,8 @@ export default function LibraryDashboard({
   const [newSubcollectionName, setNewSubcollectionName] = useState('');
   const [collectionError, setCollectionError] = useState<string | null>(null);
   const availableTags = useMemo(() => tagCounts(books), [books]);
+  const novelRoutes = useMemo(() => buildNovelRouteIndex(allBooks), [allBooks]);
+  const cachedIds = useMemo(() => new Set(cachedEpubIds), [cachedEpubIds]);
   // URL tag slugs are lowercase, but headings retain catalogue typography.
   const displayTag = availableTags.find(({tag}) => tag.toLocaleLowerCase() === selectedTag.toLocaleLowerCase())?.tag || selectedTag;
   const [repoDraft, setRepoDraft] = useState(cloudRepo);
@@ -353,6 +358,7 @@ export default function LibraryDashboard({
 
   const globalMode = globalSearch.trim().length > 0;
   const selectedCollection = collections.find(c => c.id === selectedCollectionId);
+  const selectedMembership = useMemo(() => new Set(selectedCollection?.bookIds ?? []), [selectedCollection]);
   const collectionItems = useMemo(() => collectionTree(collections), [collections]);
   const childCollections = useMemo(() => selectedCollection
     ? collectionChildren(collections, selectedCollection.id) : [], [collections, selectedCollection]);
@@ -367,7 +373,7 @@ export default function LibraryDashboard({
     return books.filter((book) => {
       // Global search always spans the entire library; local search stays scoped.
       if (!globalMode) {
-        if (filter === 'offline' && !cachedEpubIds.includes(book.id)) return false;
+        if (filter === 'offline' && !cachedIds.has(book.id)) return false;
          if (filter === 'trying' && book.shelfStatus !== 'trying') return false;
          if (filter !== 'all' && filter !== 'offline' && filter !== 'trying' && book.shelfStatus === 'trying') return false;
         if (filter === 'reading' && !isCurrentlyReading(book)) return false;
@@ -375,7 +381,7 @@ export default function LibraryDashboard({
         if (filter === 'unread' && (book.progress > 0 || isFinished(book))) return false;
         if (selectedTag && !includesTag(book, selectedTag)) return false;
         if (selectedAuthor && book.author.normalize('NFKC').trim().toLocaleLowerCase() !== selectedAuthor.normalize('NFKC').trim().toLocaleLowerCase()) return false;
-        if (selectedCollection && !selectedCollection.bookIds.includes(book.id)) return false;
+        if (selectedCollection && !selectedMembership.has(book.id)) return false;
       }
       return !q || `${book.title} ${book.author} ${bookTags(book).join(' ')}`.toLocaleLowerCase().includes(q);
     }).sort((a, b) => globalMode || selectedTag || selectedAuthor || selectedCollection || sort === 'title'
@@ -384,7 +390,40 @@ export default function LibraryDashboard({
         || a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
       : sort === 'added' ? b.importedAt - a.importedAt
       : (b.lastOpenedAt ?? b.importedAt) - (a.lastOpenedAt ?? a.importedAt));
-  }, [books, filter, sort, query, selectedTag, selectedAuthor, selectedCollection, globalSearch, globalMode, cachedEpubIds]);
+  }, [books, filter, sort, query, selectedTag, selectedAuthor, selectedCollection, selectedMembership, globalSearch, globalMode, cachedIds]);
+  // A different search, shelf, collection or sort starts at the first page.
+  // Background updates to the same catalogue retain the current page, clamped
+  // if the number of matching books falls. Never filter just the rendered page.
+  const pageScope = JSON.stringify([libraryPath, filter, selectedTag, selectedAuthor,
+    selectedCollectionId, sort, globalSearch, query]);
+  const { page, pages, start, end } = cataloguePage(visible.length,
+    catalogueCursor.scope === pageScope ? catalogueCursor.page : 1);
+  const rendered = visible.slice(start, end);
+  function changeCataloguePage(next: number, fromBottom: boolean) {
+    setCatalogueCursor({ scope: pageScope, page: cataloguePage(visible.length, next).page });
+    if (fromBottom) {
+      catalogueTop.current?.scrollIntoView({ block: 'start' });
+      catalogueTop.current?.focus({ preventScroll: true });
+    }
+  }
+  function catalogueControls(position: 'top' | 'bottom') {
+    if (pages <= 1) return null;
+    return <nav className="catalogue-pagination" aria-label={position === 'top' ? 'Catalogue pages' : 'Catalogue pages at end'}>
+      <span className="catalogue-page-range" aria-live={position === 'top' ? 'polite' : undefined}>
+        Showing {start + 1}–{end} of {visible.length} novels
+      </span>
+      <div className="catalogue-page-actions">
+        <button type="button" className="secondary-button" disabled={page <= 1}
+          aria-label="Previous catalogue page" onClick={() => changeCataloguePage(page - 1, position === 'bottom')}>Previous</button>
+        <label><span className="sr-only">Choose catalogue page</span><select aria-label="Choose catalogue page" value={page}
+          onChange={event => changeCataloguePage(Number(event.target.value), position === 'bottom')}>
+          {Array.from({ length: pages }, (_, i) => <option value={i + 1} key={i + 1}>Page {i + 1} of {pages}</option>)}
+        </select></label>
+        <button type="button" className="secondary-button" disabled={page >= pages}
+          aria-label="Next catalogue page" onClick={() => changeCataloguePage(page + 1, position === 'bottom')}>Next</button>
+      </div>
+    </nav>;
+  }
   function browseAuthor(author: string) {
     setShowAdvanced(false); setSelectedTag(''); setSelectedAuthor(author);
     setSelectedCollectionId(''); setQuery(''); setFilter('all');
@@ -758,16 +797,17 @@ export default function LibraryDashboard({
             </section>
           </>}<div className="library-toolbar"><div className="toolbar-right"><label className="tag-filter"><Tag size={16} /><select aria-label="Filter novels by tag" value={selectedTag} onChange={(e) => browseTag(e.target.value)}><option value="">All tags</option>{availableTags.map(({tag, count}) => <option key={tag} value={tag}>{tag} ({count})</option>)}</select><ChevronDown size={14} /></label><label className="search-field"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={selectedCollection ? `Search ${selectedCollection.name}…` : selectedTag ? `Search ${displayTag} novels…` : "Search this shelf…"} aria-label="Search within current list" />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label><label className="sort-field"><Settings2 size={16} /><select value={selectedTag || selectedAuthor || selectedCollection || globalMode ? 'title' : sort} disabled={!!selectedTag || !!selectedAuthor || !!selectedCollection || globalMode} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort books"><option value="title">Title A–Z</option><option value="recent">Recent</option><option value="added">Date added</option><option value="publication">Publication status</option></select><ChevronDown size={14} /></label></div></div>
 
-            {visible.length ? <div className="book-grid">{visible.map((book) => <article className="book-tile" key={book.id}><a className="cover-button" href={namedNovelUrl(book, allBooks)}
+            <div ref={catalogueTop} tabIndex={-1} className="catalogue-page-anchor">{catalogueControls('top')}</div>
+            {visible.length ? <div className="book-grid">{rendered.map((book) => <article className="book-tile" key={book.id}><a className="cover-button" href={novelRoutes.get(book.id) ?? namedNovelUrl(book, allBooks)}
                   onClick={event => openNovelInCurrentTab(event, () => onOpen(book))}
                   aria-label={`View details for ${book.title}`}>
                   <Cover book={book} cloudRepo={cloudRepo} cloudSession={cloudSession} />
                   <PublicationCornerRibbon status={book.status} />
                 </a><div className="tile-meta"><div className="tile-title-row"><a className="tile-title"
-                  href={namedNovelUrl(book, allBooks)}
+                  href={novelRoutes.get(book.id) ?? namedNovelUrl(book, allBooks)}
                   onClick={event => openNovelInCurrentTab(event, () => onOpen(book))}
                   onMouseEnter={event => revealClippedLinkTitle(event, book.title)}
-                  onFocus={event => revealClippedLinkTitle(event, book.title)}>{book.title}</a></div><button type="button" className="tile-author-link" onClick={() => browseAuthor(book.author)} aria-label={`View novels by ${book.author}`}>{book.author}</button>{book.status && <span className="sr-only">Publication status: {publicationStatusDisplay(book.status)}</span>}{filter === 'offline' && cachedEpubIds.includes(book.id) && <div className="offline-tile-actions">
+                  onFocus={event => revealClippedLinkTitle(event, book.title)}>{book.title}</a></div><button type="button" className="tile-author-link" onClick={() => browseAuthor(book.author)} aria-label={`View novels by ${book.author}`}>{book.author}</button>{book.status && <span className="sr-only">Publication status: {publicationStatusDisplay(book.status)}</span>}{filter === 'offline' && cachedIds.has(book.id) && <div className="offline-tile-actions">
                 {book.cloud
                   ? <button type="button" className="offline-remove-button" onClick={() => onRemoveOffline(book)} aria-label={`Remove offline EPUB for ${book.title}`}>
                       <Trash2 size={14} /> Remove download
@@ -787,12 +827,13 @@ export default function LibraryDashboard({
                 <option value="">+ Add to collection…</option>
                 {collections.filter(c => !c.bookIds.includes(book.id)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              {selectedCollection?.bookIds.includes(book.id) && <button type="button" onClick={() => void onCollectionMembership(selectedCollection.id, book.id, false)} aria-label={`Remove ${book.title} from collection`}>Remove from this collection</button>}
+              {selectedMembership.has(book.id) && selectedCollection && <button type="button" onClick={() => void onCollectionMembership(selectedCollection.id, book.id, false)} aria-label={`Remove ${book.title} from collection`}>Remove from this collection</button>}
             </div>}<div className="tile-bottom" aria-label={book.progress > 0 ? `${Math.round(book.progress)}% read` : book.shelfStatus === 'trying' ? 'Trying out' : 'Not started'}>
               {book.shelfStatus === 'trying' && <span className="tile-trying-status">TRYING</span>}
               {ratingSummary(book.personalRating) && <span className={'book-rating-pill ' + ratingToneClass(book.personalRating)}><Star size={12} fill="currentColor" aria-hidden="true" /> {ratingSummary(book.personalRating)}</span>}
               {book.progress > 0 && <><div className="mini-progress" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, book.progress))}%` }} /></div><span className="tile-progress-value">{Math.round(book.progress)}%</span></>}
               </div></div></article>)}</div> : <div className="no-results"><BookOpen size={27} /><h3>{filter === 'offline' ? 'No novels saved offline' : selectedCollection ? 'No novels directly in this collection' : books.length ? 'No novels on this shelf' : 'Your library is waiting'}</h3><p>{filter === 'offline' ? 'While connected, choose Save offline on a novel to make it available here.' : books.length ? 'Try a different search or tag.' : 'Import a novel ZIP, then connect your private cloud dataset to use the same collection on other devices.'}</p>{!books.length && <button className="secondary-button" onClick={onImportClick}><Upload size={17} /> Choose a ZIP or EPUB</button>}</div>}
+            {catalogueControls('bottom')}
             {filter === 'offline' && !globalMode && !selectedTag && localBackups.some(book => cachedEpubIds.includes(book.id)) &&
               <details className="offline-local-backups">
                 <summary><BookOpen size={16}/> {localBackups.filter(book => cachedEpubIds.includes(book.id)).length} additional local EPUB {localBackups.filter(book => cachedEpubIds.includes(book.id)).length === 1 ? 'copy' : 'copies'} preserved

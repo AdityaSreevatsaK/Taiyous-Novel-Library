@@ -1928,3 +1928,12 @@ html::-webkit-scrollbar-thumb:hover { background: var(--library-scroll-hover); }
 
 .reader-position-notice { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; color: var(--text); background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.4; }
 .reader-position-notice .icon-button { flex: 0 0 32px; }
+
+/* Bounded catalogue navigation, using the existing theme tokens. */
+.catalogue-page-anchor { scroll-margin-top: 80px; }
+.catalogue-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 12px 0 20px; }
+.catalogue-page-range { color: var(--subtext); font-size: 12px; }
+.catalogue-page-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.catalogue-page-actions select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 6px; font: inherit; font-size: 12px; min-height: 36px; }
+.catalogue-page-actions button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 700px) { .catalogue-pagination { justify-content: center; } .catalogue-page-actions { justify-content: center; } .catalogue-page-actions button, .catalogue-page-actions select { min-height: 44px; } }

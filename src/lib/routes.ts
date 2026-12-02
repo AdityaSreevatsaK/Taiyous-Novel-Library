@@ -46,6 +46,47 @@ export function novelSlug(book: NamedBook, catalogue: readonly NamedBook[]): str
   throw new Error('Unable to distinguish duplicate novel titles');
 }
 
+/** Index one catalogue snapshot in linear time (six bounded prefix lengths).
+ * Preserve the exact existing slug collision rules, including collisions
+ * against unrelated titles. No global mutable cache or changed URLs. */
+export function buildNovelRouteIndex(catalogue: readonly NamedBook[]): ReadonlyMap<string,string> {
+  const groups = new Map<string, NamedBook[]>();
+  const valid = new RegExp('^' + ID + '$');
+  for (const book of catalogue) {
+    if (!valid.test(book.id)) throw new Error('Invalid novel identifier');
+    const base = slugifyNovelTitle(book.title);
+    const group = groups.get(base);
+    if (group) group.push(book); else groups.set(base, [book]);
+  }
+  const urls = new Map<string,string>();
+  for (const [base, group] of groups) {
+    if (group.length === 1) {
+      urls.set(group[0].id, '/novels/' + encodeURIComponent(base));
+      continue;
+    }
+    const counts = new Map<string,number>();
+    // Distinct IDs, not repeated occurrences, match novelSlug's semantics.
+    const ids = new Set(group.map(book => book.id));
+    for (const id of ids) for (let digits=8; digits<=24; digits+=4) {
+      const prefix = id.slice(0,digits);
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+    }
+    for (const book of group) {
+      let slug: string | undefined;
+      for (let digits=8; digits<=24; digits+=4) {
+        const prefix = book.id.slice(0,digits);
+        const candidate = base + '-' + prefix;
+        if (!groups.has(candidate) && counts.get(prefix) === 1) {
+          slug = candidate; break;
+        }
+      }
+      if (!slug) throw new Error('Unable to distinguish duplicate novel titles');
+      urls.set(book.id, '/novels/' + encodeURIComponent(slug));
+    }
+  }
+  return urls;
+}
+
 /** One-based chapter numbers are optional so existing /read links resume. */
 export function namedNovelUrl(
   book: NamedBook, catalogue: readonly NamedBook[], reader = false, chapter?: number,
@@ -102,5 +143,7 @@ export function parseLibraryRoute(path: string): LibraryRoute {
 export function resolveNovelRoute(route: LibraryRoute, books: readonly NamedBook[]): NamedBook | null {
   if (route.page === 'library') return null;
   if ('id' in route) return books.find(book => book.id === route.id) || null;
-  return books.find(book => novelSlug(book, books) === route.slug) || null;
+  const urls = buildNovelRouteIndex(books);
+  const expected = '/novels/' + encodeURIComponent(route.slug);
+  return books.find(book => urls.get(book.id) === expected) || null;
 }
