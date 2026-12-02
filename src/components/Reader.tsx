@@ -12,6 +12,7 @@ import type { BookCollection } from '../lib/collections';
 import { approximateProgress, chapterIndexForHref, findChapter, firstRealChapterIndex, flattenToc, nextChapterHref, type NavigationNode, normalizeChapterHref } from '../lib/chapters';
 import { disableActiveEpubLinks } from '../lib/epub-safety';
 import { virtualChapterWindow } from '../lib/chapter-virtual';
+import ReaderTextSearch from './ReaderTextSearch';
 
 interface Props {
   book: LibraryBook;
@@ -107,7 +108,9 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const [activeHref, setActiveHref] = useState('');
   const [chapter, setChapter] = useState(book.currentChapter || 'Opening your book…');
   const [progress, setProgress] = useState(book.progress);
-  const [panel, setPanel] = useState<'toc' | 'settings' | null>(null);
+  const [panel, setPanel] = useState<'toc' | 'settings' | 'search' | null>(null);
+  const currentCfi = useRef<string | null>(null);
+  const [searchReturnCfi, setSearchReturnCfi] = useState<string | null>(null);
   const [tocSearch, setTocSearch] = useState('');
   const [chapterPickerOpen, setChapterPickerOpen] = useState(false);
   const [chapterSearch, setChapterSearch] = useState('');
@@ -128,6 +131,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     async function open() {
       try {
         setLoading(true);
+        currentCfi.current = null;
+        setSearchReturnCfi(null);
         const file = epub;
         if (cancelled) return;
         const contents = await file.arrayBuffer();
@@ -289,6 +294,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           const chapterName = match?.label || `Section ${index + 1}`;
           const offset = firstRealChapterIndex(actualToc, book.chapterCount);
           const chapterNumber = chapterIndexForHref(actualToc.slice(offset), href) + 1;
+          currentCfi.current = typeof location.start.cfi === 'string' ? location.start.cfi : null;
           setActiveHref(href);
           setChapter(chapterName);
           setProgress(nextProgress);
@@ -406,10 +412,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   }, []);
 
   async function jump(href: string) {
-    if (!href || !renditionRef.current || moving || loading) return;
+    if (!href || !renditionRef.current || moving || loading) return false;
     setMoving(true);
-    try { await renditionRef.current.display(href); setPanel(null); setChapterPickerOpen(false); }
-    catch (reason) { setError(`Could not open chapter: ${String(reason)}`); }
+    try { await renditionRef.current.display(href); setPanel(null); setChapterPickerOpen(false); return true; }
+    catch (reason) { setError(`Could not open chapter: ${String(reason)}`); return false; }
     finally { setMoving(false); }
   }
 
@@ -506,6 +512,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
               <h2>Chapter navigation</h2>
               <p>{chapters.length.toLocaleString()} chapters · Current: {currentChapterIndex >= 0 ? displayedChapterIndex : 'Not started'}</p>
             </div>
+            <button type="button" className="icon-button" aria-label="Search book text" title="Search book text"
+              onClick={() => { setChapterPickerOpen(false); setPanel('search'); }}><Search size={20} /></button>
             <button type="button" className="icon-button" aria-label="Close chapter picker"
               onClick={() => setChapterPickerOpen(false)}><X size={20} /></button>
           </header>
@@ -537,7 +545,17 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         </section>
       </div>}
 
-      {panel && <><button className="reader-panel-shade" aria-label="Close panel" onClick={() => setPanel(null)} /><aside className="reader-panel" aria-label={panel === 'toc' ? 'Table of contents' : 'Reader preferences'}><div className="panel-header"><div><span className="section-overline">{panel === 'toc' ? 'NAVIGATION' : 'MAKE IT YOUR OWN'}</span><h2>{panel === 'toc' ? 'Contents' : 'Appearance'}</h2></div><button className="icon-button" onClick={() => setPanel(null)} aria-label="Close panel"><X size={20} /></button></div>{panel === 'toc' ? <><label className="toc-search"><Search size={17} /><input placeholder="Find a chapter…" value={tocSearch} onChange={(e) => setTocSearch(e.target.value)} /></label><div className="toc-list">{filteredToc.map((item, index) => { const active = normalizeChapterHref(item.href) === normalizeChapterHref(activeHref); return <button key={`${index}-${item.href}`} onClick={() => void jump(item.href)} className={`toc-item ${active ? 'active' : ''}`} style={{ paddingLeft: `${18 + Math.min(item.level, 3) * 13}px` }}><span className="toc-chapter-icon">{active ? <BookOpen size={15} /> : <span>·</span>}</span><span>{item.label}</span>{active && <Check size={15} />}</button>; })}{!filteredToc.length && <div className="toc-no-results">No matching chapters found.</div>}</div><div className="panel-footer">{toc.length} entries in this book</div></> : <div className="settings-content"><div className="setting-group"><label className="setting-label">READING THEME</label><div className="theme-options">{THEME_OPTIONS.map(option => <button type="button" key={option.id}
+      {panel === 'search' && bookRef.current ? <ReaderTextSearch book={bookRef.current}
+        chapterLabel={href => findChapter(toc, href)?.label || href}
+        onClose={() => setPanel(null)}
+        canReturn={!!searchReturnCfi}
+        onHit={async hit => {
+          const previous = currentCfi.current;
+          if (await jump(hit.cfi)) setSearchReturnCfi(saved => saved || previous);
+        }}
+        onReturn={async () => {
+          if (searchReturnCfi && await jump(searchReturnCfi)) setSearchReturnCfi(null);
+        }} /> : panel && <><button className="reader-panel-shade" aria-label="Close panel" onClick={() => setPanel(null)} /><aside className="reader-panel" aria-label={panel === 'toc' ? 'Table of contents' : 'Reader preferences'}><div className="panel-header"><div><span className="section-overline">{panel === 'toc' ? 'NAVIGATION' : 'MAKE IT YOUR OWN'}</span><h2>{panel === 'toc' ? 'Contents' : 'Appearance'}</h2></div><button className="icon-button" onClick={() => setPanel(null)} aria-label="Close panel"><X size={20} /></button></div>{panel === 'toc' ? <><label className="toc-search"><Search size={17} /><input placeholder="Find a chapter…" value={tocSearch} onChange={(e) => setTocSearch(e.target.value)} /></label><div className="toc-list">{filteredToc.map((item, index) => { const active = normalizeChapterHref(item.href) === normalizeChapterHref(activeHref); return <button key={`${index}-${item.href}`} onClick={() => void jump(item.href)} className={`toc-item ${active ? 'active' : ''}`} style={{ paddingLeft: `${18 + Math.min(item.level, 3) * 13}px` }}><span className="toc-chapter-icon">{active ? <BookOpen size={15} /> : <span>·</span>}</span><span>{item.label}</span>{active && <Check size={15} />}</button>; })}{!filteredToc.length && <div className="toc-no-results">No matching chapters found.</div>}</div><div className="panel-footer">{toc.length} entries in this book</div></> : <div className="settings-content"><div className="setting-group"><label className="setting-label">READING THEME</label><div className="theme-options">{THEME_OPTIONS.map(option => <button type="button" key={option.id}
   className={`theme-choice choice-${option.id} ${settings.theme === option.id ? 'selected' : ''}`}
   aria-label={`Use ${option.name} reading theme`} aria-pressed={settings.theme === option.id}
   onClick={() => change({ theme: option.id })}>

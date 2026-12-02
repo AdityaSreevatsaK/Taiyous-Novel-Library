@@ -1995,6 +1995,21 @@ try {
       await page.getByRole('link', { name: 'View details for Sample Library Book' }).click();
       await page.getByRole('link', { name: /^(Start|Continue) reading$/ }).click();
       await page.locator('.reader-page iframe').first().waitFor({ state: 'visible', timeout: 20000 });
+      // Search the actual cached EPUB while the entire browser is offline.
+      await page.getByRole('button', { name: 'Jump to chapter' }).click();
+      await page.getByRole('dialog', { name: 'Choose chapter' }).getByRole('searchbox', { name: 'Search chapter number' }).fill('1');
+      await page.getByRole('dialog', { name: 'Choose chapter' }).getByRole('button', { name: /Chapter 1/ }).click();
+      await page.getByText('Chapter 1 of 2').waitFor();
+      await page.getByRole('button', { name: 'Jump to chapter' }).click();
+      await page.getByRole('button', { name: 'Search book text' }).click();
+      await page.getByRole('searchbox', { name: 'Search text in this book' }).fill('A new chapter for the reader navigation smoke test');
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      await page.getByRole('button', { name: /A new chapter for the reader navigation smoke test/ }).click();
+      await page.getByText('Chapter 2 of 2').waitFor();
+      await page.getByRole('button', { name: 'Jump to chapter' }).click();
+      await page.getByRole('button', { name: 'Search book text' }).click();
+      await page.getByRole('button', { name: 'Return to reading position' }).click();
+      await page.getByText('Chapter 1 of 2').waitFor();
       if (viewport.width <= 700) {
         await page.locator('.reader-header .quick-nav-mobile summary').click();
         await page.getByRole('group', { name:'Library shortcuts' })

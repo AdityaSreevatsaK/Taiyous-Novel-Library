@@ -1918,3 +1918,10 @@ html::-webkit-scrollbar-thumb:hover { background: var(--library-scroll-hover); }
 @media(prefers-reduced-motion:reduce){
   .collection-toast-stack .collection-change-toast{animation:none}
 }
+
+/* Local EPUB text search: reuse the themed reader drawer without adding header controls. */
+.reader-text-search-form .toc-search { margin-bottom: 8px; }
+.reader-text-search-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px; }
+.reader-text-search-status { padding: 10px 20px; color: var(--subtext); font-size: 12px; }
+.reader-text-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
+.reader-text-hit strong { color: var(--text); }
