@@ -84,6 +84,19 @@ try {
   await page.goto(origin + '/library', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.locator('.app-shell').waitFor({ timeout: 15000 });
 
+  // Verify actual first-load installation before forcing the seeded reload.
+  try {
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, {timeout:30000});
+  } catch (error) {
+    const state = await page.evaluate(async () => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      return {controller: Boolean(navigator.serviceWorker.controller), registrations:registrations.map(r=>({
+        installing:r.installing?.state,waiting:r.waiting?.state,active:r.active?.state,
+      })),cacheNames:await caches.keys()};
+    });
+    console.error('OFFLINE_REGISTRATION_DIAGNOSTIC',JSON.stringify(state));
+    throw error;
+  }
   const epub = await testEpub();
   await page.evaluate(async ({ count, saved, bytes }) => {
     const request = indexedDB.open('folio-personal-library-v1', 3);

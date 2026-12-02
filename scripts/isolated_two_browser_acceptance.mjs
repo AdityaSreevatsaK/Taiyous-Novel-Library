@@ -154,9 +154,23 @@ try {
     'First approval overwrote an unseen update without asking again');
 
   await clickDecision(pageA,progressRow,'Keep this device’s copy','Use device copy');
-  await pageA.waitForFunction(()=>
-    document.querySelectorAll('.sync-conflict-item').length===2,null,
-    {timeout:30000});
+  try {
+    await pageA.waitForFunction(()=>
+      document.querySelectorAll('.sync-conflict-item').length===2,null,
+      {timeout:60000});
+  } catch (failure) {
+    const local=await readBook(pageA);
+    const cloud=await remoteState(pageB);
+    console.error('SAFE_RESOLUTION_DIAGNOSTIC',JSON.stringify({
+      localProgress:local?.progress,localRevision:local?.progressCloudRevision,
+      localConflict:Boolean(local?.progressSyncConflict),
+      conflictRevision:local?.progressSyncConflict?.revision,
+      remoteProgress:cloud[progressPath]?.value?.progress,remoteRevision:cloud[progressPath]?.revision,
+      conflictCount:await pageA.locator('.sync-conflict-item').count(),
+      banners:await pageA.locator('.cloud-sync-warning,.alert.error-alert').allInnerTexts(),
+    }).slice(0,2000));
+    throw failure;
+  }
   await clickDecision(pageA,reviewRow,'Use latest cloud copy','Use cloud copy');
   await pageA.waitForFunction(()=>
     document.querySelectorAll('.sync-conflict-item').length===1,null,

@@ -168,16 +168,22 @@ def main() -> int:
             parent_commit=current_revision,
             commit_message="Seed disposable browser catalogue",
         )
-        subprocess.run(
+        browser_result = subprocess.run(
             ["node", "scripts/isolated_two_browser_acceptance.mjs"],
-            check=True, env=live_env,
+            check=False, env=live_env,
         )
-        print("PASS two authenticated isolated Cloudflare Pages browser sessions.")
-        subprocess.run(
+        if browser_result.returncode == 0:
+            print("PASS two authenticated isolated Cloudflare Pages browser sessions.")
+        else:
+            print("FAIL two-browser acceptance; continuing to independently measure v2 staging.")
+        v2_result = subprocess.run(
             ["npx", "vitest", "run", "tests/personal-v2-live-hf.test.ts"],
-            check=True, env=live_env,
+            check=False, env=live_env,
         )
-        print("PASS v2 additive staging and revision-pinned shard verification.")
+        if v2_result.returncode == 0:
+            print("PASS v2 additive staging and revision-pinned shard verification.")
+        if browser_result.returncode or v2_result.returncode:
+            raise RuntimeError("One or more disposable acceptance stages failed; no production activation.")
         print("PASS all disposable HF parent-commit, privacy and browser checks.")
         print("NOTE: Interactive Hugging Face consent/PKCE redirect not exercised.")
         return 0
