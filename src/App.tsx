@@ -923,6 +923,7 @@ export default function App() {
           personalRating: result.personalRating, personalReview: result.personalReview, shelfStatus: result.shelfStatus,
           personalReviewUpdatedAt: result.personalReviewUpdatedAt,
           reviewMetadataSynced: result.reviewMetadataSynced, reviewCloudRevision: result.reviewCloudRevision,
+          reviewDomainRevisions: result.reviewDomainRevisions,
           reviewSyncConflict: result.reviewSyncConflict, pendingReviewSync: result.pendingReviewSync };
         await updateBook(synced);
         booksRef.current = booksRef.current.map(item => item.id === bookId ? synced : item);
@@ -1479,6 +1480,7 @@ export default function App() {
               reviewMetadataSynced: updated.reviewMetadataSynced,
               personalReviewUpdatedAt: updated.personalReviewUpdatedAt,
               reviewCloudRevision: updated.reviewCloudRevision,
+              reviewDomainRevisions: updated.reviewDomainRevisions,
               pendingReviewSync: updated.pendingReviewSync,
               reviewSyncConflict: updated.reviewSyncConflict };
         await updateBook(merged);

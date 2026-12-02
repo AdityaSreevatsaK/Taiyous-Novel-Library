@@ -18,7 +18,7 @@ export function reconcileCompletedCloudRefresh(
   ] as const;
   const reviewFields = [
     'personalRating', 'personalReview', 'personalReviewUpdatedAt',
-    'pendingReviewSync', 'shelfStatus', 'reviewCloudRevision', 'reviewSyncConflict',
+    'pendingReviewSync', 'shelfStatus', 'reviewCloudRevision', 'reviewDomainRevisions', 'reviewSyncConflict',
     'personalTags', 'userDescription', 'reviewMetadataSynced',
   ] as const;
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commit } from '@huggingface/hub';
 import { personalBulkRequest, personalRequest } from '../functions/_lib/personal';
+import { reviewDomainSnapshots, type DomainPatch } from '../functions/_lib/personal-review-domains';
 
 vi.mock('@huggingface/hub', () => ({ commit: vi.fn() }));
 const repo = 'test-owner/disposable-private';
@@ -81,6 +82,34 @@ const doc = (method: 'GET' | 'PATCH', path: string, baseRevision?: string | null
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe('bulk personal-state migration and selective PATCH', () => {
+  it('merges disjoint domain PATCH requests and rejects same-field edits without overwriting v1 sidecars', async () => {
+    const initial = { ...review, personalTags: ['Original'], userDescription: 'Original summary' };
+    fixture({ [reviewPath]: initial });
+    expect((await bulk('POST')).status).toBe(200);
+    const before = await reviewDomainSnapshots(initial);
+    const patch = (patches: DomainPatch[], path = reviewPath) => personalRequest(new Request(origin + '/api/library?action=personal', {
+      method: 'PATCH', headers: { Origin: origin, 'X-Taiyou-Request': 'personal-sync' },
+      body: JSON.stringify({ path, mode: 'review-domains-v1', updatedAt: 1000, patches }),
+    }), repo, 'isolated-test-token', json);
+    const rating: DomainPatch = { domain: 'rating', baseRevision: before.rating.revision, value: 10 };
+    const tags: DomainPatch = { domain: 'personalTags', baseRevision: before.personalTags.revision, value: ['New tag'] };
+    expect((await patch([rating])).status).toBe(200);
+    expect((await patch([tags])).status).toBe(200);
+    const merged = JSON.parse(files.get(reviewPath)!);
+    expect(merged).toMatchObject({ rating: 10, personalTags: ['New tag'], userDescription: initial.userDescription, shelfStatus: 'trying' });
+    expect(JSON.parse(files.get(statePath)!).records[reviewPath].value).toEqual(merged);
+    const count = commitCount;
+    expect((await patch([rating])).status).toBe(200);
+    expect(commitCount).toBe(count);
+    const stale = await patch([{ ...rating, value: 9 }, { domain: 'comments', baseRevision: before.comments.revision, value: 'Pending' }]);
+    expect(stale.status).toBe(409);
+    expect(JSON.parse(files.get(reviewPath)!)).toEqual(merged);
+    expect(commitCount).toBe(count);
+    expect((await patch([{ ...rating, value: 11 }])).status).toBe(400);
+    expect((await patch([rating], progressPath)).status).toBe(400);
+    expect(commitCount).toBe(count);
+  });
+
   it('persists annotation fields and preserves them when an older client saves a rating', async () => {
     fixture({ [reviewPath]: review });
     expect((await bulk('POST')).status).toBe(200);

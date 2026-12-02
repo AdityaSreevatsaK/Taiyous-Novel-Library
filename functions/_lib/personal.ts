@@ -1,3 +1,4 @@
+import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
 import { commit } from '@huggingface/hub';
 
 /**
@@ -247,7 +248,7 @@ export async function personalBulkRequest(
     const sha = await datasetRevision(repo, token);
     const state = await loadState(repo, token, sha);
     if (request.method === 'GET' || state.materialised) {
-      return json({ ...state.data, materialised: state.materialised });
+      return json({ ...state.data, materialised: state.materialised, reviewDomainsSupported: true });
     }
     // One-time non-destructive migration. The old per-novel files remain
     // available for recovery and the parent revision guards concurrent writes.
@@ -257,7 +258,7 @@ export async function personalBulkRequest(
       operations: [{ operation: 'addOrUpdate', path: INDEX_PATH,
         content: new Blob([stateBody(state.data)], { type: 'application/json' }) }],
     });
-    return json({ ...state.data, materialised: true });
+    return json({ ...state.data, materialised: true, reviewDomainsSupported: true });
   } catch (error) {
     const message = String(error);
     return json({ error: /parent.commit|409|412|conflict/i.test(message)
@@ -279,6 +280,9 @@ export async function personalRequest(
   let path: unknown;
   let expected: unknown;
   let value: unknown;
+  let domainPatches: unknown;
+  let domainUpdatedAt: unknown;
+  let domainMode = false;
   if (request.method === 'GET') {
     path = url.searchParams.get('path');
   } else if (request.method === 'POST' || request.method === 'PATCH') {
@@ -304,7 +308,16 @@ export async function personalRequest(
     path = body.path;
     expected = body.baseRevision;
     value = body.value;
-    if (!Object.prototype.hasOwnProperty.call(body, 'baseRevision') ||
+    if (body.mode === 'review-domains-v1') {
+      if (request.method !== 'PATCH' || 'value' in body || 'baseRevision' in body ||
+          !Array.isArray(body.patches) || body.patches.length < 1 || body.patches.length > 5 ||
+          typeof body.updatedAt !== 'number' || !Number.isFinite(body.updatedAt) || body.updatedAt < 0) {
+        return json({ error: 'Invalid independent review patch' }, 400);
+      }
+      domainMode = true;
+      domainPatches = body.patches;
+      domainUpdatedAt = body.updatedAt;
+    } else if ('mode' in body || !Object.prototype.hasOwnProperty.call(body, 'baseRevision') ||
         !(expected === null || (typeof expected === 'string' && HASH.test(expected)))) {
       return json({ error: 'A valid base revision is required' }, 400);
     }
@@ -313,14 +326,18 @@ export async function personalRequest(
   if (typeof path !== 'string' || !PERSONAL_PATH.test(path)) {
     return json({ error: 'Invalid personal sync path' }, 400);
   }
-  if ((request.method === 'POST' || request.method === 'PATCH') && !validDocument(path, value)) {
+  if (domainMode && !path.includes('/reviews/')) {
+    return json({ error: 'Independent patches require a review record' }, 400);
+  }
+  if (!domainMode && (request.method === 'POST' || request.method === 'PATCH') && !validDocument(path, value)) {
     return json({ error: 'Invalid private document' }, 400);
   }
   try {
     if (request.method === 'GET') {
       const sha = await datasetRevision(repo, token);
       const state = await loadState(repo, token, sha);
-      return json(atPath(state.data, path));
+      const current = atPath(state.data, path);
+      return json({ ...current, ...(path.includes('/reviews/') && current.value ? { reviewDomainsSupported: true } : {}) });
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const sha = await datasetRevision(repo, token);
@@ -330,7 +347,25 @@ export async function personalRequest(
       // Preserve omitted fields from the observed revision, never interpret
       // omission as deletion. Explicit [] or "" is still a valid edit.
       let candidate = value;
-      if (path.includes('/reviews/') && current.value) {
+      const capability = path.includes('/reviews/') ? { reviewDomainsSupported: true } : {};
+      if (domainMode) {
+        if (!current.value) return json({ error: 'Review no longer exists', conflict: true, ...current }, 409);
+        try {
+          const result = await applyReviewDomainPatch(current.value as Record<string, unknown>,
+            domainPatches as DomainPatch[], domainUpdatedAt as number);
+          if (!result.saved) {
+            return json({ error: 'Another device changed an edited review field', conflict: true,
+              ...current, conflicts: result.conflicts, ...capability }, 409);
+          }
+          candidate = result.value;
+        } catch {
+          return json({ error: 'Invalid independent review patch' }, 400);
+        }
+        if (!validDocument(path, candidate)) return json({ error: 'Invalid private document' }, 400);
+        if (JSON.stringify(candidate) === JSON.stringify(current.value)) {
+          return json({ saved: true, ...current, ...capability });
+        }
+      } else if (path.includes('/reviews/') && current.value) {
         const previous = current.value as Record<string, unknown>;
         const incoming = value as Record<string, unknown>;
         candidate = { ...incoming,
@@ -347,9 +382,9 @@ export async function personalRequest(
         return json({ error: 'Personal document too large' }, 413);
       }
       const revision = await contentRevision(content);
-      if (current.revision !== expected) {
+      if (!domainMode && current.revision !== expected) {
         // Idempotent recovery after an ambiguous successful commit is safe.
-        if (current.revision === revision) return json({ saved: true, value: candidate, revision });
+        if (current.revision === revision) return json({ saved: true, value: candidate, revision, ...capability });
         return json({ error: 'Another device changed this record', conflict: true, ...current }, 409);
       }
       // Never commit a v1 index that its own reader would reject. Existing
@@ -372,7 +407,7 @@ export async function personalRequest(
               content: new Blob([indexed], { type: 'application/json' }) },
           ],
         });
-        return json({ saved: true, value: candidate, revision });
+        return json({ saved: true, value: candidate, revision, ...capability });
       } catch (error) {
         if (!/409|412|parent.commit|revision|conflict/i.test(String(error))) {
           return json({ error: 'Private personal data could not be saved; local changes were retained' }, 502);

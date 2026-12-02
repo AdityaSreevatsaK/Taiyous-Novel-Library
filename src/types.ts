@@ -38,6 +38,8 @@ export interface LibraryBook {
   /** Saved locally and awaiting publication to the private dataset. */
   pendingReviewSync?: boolean;
   reviewCloudRevision?: string | null;
+  /** Hashes of the last confirmed cloud review fields, for disjoint offline edits. */
+  reviewDomainRevisions?: Record<import('./lib/review-domains').ReviewDomain, string | null>;
   /** Distinguishes pre-sync device-only annotations from revisioned notes. */
   reviewMetadataSynced?: boolean;
   reviewSyncConflict?: CloudRevisionSnapshot<CloudPersonalReview>;

@@ -2,11 +2,12 @@ import type { LibraryBook } from '../types';
 import {
   CloudPersonalConflict,
   fetchVersionedPersonalReview, fetchVersionedReadingProgress,
-  writeVersionedPersonalReview, writeVersionedReadingProgress,
+  writeVersionedPersonalReview, writeVersionedReadingProgress, writeReviewDomainPatches,
   type CloudPersonalReview, type CloudReadingProgress, type CloudRevisionSnapshot, type CloudSession,
 } from './cloud';
 import { decidePersonalSync } from './revision-sync';
 import { tagKey } from './tags';
+import { REVIEW_DOMAINS, reviewDomainSnapshots, type DomainPatch, type ReviewDomain } from './review-domains';
 
 function hasLocalReading(book: LibraryBook): boolean {
   return book.progress > 0 || !!book.completedAt || !!book.lastCfi || !!book.currentChapter ||
@@ -81,7 +82,46 @@ function takeRemoteReview(book: LibraryBook, remote: CloudRevisionSnapshot<Cloud
     userDescription: note?.userDescription === undefined ? book.userDescription : note.userDescription,
     reviewMetadataSynced: note?.personalTags !== undefined && note?.userDescription !== undefined,
     personalReviewUpdatedAt: note?.updatedAt,
-    reviewCloudRevision: remote.revision, pendingReviewSync: false, reviewSyncConflict: undefined };
+    reviewCloudRevision: remote.revision, reviewDomainRevisions: undefined, pendingReviewSync: false, reviewSyncConflict: undefined };
+}
+
+/** Store only per-field hashes of the last confirmed cloud values, not duplicate
+ * private text. A new edit is never inferred from an unknown legacy baseline. */
+async function adoptReview(book: LibraryBook, remote: CloudRevisionSnapshot<CloudPersonalReview>): Promise<LibraryBook> {
+  const next = takeRemoteReview(book, remote);
+  if (remote.reviewDomainsSupported === true && remote.value && next.reviewMetadataSynced) {
+    const domains = await reviewDomainSnapshots({ ...remote.value });
+    next.reviewDomainRevisions = Object.fromEntries(REVIEW_DOMAINS.map(domain => [domain, domains[domain].revision])) as Record<ReviewDomain, string | null>;
+  }
+  return next;
+}
+
+async function pendingReviewPatches(book: LibraryBook): Promise<DomainPatch[] | null> {
+  const base = book.reviewDomainRevisions;
+  if (!base || !book.reviewMetadataSynced ||
+      !REVIEW_DOMAINS.every(domain => base[domain] === null ||
+        (typeof base[domain] === 'string' && /^[0-9a-f]{64}$/.test(base[domain]!)))) return null;
+  const values = {
+    rating: book.personalRating ?? null,
+    comments: (book.personalReview ?? '').trim().slice(0, 10000),
+    personalTags: book.personalTags ?? [],
+    userDescription: book.userDescription ?? '',
+    shelfStatus: book.shelfStatus ?? null,
+  };
+  const desired = await reviewDomainSnapshots(values);
+  const patches: DomainPatch[] = [];
+  for (const domain of REVIEW_DOMAINS) {
+    const value = desired[domain].value;
+    if (value === undefined || desired[domain].revision === base[domain]) continue;
+    // An absent optional legacy field and its UI default are equivalent
+    // unless the user actually changes the field.
+    if (base[domain] === null &&
+        ((domain === 'shelfStatus' && value === null) ||
+         (domain === 'personalTags' && Array.isArray(value) && !value.length) ||
+         (domain === 'userDescription' && value === ''))) continue;
+    patches.push({ domain, baseRevision: base[domain], value });
+  }
+  return patches;
 }
 
 /** Never resolve a concurrent edit based on device timestamps. */
@@ -124,6 +164,23 @@ export async function syncReviewRecord(
   if (book.reviewSyncConflict) {
     return { ...book, pendingReviewSync: true, reviewSyncConflict: remote };
   }
+  // Known domain baselines allow disjoint edits to reconcile even when the
+  // whole review revision changed while this device was offline. An old
+  // server or a pre-upgrade device stays on the conservative v1 path.
+  if (book.pendingReviewSync && remote.value && remote.reviewDomainsSupported === true) {
+    const patches = await pendingReviewPatches(book);
+    if (patches !== null) {
+      if (!patches.length) return adoptReview(book, remote);
+      try {
+        const saved = await writeReviewDomainPatches(repo, id, session, patches, book.personalReviewUpdatedAt ?? Date.now());
+        return adoptReview(book, saved);
+      } catch (error) {
+        if (error instanceof CloudPersonalConflict) return { ...book, pendingReviewSync: true,
+          reviewSyncConflict: error.snapshot as CloudRevisionSnapshot<CloudPersonalReview> };
+        throw error;
+      }
+    }
+  }
   const legacy = !book.reviewMetadataSynced;
   const decision = decidePersonalSync(book, remote.value, !!book.pendingReviewSync,
     book.reviewCloudRevision, remote.revision, hasLocalReview(book) || (!remote.value && hasLocalMetadata(book)),
@@ -143,12 +200,12 @@ export async function syncReviewRecord(
     upload ||= !sameReview(candidate, remote.value);
   }
   if (!upload) {
-    if (decision === 'adopt' || (legacy && remote.value)) return takeRemoteReview(candidate, remote);
+    if (decision === 'adopt' || (legacy && remote.value)) return adoptReview(candidate, remote);
     return book;
   }
   try {
     const saved = await writeVersionedPersonalReview(repo, id, session, candidate, remote.revision);
-    return takeRemoteReview(candidate, saved);
+    return adoptReview(candidate, saved);
   } catch (error) {
     if (error instanceof CloudPersonalConflict) {
       return { ...book, pendingReviewSync: true,
@@ -191,14 +248,14 @@ export async function resolveReviewConflict(
   repo: string, session: CloudSession, id: string, book: LibraryBook, choice: 'cloud' | 'device',
 ): Promise<LibraryBook> {
   const remote = await fetchVersionedPersonalReview(repo, id, session);
-  if (choice === 'cloud') return takeRemoteReview(book, remote);
+  if (choice === 'cloud') return adoptReview(book, remote);
   if (!book.reviewSyncConflict ||
       book.reviewSyncConflict.revision !== remote.revision) {
     return { ...book, pendingReviewSync: true, reviewSyncConflict: remote };
   }
   try {
     const saved = await writeVersionedPersonalReview(repo, id, session, book, remote.revision);
-    return takeRemoteReview(book, saved);
+    return adoptReview(book, saved);
   } catch (error) {
     if (error instanceof CloudPersonalConflict) {
       return { ...book, pendingReviewSync: true,
