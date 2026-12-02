@@ -103,7 +103,9 @@ function validateState(value: unknown): PersonalState {
     throw new Error('Unsupported personal-state index');
   }
   const records = Object.create(null) as Record<string, PersonalSnapshot>;
-  for (const [path, item] of Object.entries(index.records as Record<string, unknown>)) {
+  const entries = Object.entries(index.records as Record<string, unknown>);
+  if (entries.length > LEGACY_LIMIT) throw new Error('Personal-state index is too large');
+  for (const [path, item] of entries) {
     if (!PERSONAL_PATH.test(path) || !item || typeof item !== 'object' || Array.isArray(item)) {
       throw new Error('Invalid personal-state record key');
     }
@@ -113,7 +115,6 @@ function validateState(value: unknown): PersonalState {
       throw new Error('Malformed personal-state record');
     }
     records[path] = { value: record.value, revision: record.revision };
-    if (Object.keys(records).length > LEGACY_LIMIT) throw new Error('Personal-state index is too large');
   }
   return { version: 1, records };
 }
@@ -348,6 +349,11 @@ export async function personalRequest(
         // Idempotent recovery after an ambiguous successful commit is safe.
         if (current.revision === revision) return json({ saved: true, value: candidate, revision });
         return json({ error: 'Another device changed this record', conflict: true, ...current }, 409);
+      }
+      // Never commit a v1 index that its own reader would reject. Existing
+      // records remain editable at capacity; a new record stays pending locally.
+      if (current.revision === null && Object.keys(state.data.records).length >= LEGACY_LIMIT) {
+        return json({ error: 'Personal-state record capacity reached; local changes were retained' }, 413);
       }
       const records = { ...state.data.records, [path]: { value: candidate, revision } };
       const indexed = stateBody({ version: 1, records });

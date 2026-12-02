@@ -83,3 +83,7 @@ The isolated integration used a disposable private dataset and two authenticated
 - Never log tokens, session values, private text or personal data.
 - Use dedicated disposable credentials and uniquely named test datasets. Never point destructive tests at production.
 - For production data migration/deletion: secure an independent backup, obtain explicit owner approval and prove rollback before mutation.
+
+### Version-1 personal-state capacity guard
+
+The v1 materialised index remains bounded at 950 records and 8 MiB. At the record ceiling, a new record is rejected before any HF commit (HTTP 413), while an existing record can still be updated using its revision. This prevents a successful write from creating an index the next read would reject. Local pending changes must be retained. The guard does not implement the planned sharded state or increase the recovery ceiling.
