@@ -91,3 +91,7 @@ The v1 materialised index remains bounded at 950 records and 8 MiB. At the recor
 ### V2 sharded-state codec (staged, not active)
 
 `functions/_lib/personal-v2-codec.ts` defines a deterministic, non-writing manifest/shard representation for validated existing v1 snapshots. It preserves opaque legacy revisions and JSON fields, bounds individual shards by 500 records and 1 MiB UTF-8, and verifies complete inventory, per-shard SHA-256, counts, paths and duplicate records before returning state. Tests cover 500, 1,000 and 5,000 books, byte-driven partitioning and corrupt/missing shards. This is a codec foundation, not a deployed migration or a replacement of the v1 gateway. Provider-pinned enumeration, bounded network/storage budgets, field-level CAS, collection representation, migration/recovery integration and disposable-provider acceptance remain required. No production writes are enabled by this change.
+
+### Independent review revision domains (staged)
+
+The v1 gateway preserves an omitted shelf status, as it already does omitted tags and summaries; explicit null still clears the shelf. The non-writing review-domain CAS helper in `functions/_lib/personal-review-domains.ts` derives distinct content revisions for ratings, comments, tags, summaries and shelf state, preserves absent optional legacy fields, and validates atomic disjoint/conflicting/idempotent edits. Provider CAS and client transport integration remain outstanding; the deployed v1 record still has one revision until the v2 gateway is activated.

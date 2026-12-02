@@ -159,19 +159,12 @@ try {
     throw Error('Bulk offline metadata corrupted cached EPUBs or pending edits: ' + JSON.stringify(state));
   }
 
-  await page.evaluate(async () => {
+  await page.evaluate(() => {
     if (!('serviceWorker' in navigator)) throw Error('No service worker');
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) {
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(Error('Offline shell not controlling page')), 15000);
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          clearTimeout(timer);
-          resolve();
-        }, { once: true });
-      });
-    }
   });
+  // Observable controller state avoids missing the activation transition.
+  // The fresh offline page below still verifies actual cached navigation.
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, { timeout: 15000 });
   await page.close();
   await context.setOffline(true);
   try {
