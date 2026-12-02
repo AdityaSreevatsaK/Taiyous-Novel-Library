@@ -15,7 +15,7 @@ const HASH = /^[0-9a-f]{64}$/;
 type Snapshot = { revision: string | null; value: unknown | null };
 type ResponseFactory = (value: unknown, status?: number) => Response;
 
-function validDocument(path: string, value: unknown): boolean {
+export function validDocument(path: string, value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   if (v.version !== 1) return false;
@@ -78,7 +78,7 @@ export interface PersonalState {
 type CurrentState = { sha: string; materialised: boolean; data: PersonalState };
 const encoder = new TextEncoder();
 
-async function datasetRevision(repo: string, token: string): Promise<string> {
+export async function datasetRevision(repo: string, token: string): Promise<string> {
   const response = await fetch(ORIGIN + '/api/datasets/' + repo, {
     headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
   });
@@ -90,7 +90,7 @@ async function datasetRevision(repo: string, token: string): Promise<string> {
   return info.sha;
 }
 
-async function pinnedFile(repo: string, token: string, sha: string, path: string): Promise<Response> {
+export async function pinnedFile(repo: string, token: string, sha: string, path: string): Promise<Response> {
   const response = await fetch(ORIGIN + '/datasets/' + repo + '/resolve/' + sha + '/' + path, {
     headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
   });
@@ -187,9 +187,6 @@ async function readLegacyRecords(repo: string, token: string, sha: string): Prom
       total += bytes;
       if (total > INDEX_LIMIT) throw new Error('Private data exceeds snapshot safety limit');
       let value: unknown;
-  let domainPatches: unknown;
-  let domainUpdatedAt: unknown;
-  let domainMode = false;
       try { value = JSON.parse(raw); } catch { throw new Error('Private personal document is malformed'); }
       if (!validDocument(path, value)) throw new Error('Existing private record failed validation: ' + path);
       records[path] = { value, revision: await contentRevision(raw) };
@@ -283,6 +280,9 @@ export async function personalRequest(
   let path: unknown;
   let expected: unknown;
   let value: unknown;
+  let domainPatches: unknown;
+  let domainUpdatedAt: unknown;
+  let domainMode = false;
   if (request.method === 'GET') {
     path = url.searchParams.get('path');
   } else if (request.method === 'POST' || request.method === 'PATCH') {

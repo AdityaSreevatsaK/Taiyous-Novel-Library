@@ -95,3 +95,7 @@ The v1 materialised index remains bounded at 950 records and 8 MiB. At the recor
 ### Independent review revision domains (staged)
 
 The v1 gateway preserves an omitted shelf status, as it already does omitted tags and summaries; explicit null still clears the shelf. The non-writing review-domain CAS helper in `functions/_lib/personal-review-domains.ts` derives distinct content revisions for ratings, comments, tags, summaries and shelf state, preserves absent optional legacy fields, and validates atomic disjoint/conflicting/idempotent edits. Provider CAS and client transport integration remain outstanding; the deployed v1 record still has one revision until the v2 gateway is activated.
+
+### Revision-pinned v2 verification endpoint
+
+The authenticated `personal-v2-preview` GET route can inspect an explicitly staged v2 manifest and individual descriptor-verified shards. Each request reads at most one manifest and one shard at the current immutable private dataset SHA; if the supplied revision is no longer current it returns 409 and requires a restart. The route rejects unknown paths, public datasets, incomplete or corrupt descriptors, and over-limit streamed content. Missing v2 state returns 404; there is no automatic bootstrap, fallback, deletion, or write. V1 remains authoritative and no application client consumes the preview yet. Synthetic gateway tests reconstruct 5,000 progress records over bounded requests. This does not establish live migration or disposable HF acceptance.
