@@ -65,7 +65,7 @@ jobs:
         run: |
           # Use the last verified Wrangler and lockfile's available Chromium
           # compatibility data. Avoid resolving the missing 1.5.497 tarball.
-          npm install --no-save --package-lock=false playwright wrangler@4.170.0 electron-to-chromium@1.5.485
+          bash scripts/install_browser_test_tools.sh
           npx playwright install chromium
       - name: Execute real private HF and two-browser Pages acceptance
         if: steps.token.outputs.available == 'yes'

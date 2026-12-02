@@ -124,3 +124,7 @@ Library grids render at most 120 matching novels per page. The existing full-cat
 ### Conflict and offline acceptance hardening
 
 Background reading retries skip unresolved conflicts and cannot acknowledge a record while an explicit comparison/confirmation is active. Explicit conflict resolution holds the refresh lock and verifies that the displayed local edit and conflict revision did not change during confirmation. Offline shell registration starts immediately; the worker still verifies complete shell installation. The scale smoke waits for verified first-load control before reloading and retains true offline cold-start/read assertions. The disposable runner reports v2 staging independently of the two-browser result but fails the overall gate if either fails. Diagnostics are synthetic-only and exclude credentials.
+
+### Browser toolchain isolation
+
+CI installs browser-only tools into a separate temporary npm project using `scripts/install_browser_test_tools.sh`. The application dependency tree remains the exact `npm ci` tree; only Playwright and Wrangler entry points are linked for existing acceptance scripts. This prevents an unrelated registry resolution of newer application Babel dependencies from replacing the verified lockfile tree. Browser and provider assertions remain mandatory.
