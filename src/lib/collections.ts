@@ -1,3 +1,4 @@
+import { MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_PERSONAL_DOCUMENT_BYTES } from './collection-limits';
 import type { CloudSession } from './cloud';
 import { assertPrivateDataset, uploadPrivateDatasetFiles, validateDatasetRepo, readRevisionedPersonal, writeRevisionedPersonal, CloudPersonalConflict, type CloudRevisionSnapshot } from './cloud';
 
@@ -33,14 +34,14 @@ const validId = /^[a-zA-Z0-9_-]{8,100}$/;
 export function validateCollections(value: unknown): BookCollection[] {
   if (!value || typeof value !== 'object') throw new Error('Invalid collections file.');
   const doc = value as Partial<CollectionDocument>;
-  if (doc.version !== 1 || !Array.isArray(doc.collections) || doc.collections.length > 500) {
+  if (doc.version !== 1 || !Array.isArray(doc.collections) || doc.collections.length > MAX_COLLECTIONS) {
     throw new Error('Unsupported collections file.');
   }
   const seen = new Set<string>();
   const validated = doc.collections.map((raw) => {
-    if (!raw || typeof raw !== 'object' || !validId.test(raw.id) ||
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !validId.test(raw.id) ||
       typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 90 ||
-      !Array.isArray(raw.bookIds) || raw.bookIds.length > 2000 ||
+      !Array.isArray(raw.bookIds) || raw.bookIds.length > MAX_COLLECTION_MEMBERS ||
       raw.bookIds.some(id => typeof id !== 'string' || !/^[0-9a-f]{24}$/.test(id)) ||
       typeof raw.updatedAt !== 'number' || !Number.isFinite(raw.updatedAt) || raw.updatedAt < 0 ||
       (raw.deleted !== undefined && typeof raw.deleted !== 'boolean') ||
@@ -92,7 +93,17 @@ export function readLocalCollections(): BookCollection[] {
   } catch { return []; }
 }
 
+export function assertCollectionsWritable(items: BookCollection[]): void {
+  const doc = { version: 1, collections: items };
+  validateCollections(doc);
+  // Match the shipping gateway's pretty-printed sidecar byte budget.
+  if (new TextEncoder().encode(JSON.stringify(doc, null, 2) + '\n').byteLength > MAX_PERSONAL_DOCUMENT_BYTES) {
+    throw new Error('Collections exceed the combined private document size limit. Remove memberships before adding more.');
+  }
+}
+
 export function writeLocalCollections(items: BookCollection[]): void {
+  assertCollectionsWritable(items);
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, collections: items }));
 }
 

@@ -1,3 +1,5 @@
+import { validDocument } from '../../functions/_lib/personal';
+import { assertCollectionsWritable } from './collections';
 import { describe, expect, it } from 'vitest';
 import { mergeCollections, validateCollections, collectionChildren, collectionAncestors, collectionTree, collectionMembershipPaths, collectionDescendantIds, moveCollection, deleteCollectionPreservingChildren, type BookCollection } from './collections';
 
@@ -132,5 +134,26 @@ describe('nested personal collections', () => {
     expect(collectionChildren([orphan])).toEqual([orphan]);
     expect(collectionTree([orphan]).map(x=>x.collection.id)).toEqual([orphan.id]);
     expect(validateCollections({version:1, collections:[orphan]})).toHaveLength(1);
+  });
+});
+
+describe('large collection compatibility', () => {
+  const ids = Array.from({ length: 5001 }, (_, i) => i.toString(16).padStart(24, '0'));
+  it('preserves all 5,000 distinct members in browser and gateway', () => {
+    const collection = { ...base, bookIds: ids.slice(0, 5000) };
+    const doc = { version: 1, collections: [collection] };
+    expect(validateCollections(doc)[0].bookIds).toEqual(collection.bookIds);
+    expect(validDocument('data/personal/collections.json', doc)).toBe(true);
+    expect(() => assertCollectionsWritable([collection])).not.toThrow();
+    expect(mergeCollections([base], [{ ...collection, updatedAt: 101 }])[0].bookIds).toEqual(collection.bookIds);
+  });
+  it('rejects over-limit members and aggregate bytes without truncation', () => {
+    const doc = { version: 1, collections: [{ ...base, bookIds: ids }] };
+    expect(() => validateCollections(doc)).toThrow();
+    expect(validDocument('data/personal/collections.json', doc)).toBe(false);
+    const large = Array.from({length:5}, (_,i) => ({
+      ...base, id: 'collection_large_' + i, bookIds: ids.slice(0,5000)
+    }));
+    expect(() => assertCollectionsWritable(large)).toThrow(/size limit/);
   });
 });
