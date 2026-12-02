@@ -6,7 +6,7 @@ const REVISION = /^[0-9a-f]{40}$/;
 
 /** Read at most the advertised byte budget, even with absent/false
  * Content-Length. Do not assemble the entire catalogue in a Worker. */
-async function boundedText(response: Response, limit: number): Promise<string> {
+export async function boundedText(response: Response, limit: number): Promise<string> {
   if (!response.ok || !response.body) throw Error('Missing personal-state file');
   const length = Number(response.headers.get('Content-Length') || 0);
   if (!Number.isFinite(length) || length < 0 || length > limit) throw Error('Personal-state file too large');

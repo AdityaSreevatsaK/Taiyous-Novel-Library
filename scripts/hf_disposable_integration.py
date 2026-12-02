@@ -173,6 +173,11 @@ def main() -> int:
             check=True, env=live_env,
         )
         print("PASS two authenticated isolated Cloudflare Pages browser sessions.")
+        subprocess.run(
+            ["npx", "vitest", "run", "tests/personal-v2-live-hf.test.ts"],
+            check=True, env=live_env,
+        )
+        print("PASS v2 additive staging and revision-pinned shard verification.")
         print("PASS all disposable HF parent-commit, privacy and browser checks.")
         print("NOTE: Interactive Hugging Face consent/PKCE redirect not exercised.")
         return 0

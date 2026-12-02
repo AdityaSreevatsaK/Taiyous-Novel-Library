@@ -2,23 +2,14 @@ name: Verify Disposable Hugging Face Dataset
 
 on:
   push:
-    # Allow the opt-in test to execute against this exact draft commit
-    # without putting any application/data migration code on master.
-    branches: [feature/bulk-personal-state-revision-sync-20261121]
+    # Run on trusted master changes to recovery tooling, or explicit dispatch.
+    # Never grant the disposable secret to untrusted pull requests.
+    branches: [master, feature/bulk-personal-state-revision-sync-20261121]
     paths:
       - .github/workflows/verify-hf-disposable.yml
-      - scripts/isolated_hf_pages.mjs
-      - scripts/isolated_two_browser_acceptance.mjs
+      - scripts/personal-v2-recovery.ts
+      - tests/personal-v2-live-hf.test.ts
       - scripts/hf_disposable_integration.py
-      - tests/personal-bulk-live-hf.test.ts
-      - src/App.tsx
-      - src/lib/cloud-refresh-merge.ts
-      - src/lib/cloud-refresh-merge.test.ts
-      - src/lib/personal-sync.ts
-      - src/lib/cloud.ts
-      - functions/_lib/personal.ts
-      - functions/_lib/oauth.ts
-      - functions/api/library.ts
   workflow_dispatch:
 
 permissions:
