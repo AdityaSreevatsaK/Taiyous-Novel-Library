@@ -4,7 +4,7 @@ on:
   push:
     # Run on trusted master changes to recovery tooling, or explicit dispatch.
     # Never grant the disposable secret to untrusted pull requests.
-    branches: [master, feature/bulk-personal-state-revision-sync-20261121]
+    branches: [master]
     paths:
       - .github/workflows/verify-hf-disposable.yml
       - scripts/personal-v2-recovery.ts
@@ -21,12 +21,10 @@ concurrency:
 
 jobs:
   verify-private-cas:
-    # Explicit branch dispatch allows validating the draft WITHOUT merging.
-    if: github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/bulk-personal-state-revision-sync-20261121')
+    # Only trusted master can run the secret-bearing disposable test.
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      HF_DISPOSABLE_TEST_TOKEN: ${{ secrets.HF_DISPOSABLE_TEST_TOKEN }}
     steps:
       # Run only the isolated helper from the explicitly selected ref. The
       # checkout has no write credential and cannot modify the GitHub repo.
@@ -40,6 +38,8 @@ jobs:
           python-version: '3.11'
       - name: Detect a DEDICATED, non-production Hugging Face test secret
         id: token
+        env:
+          HF_DISPOSABLE_TEST_TOKEN: ${{ secrets.HF_DISPOSABLE_TEST_TOKEN }}
         run: |
           if [ -z "$HF_DISPOSABLE_TEST_TOKEN" ]; then
             echo 'available=no' >> "$GITHUB_OUTPUT"
@@ -63,16 +63,20 @@ jobs:
       - name: Install isolated Cloudflare Pages and Chromium test runtimes
         if: steps.token.outputs.available == 'yes'
         run: |
-          npm install --no-save --package-lock=false wrangler@4 playwright
+          # Use the last verified Wrangler and lockfile's available Chromium
+          # compatibility data. Avoid resolving the missing 1.5.497 tarball.
+          npm install --no-save --package-lock=false playwright wrangler@4.170.0 electron-to-chromium@1.5.485
           npx playwright install chromium
       - name: Execute real private HF and two-browser Pages acceptance
         if: steps.token.outputs.available == 'yes'
+        env:
+          HF_DISPOSABLE_TEST_TOKEN: ${{ secrets.HF_DISPOSABLE_TEST_TOKEN }}
         run: |
           python scripts/hf_disposable_integration.py
-          echo 'PASS: disposable private HF migration/PATCH and real Cloudflare Pages Functions with two authenticated browser sessions.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'PASS: disposable private HF migration/PATCH, two authenticated browser sessions and additive v2 staging/read-back.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Interactive Hugging Face provider consent and redirect remain outside this test.' >> "$GITHUB_STEP_SUMMARY"
       - name: Record the blocked integration gate without a false pass
         if: steps.token.outputs.available == 'no'
         run: |
           echo 'BLOCKED: no HF_DISPOSABLE_TEST_TOKEN configured. The integration check was NOT run.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Do not merge bulk-state PR #110 or tag a release solely from simulated CI.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Do not activate production v2 storage solely from simulated CI.' >> "$GITHUB_STEP_SUMMARY"
