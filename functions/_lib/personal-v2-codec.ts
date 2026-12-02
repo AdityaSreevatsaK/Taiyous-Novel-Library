@@ -34,7 +34,7 @@ function record(path: string, item: unknown, validate: RecordValidator): Indexed
   }
   return { revision: item.revision, value: item.value };
 }
-function bucket(path: string): string {
+export function v2Bucket(path: string): string {
   if (path.endsWith('/collections.json')) return 'collections/0';
   const match = path.match(/\/(progress|reviews)\/([0-9a-f]{24})\.json$/);
   if (!match) throw Error('Invalid personal-state path');
@@ -63,7 +63,7 @@ export async function encodeV2(
   if (keys.length > MAX_RECORDS) throw Error('Too many personal-state records');
   const groups = new Map<string, string[]>();
   for (const path of keys) {
-    const group = bucket(path);
+    const group = v2Bucket(path);
     const entry = JSON.stringify(path) + ':' + JSON.stringify(canonical(record(path, records[path], validate)));
     if (bytes(SHARD_PREFIX + entry + SHARD_SUFFIX) > V2_MAX_SHARD_BYTES) {
       throw Error('Personal-state record exceeds shard limit');
@@ -151,7 +151,7 @@ export async function decodeV2Shard(
   }
   const result: Record<string, IndexedRecord> = Object.create(null);
   for (const [path, entry] of Object.entries(shard.records)) {
-    if (bucket(path) !== match[1]) throw Error('Misrouted personal-state record');
+    if (v2Bucket(path) !== match[1]) throw Error('Misrouted personal-state record');
     result[path] = record(path, entry, validate);
   }
   return result;
