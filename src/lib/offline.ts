@@ -23,9 +23,8 @@ export function registerOfflineApp(): void {
       });
   };
 
-  // The entry point can execute after window.load (for example, delayed
-  // module initialisation). A load-only listener would then never register
-  // the offline shell, leaving the next cold start dependent on the network.
-  if (document.readyState === 'complete') register();
-  else window.addEventListener('load', register, { once: true });
+  // Asynchronous registration does not block rendering. Do not wait for
+  // unrelated resources or a load event that fast navigation can cancel.
+  // The worker still verifies the complete shell before activation.
+  register();
 }

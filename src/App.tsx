@@ -462,12 +462,14 @@ export default function App() {
       busy = true;
       let syncFailures = 0;
       try {
-        for (const snapshot of booksRef.current.filter(book => book.cloud && book.pendingProgressSync)) {
+        // Unresolved conflicts require an explicit comparison, not an
+        // automatic acknowledgement that can race that comparison.
+        for (const snapshot of booksRef.current.filter(book => book.cloud && book.pendingProgressSync && !book.progressSyncConflict)) {
           const entry = findCloudEntryForBook([...cloudEntries.current.values()], snapshot);
           if (!entry) continue;
           try {
             const current = booksRef.current.find(book => book.id === snapshot.id);
-            if (!current?.pendingProgressSync) continue;
+            if (!current?.pendingProgressSync || current.progressSyncConflict || syncRef.current) continue;
             const localTimestamp = current.progressUpdatedAt ?? 0;
             const updated = await syncReadingRecord(cloudRepo, cloudSession, entry.id, current);
             if (updated.progressSyncConflict) {
@@ -476,7 +478,9 @@ export default function App() {
             }
             // A new scroll may have occurred during upload; never clear newer edits.
             const latest = booksRef.current.find(book => book.id === snapshot.id);
-            if (latest && latest.progressUpdatedAt === localTimestamp) {
+            if (latest && latest.progressUpdatedAt === localTimestamp &&
+                latest.progressCloudRevision === current.progressCloudRevision &&
+                latest.pendingProgressSync && !latest.progressSyncConflict && !syncRef.current) {
               // Only change the reading slice; leave any newer local review/tag intact.
               const merged = { ...latest, progress: updated.progress,
                 completedAt: updated.completedAt,
@@ -1433,18 +1437,28 @@ export default function App() {
       setError('Sign in with Hugging Face and connect to resolve a private sync conflict.');
       return;
     }
-    const action = choice === 'cloud' ? 'replace this device’s edit with the latest cloud copy'
-      : 'replace the cloud copy with this device’s edit';
-    if (!await confirm({
-      title: 'Resolve private sync conflict?',
-      message: 'Are you sure you want to ' + action +
-        '? This action changes only this private record; both versions are shown above.',
-      confirmLabel: 'Use ' + (choice === 'cloud' ? 'cloud' : 'device') + ' copy',
-    })) return;
+    if (syncRef.current) {
+      setLastSyncError('A private refresh is in progress. Compare the latest versions and retry.');
+      return;
+    }
+    // Freeze the displayed comparison while the user confirms, and while
+    // the subsequent revision-checked save runs.
+    const shownBook = booksRef.current.find(book => book.id === bookId);
+    const shownCollections = collectionsRef.current;
+    syncRef.current = true;
     setCloudBusy(true);
     try {
+      const action = choice === 'cloud' ? 'replace this device’s edit with the latest cloud copy'
+        : 'replace the cloud copy with this device’s edit';
+      if (!await confirm({
+        title: 'Resolve private sync conflict?',
+        message: 'Are you sure you want to ' + action +
+          '? This action changes only this private record; both versions are shown above.',
+        confirmLabel: 'Use ' + (choice === 'cloud' ? 'cloud' : 'device') + ' copy',
+      })) return;
       if (kind === 'collections') {
         const snapshot = collectionsRef.current;
+        if (snapshot !== shownCollections) throw new Error('Collections changed during confirmation. Compare both versions again.');
         if (!collectionsConflict) throw new Error('No collections conflict is waiting for review.');
         const outcome = await resolveCollections(cloudRepo, cloudSession, snapshot, choice, collectionsConflict);
         applyCollectionsOutcome(outcome, snapshot);
@@ -1454,8 +1468,14 @@ export default function App() {
       } else {
         const current = booksRef.current.find(book => book.id === bookId);
         const entry = current && findCloudEntryForBook([...cloudEntries.current.values()], current);
-        if (!current || !entry) throw new Error('The hosted novel is unavailable; both versions remain saved.');
+        if (!current || !entry || !shownBook) throw new Error('The hosted novel is unavailable; both versions remain saved.');
+        const shownEdit = kind === 'progress' ? shownBook.progressUpdatedAt : shownBook.personalReviewUpdatedAt;
+        const shownRevision = kind === 'progress' ? shownBook.progressSyncConflict?.revision : shownBook.reviewSyncConflict?.revision;
+        const currentRevision = kind === 'progress' ? current.progressSyncConflict?.revision : current.reviewSyncConflict?.revision;
         const startEdit = kind === 'progress' ? current.progressUpdatedAt : current.personalReviewUpdatedAt;
+        if (startEdit !== shownEdit || currentRevision !== shownRevision) {
+          throw new Error('The compared record changed during confirmation. Review both versions again.');
+        }
         const updated = kind === 'progress'
           ? await resolveReadingConflict(cloudRepo, cloudSession, entry.id, current, choice)
           : await resolveReviewConflict(cloudRepo, cloudSession, entry.id, current, choice);
@@ -1494,6 +1514,7 @@ export default function App() {
     } catch (reason) {
       setError('Could not resolve the conflict; local data has been kept: ' + String(reason));
     } finally {
+      syncRef.current = false;
       setCloudBusy(false);
     }
   }, [cloudRepo, cloudSession, cloudBusy, collectionsConflict, applyCollectionsOutcome, confirm]);

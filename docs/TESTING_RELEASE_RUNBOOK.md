@@ -120,3 +120,7 @@ Verify runs `scripts/large_library_benchmark.mjs` against the compiled applicati
 ### Bounded catalogue rendering
 
 Library grids render at most 120 matching novels per page. The existing full-catalogue search, sort, filters, direct links and total counts remain authoritative. Explicit Previous/Next and page selection controls are available above and below larger grids; changing the view/search/sort resets to page one, while background updates clamp the current page. Scale benchmarks now verify the exact first-page cap, total catalogue count, navigation to the final page and last-title search/detail navigation. Compare DOM count and latency against the previously recorded full-grid benchmark; these are synthetic CI measurements only.
+
+### Conflict and offline acceptance hardening
+
+Background reading retries skip unresolved conflicts and cannot acknowledge a record while an explicit comparison/confirmation is active. Explicit conflict resolution holds the refresh lock and verifies that the displayed local edit and conflict revision did not change during confirmation. Offline shell registration starts immediately; the worker still verifies complete shell installation. The scale smoke waits for verified first-load control before reloading and retains true offline cold-start/read assertions. The disposable runner reports v2 staging independently of the two-browser result but fails the overall gate if either fails. Diagnostics are synthetic-only and exclude credentials.

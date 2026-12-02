@@ -28,12 +28,12 @@ describe('offline app shell registration', () => {
     return { win, register };
   }
 
-  it('registers after load once when the entry point starts early', async () => {
+  it('registers immediately even when unrelated page resources are still loading', async () => {
     const { win, register } = browser('loading');
     const updated = vi.fn();
     win.addEventListener('taiyou-offline-shell-updated', updated);
     registerOfflineApp();
-    expect(register).not.toHaveBeenCalled();
+    expect(register).toHaveBeenCalledOnce();
     win.dispatchEvent(new Event('load'));
     await vi.waitFor(() => expect(updated).toHaveBeenCalledOnce());
     expect(register).toHaveBeenCalledWith('/sw.js');
