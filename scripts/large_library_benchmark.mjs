@@ -38,9 +38,17 @@ try {
       const tiles=page.locator('.book-grid .book-tile');
       const start=performance.now();
       await page.reload({waitUntil:'domcontentloaded',timeout:90000});
-      await page.waitForFunction(n=>document.querySelectorAll('.book-grid .book-tile').length===n,count,{timeout:90000});
+      await page.waitForFunction(n=>document.querySelectorAll('.book-grid .book-tile').length===Math.min(n,120),count,{timeout:90000});
       const catalogueMs=Math.round(performance.now()-start);
       const domNodes=await page.evaluate(()=>document.getElementsByTagName('*').length);
+      const controls=page.getByRole('navigation',{name:'Catalogue pages',exact:true});
+      if(!(await controls.locator('.catalogue-page-range').textContent())?.includes('of '+count+' novels'))throw Error('Full catalogue count missing');
+      const pageStart=performance.now();
+      await controls.getByRole('combobox',{name:'Choose catalogue page'}).selectOption(String(Math.ceil(count/120)));
+      const lastTitle='Synthetic Benchmark Novel '+String(count-1).padStart(4,'0');
+      await tiles.getByRole('link',{name:'View details for '+lastTitle}).waitFor({timeout:30000});
+      if(await tiles.count()!==count%120 && count%120!==0)throw Error('Last page count incorrect');
+      const lastPageMs=Math.round(performance.now()-pageStart);
       const search=page.getByRole('textbox',{name:'Search within current list'});
       const title='Synthetic Benchmark Novel '+String(count-1).padStart(4,'0');
       const searchStart=performance.now();
@@ -53,10 +61,10 @@ try {
       await page.waitForURL('**/novels/synthetic-benchmark-novel-'+String(count-1).padStart(4,'0'),{timeout:30000});
       const detailMs=Math.round(performance.now()-detailStart);
       if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
-      const row={books:count,seedMs,catalogueMs,searchMs,detailMs,domNodes};
+      const row={books:count,seedMs,catalogueMs,lastPageMs,searchMs,detailMs,domNodes};
       report.push(row);console.log('CATALOGUE_BENCHMARK '+JSON.stringify(row));
     }finally{await context.close()}
   }
 }finally{await browser.close()}
 await mkdir('artifacts',{recursive:true});
-await writeFile('artifacts/catalogue-benchmark.json',JSON.stringify({viewport:'1366x768',engine:'Chromium',fixture:'synthetic local metadata',results:report},null,2)+'\n');
+await writeFile('artifacts/catalogue-benchmark.json',JSON.stringify({viewport:'1366x768',engine:'Chromium',fixture:'synthetic local metadata; bounded 120-book pages',results:report},null,2)+'\n');
