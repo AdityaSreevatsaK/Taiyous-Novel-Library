@@ -1947,18 +1947,13 @@ try {
     await page.locator('.book-rating-pill').getByText('8/10').waitFor();
     // Verify a true offline *reload* of the compiled app, then open/read the
     // already-cached synthetic EPUB without any network or HF credentials.
-    await page.evaluate(async () => {
+    await page.evaluate(() => {
       if (!('serviceWorker' in navigator)) throw new Error('Browser lacks service worker support');
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) {
-        await new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error('Offline shell did not take control')), 12000);
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            clearTimeout(timeout);
-            resolve();
-          }, { once: true });
-        });
-      }
+    });
+    // Poll the actual controller state, not a one-shot transition event.
+    // This also bounds the wait if registration or activation never completes.
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, {
+      timeout: 12000,
     });
     await page.context().setOffline(true);
     try {

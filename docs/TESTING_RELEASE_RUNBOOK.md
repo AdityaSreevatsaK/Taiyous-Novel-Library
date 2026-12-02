@@ -22,6 +22,8 @@ Build performs TypeScript project compilation, Vite production bundling, icon ge
 
 CodeQL is separate. A green Verify alone does not mean CodeQL passed.
 
+The offline browser smoke waits for the observable service-worker controller with a bounded 12-second timeout, rather than relying on a one-shot controllerchange event. The subsequent offline reload and fresh offline launch remain mandatory; a missing controller still fails verification.
+
 ### Automated isolated OAuth browser acceptance (mock provider)
 
 The normal Verify workflow executes `node scripts/isolated_oauth_browser_acceptance.mjs` against **shipping Cloudflare Pages Functions** running in a temporary local Wrangler Pages HTTPS environment. A narrowly pinned, short-lived self-signed certificate is trusted only by its isolated browser. The temporary test copy replaces only the public origin, private dataset identifier, Hugging Face token API base URL and authorisation redirect target, all verified by exact-string guards. The permanent application source, production Cloudflare environment and private novel Dataset are untouched.
