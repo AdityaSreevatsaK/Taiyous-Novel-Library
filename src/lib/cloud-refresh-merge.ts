@@ -13,7 +13,7 @@ export function reconcileCompletedCloudRefresh(
   const liveById = new Map(live.map(book => [book.id, book]));
   const readingFields = [
     'progress', 'completedAt', 'currentChapter', 'currentChapterIndex',
-    'currentChapterNumber', 'lastCfi', 'lastOpenedAt', 'progressUpdatedAt',
+    'currentChapterNumber', 'lastCfi', 'epubPosition', 'previousEpubPosition', 'lastOpenedAt', 'progressUpdatedAt',
     'pendingProgressSync', 'progressCloudRevision', 'progressSyncConflict',
   ] as const;
   const reviewFields = [

@@ -13,6 +13,7 @@ import { approximateProgress, chapterIndexForHref, findChapter, firstRealChapter
 import { disableActiveEpubLinks } from '../lib/epub-safety';
 import { virtualChapterWindow } from '../lib/chapter-virtual';
 import ReaderTextSearch from './ReaderTextSearch';
+import { fingerprintEpub, planEpubResume, type PreviousEpubPosition } from '../lib/epub-position';
 
 interface Props {
   book: LibraryBook;
@@ -118,6 +119,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const [chapterScrollIndex, setChapterScrollIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [positionNotice, setPositionNotice] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
 
   useEffect(() => { progressRef.current = onProgress; }, [onProgress]);
@@ -133,10 +135,14 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         setLoading(true);
         currentCfi.current = null;
         setSearchReturnCfi(null);
+        setPositionNotice(null);
         const file = epub;
         if (cancelled) return;
         const contents = await file.arrayBuffer();
         if (cancelled) return;
+        const fingerprint = await fingerprintEpub(contents).catch(() => undefined);
+        if (cancelled) return;
+        let previousEdition: PreviousEpubPosition | undefined = book.previousEpubPosition;
         epubBook = ePub(contents);
         await epubBook.ready;
         if (cancelled) return;
@@ -299,6 +305,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           setChapter(chapterName);
           setProgress(nextProgress);
           progressRef.current({ lastCfi: location.start.cfi, progress: nextProgress,
+            epubPosition: fingerprint ? { sha256: fingerprint, ...(href.length <= 2000 ? { href } : {}) } : undefined,
+            previousEpubPosition: previousEdition,
             currentChapter: chapterName, currentChapterIndex: index,
             currentChapterNumber: chapterNumber > 0 ? chapterNumber : undefined,
             lastOpenedAt: Date.now() });
@@ -318,11 +326,16 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           ? readableChapters[initialChapterNumber - 1]?.href || firstChapter
           : undefined;
         const explicitChapter = initialChapterHref || linkedChapter;
+        const plan = planEpubResume(book, fingerprint, readableChapters, explicitChapter);
+        previousEdition = plan.previous;
+        setPositionNotice(plan.notice || null);
         try {
-          await renderer.display(explicitChapter || book.lastCfi || firstChapter || undefined);
+          await renderer.display(plan.target);
         } catch (previousPositionError) {
-          if (explicitChapter || book.lastCfi) await renderer.display(firstChapter || undefined);
-          else throw previousPositionError;
+          if (plan.target && plan.target !== plan.fallback) {
+            setPositionNotice('The saved exact position could not be opened. Resumed at an available chapter.');
+            await renderer.display(plan.fallback);
+          } else throw previousPositionError;
         }
         if (!cancelled) setLoading(false);
       } catch (reason) {
@@ -479,6 +492,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           <div style={{ width: `${Math.max(0, Math.min(progress, 100))}%` }} />
         </div>
       </header>
+      {positionNotice && <div className="reader-position-notice" role="status"><span>{positionNotice}</span><button type="button" className="icon-button" aria-label="Dismiss position notice" onClick={() => setPositionNotice(null)}><X size={16} /></button></div>}
       <div className="reader-main"><div className="reader-content"><div className="reader-page" ref={viewportRef} />{loading && <div className="reader-loading"><div className="loader-icon"><BookOpen size={30} /></div><strong>Opening your story…</strong><p>Preparing the pages of {book.title}</p></div>}{error && <div className="reader-error" role="alert"><strong>Something went wrong</strong><p>{error}</p><button className="secondary-button" onClick={onBack}>Return to library</button></div>}</div></div>
       <nav className="reader-chapter-footer" aria-label="Chapter navigation">
         <button className="reader-chapter-button reader-chapter-previous" type="button"

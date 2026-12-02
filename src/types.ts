@@ -55,6 +55,10 @@ export interface LibraryBook {
   importedAt: number;
   lastOpenedAt?: number;
   lastCfi?: string;
+  /** Active CFI is bound to these exact EPUB bytes when available. */
+  epubPosition?: import('./lib/epub-position').EpubPosition;
+  /** Retain one previous verified edition's CFI for safe recovery. */
+  previousEpubPosition?: import('./lib/epub-position').PreviousEpubPosition;
   progress: number;
   /** Persisted Finished-shelf marker, independent of current reading position. */
   completedAt?: number;

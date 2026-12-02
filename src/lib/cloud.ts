@@ -1,3 +1,4 @@
+import { validEpubPosition, validPreviousEpubPosition, type EpubPosition, type PreviousEpubPosition } from './epub-position';
 import type { DomainPatch } from './review-domains';
 import { retryTransientRead } from './network-pool';
 import type { LibraryBook, ImportedBook } from '../types';
@@ -357,6 +358,8 @@ export interface CloudReadingProgress {
   currentChapterIndex: number | null;
   currentChapterNumber: number | null;
   lastCfi: string | null;
+  epubPosition?: EpubPosition | null;
+  previousEpubPosition?: PreviousEpubPosition | null;
   lastOpenedAt: number | null;
   updatedAt: number;
 }
@@ -374,6 +377,7 @@ export function validateReadingProgress(value: unknown, bookId: string): CloudRe
   if (raw.version !== 1 || raw.bookId !== bookId ||
       typeof raw.progress !== 'number' || !Number.isFinite(raw.progress) || raw.progress < 0 || raw.progress > 100 ||
       !optionalText(raw.currentChapter, 600) || !optionalText(raw.lastCfi, 4000) ||
+      !validEpubPosition(raw.epubPosition) || !validPreviousEpubPosition(raw.previousEpubPosition) ||
       !optionalInteger(raw.currentChapterIndex) || !optionalInteger(raw.currentChapterNumber) ||
       !optionalInteger(raw.lastOpenedAt) || !optionalInteger(raw.updatedAt) || raw.updatedAt === null ||
       (raw.completedAt !== undefined && !optionalInteger(raw.completedAt))) {
@@ -391,6 +395,7 @@ export function applyCloudReadingProgress(book: LibraryBook, remote: CloudReadin
     currentChapterIndex: remote.currentChapterIndex ?? undefined,
     currentChapterNumber: remote.currentChapterNumber ?? undefined,
     lastCfi: remote.lastCfi ?? undefined,
+    epubPosition: remote.epubPosition ?? undefined, previousEpubPosition: remote.previousEpubPosition ?? undefined,
     lastOpenedAt: remote.lastOpenedAt ?? undefined,
     progressUpdatedAt: remote.updatedAt, pendingProgressSync: false };
 }
@@ -412,7 +417,8 @@ export async function saveCloudReadingProgress(repo: string, bookId: string, ses
     currentChapter: book.currentChapter ?? null,
     currentChapterIndex: book.currentChapterIndex ?? null,
     currentChapterNumber: book.currentChapterNumber ?? null,
-    lastCfi: book.lastCfi ?? null,
+    lastCfi: book.lastCfi ?? null, epubPosition: book.epubPosition ?? null,
+    previousEpubPosition: book.previousEpubPosition ?? null,
     lastOpenedAt: book.lastOpenedAt ?? null,
     updatedAt: book.progressUpdatedAt ?? book.lastOpenedAt ?? Date.now(),
   }, bookId);
@@ -600,7 +606,7 @@ export function blendCloudAndLocal(remote: CloudEntry[], local: LibraryBook[]): 
         progress: prior.progress, completedAt: prior.completedAt,
         currentChapter: prior.currentChapter,
         currentChapterIndex: prior.currentChapterIndex, currentChapterNumber: prior.currentChapterNumber,
-        lastCfi: prior.lastCfi, lastOpenedAt: prior.lastOpenedAt } : {}),
+        lastCfi: prior.lastCfi, epubPosition: prior.epubPosition, previousEpubPosition: prior.previousEpubPosition, lastOpenedAt: prior.lastOpenedAt } : {}),
     });
   }
   return [...existing.values()].sort((a, b) => (b.lastOpenedAt ?? b.importedAt) - (a.lastOpenedAt ?? a.importedAt));
@@ -792,7 +798,8 @@ export const writeVersionedReadingProgress = (
   const value = validateReadingProgress({
     version: 1, bookId: id, progress: book.progress,
     currentChapter: book.currentChapter ?? null, currentChapterIndex: book.currentChapterIndex ?? null,
-    currentChapterNumber: book.currentChapterNumber ?? null, lastCfi: book.lastCfi ?? null,
+    currentChapterNumber: book.currentChapterNumber ?? null, lastCfi: book.lastCfi ?? null, epubPosition: book.epubPosition ?? null,
+    previousEpubPosition: book.previousEpubPosition ?? null,
     lastOpenedAt: book.lastOpenedAt ?? null,
     completedAt: book.completedAt ?? null,
     updatedAt: book.progressUpdatedAt ?? book.lastOpenedAt ?? Date.now(),

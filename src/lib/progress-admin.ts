@@ -16,6 +16,7 @@ export function resetReadingProgress(book: LibraryBook, now = Date.now()): Libra
     currentChapterIndex: undefined,
     currentChapterNumber: undefined,
     lastCfi: undefined,
+    epubPosition: undefined, previousEpubPosition: undefined,
     lastOpenedAt: undefined,
     progressUpdatedAt: updatedAt,
     pendingProgressSync: !!book.cloud,

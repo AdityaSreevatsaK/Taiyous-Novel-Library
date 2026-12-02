@@ -228,3 +228,7 @@ Night uses true black (#000000) for the reader paper and app background, with ne
 ### Independent personal review fields
 
 Capable OAuth gateways accept revision-checked rating, comments, personal tags, summary and shelf patches independently. Browsers retain only hashes of last-confirmed cloud values and submit the fields changed locally. Disjoint edits can merge; same-field competing edits retain the explicit conflict dialog and pending local data. Pre-upgrade browsers/servers, unknown baselines and new records retain conservative whole-document CAS. No private dataset migration is required for this transport; the existing aggregate index limit still applies.
+
+### EPUB edition-aware reading position
+
+The reader hashes the opened EPUB bytes once, including cached offline EPUBs, and attaches the fingerprint and chapter href to verified relocations. A known mismatched edition uses an earlier matching fingerprint/CFI if available, otherwise a safe chapter href, unique label or chapter number (not a foreign CFI); a notice explains the recovery. Explicit chapter links still win. One previous verified edition's CFI is retained locally and in the private progress sidecar. Legacy unbound CFIs remain readable. A legacy client cannot attach an old fingerprint to a new unverified CFI; an explicit progress reset clears both edition references. Fractional position recovery across changed EPUB content is not yet implemented.

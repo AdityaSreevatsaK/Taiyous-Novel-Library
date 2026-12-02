@@ -1925,3 +1925,6 @@ html::-webkit-scrollbar-thumb:hover { background: var(--library-scroll-hover); }
 .reader-text-search-status { padding: 10px 20px; color: var(--subtext); font-size: 12px; }
 .reader-text-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
 .reader-text-hit strong { color: var(--text); }
+
+.reader-position-notice { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; color: var(--text); background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.4; }
+.reader-position-notice .icon-button { flex: 0 0 32px; }
