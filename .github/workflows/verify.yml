@@ -105,7 +105,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Install browser smoke test dependencies
         run: |
-          npm install --no-save --package-lock=false playwright wrangler@4
+          npm install --no-save --package-lock=false playwright wrangler@4.170.0 electron-to-chromium@1.5.485
           # Avoid apt-get --with-deps: runner mirror DNS failures should not break browser checks.
           # ubuntu-24.04 hosted runners already include shared browser runtime libraries.
           npx playwright install chromium
