@@ -1,3 +1,4 @@
+import type { DomainPatch } from './review-domains';
 import { retryTransientRead } from './network-pool';
 import type { LibraryBook, ImportedBook } from '../types';
 import { isOngoingNovel } from './reading-status';
@@ -588,6 +589,7 @@ export function blendCloudAndLocal(remote: CloudEntry[], local: LibraryBook[]): 
         personalRating: prior.personalRating, personalReview: prior.personalReview,
         shelfStatus: prior.shelfStatus,
         reviewCloudRevision: prior.reviewCloudRevision,
+        reviewDomainRevisions: prior.reviewDomainRevisions,
         reviewMetadataSynced: prior.reviewMetadataSynced,
         reviewSyncConflict: prior.reviewSyncConflict,
         progressCloudRevision: prior.progressCloudRevision,
@@ -628,13 +630,14 @@ export function reconcileCloudLibrary(
 }
 
 /** Revision metadata is kept on this device, not added to legacy v1 JSON. */
-export interface CloudRevisionSnapshot<T> { value: T | null; revision: string | null }
+export interface CloudRevisionSnapshot<T> { value: T | null; revision: string | null; reviewDomainsSupported?: boolean }
 
 /** The entire private notes/progress index loads in one request, never
  * one request for each novel ID that might not have a personal file. */
 export interface CloudBulkPersonalState {
   records: Record<string, CloudRevisionSnapshot<unknown>>;
   materialised: boolean;
+  reviewDomainsSupported?: boolean;
 }
 const PERSONAL_BULK_PATH = /^data\/personal\/(?:collections\.json|(?:progress|reviews)\/[a-f0-9]{24}\.json)$/;
 
@@ -656,7 +659,7 @@ function validateBulkPersonalState(value: unknown): CloudBulkPersonalState {
     entries[path] = { value: record.value, revision: record.revision };
     if (Object.keys(entries).length > 950) throw new Error('Bulk personal state exceeds safety limit');
   }
-  return { records: entries, materialised: raw.materialised };
+  return { records: entries, materialised: raw.materialised, ...(raw.reviewDomainsSupported === true ? { reviewDomainsSupported: true } : {}) };
 }
 
 export function getBulkPersonalRecord<T>(
@@ -665,7 +668,8 @@ export function getBulkPersonalRecord<T>(
   if (!PERSONAL_BULK_PATH.test(path)) throw new Error('Invalid private document path');
   const remote = state.records[path];
   if (!remote) return { value: null, revision: null };
-  return { value: validator(remote.value), revision: remote.revision };
+  return { value: validator(remote.value), revision: remote.revision,
+    ...(state.reviewDomainsSupported === true && path.includes('/reviews/') ? { reviewDomainsSupported: true } : {}) };
 }
 export const bulkProgressPath = (id: string): string => readingProgressPath(id);
 export const bulkReviewPath = (id: string): string => personalReviewPath(id);
@@ -736,12 +740,19 @@ export async function readRevisionedPersonal<T>(
   });
   if (!(result.revision === null || (typeof result.revision === 'string' &&
     REVISION_PATTERN.test(result.revision)))) throw new Error('Invalid private record revision');
-  return { value: result.value === null ? null : validate(result.value), revision: result.revision };
+  return { value: result.value === null ? null : validate(result.value), revision: result.revision,
+    ...(result.reviewDomainsSupported === true ? { reviewDomainsSupported: true } : {}) };
 }
 
 export async function writeRevisionedPersonal<T>(
   repo: string, session: CloudSession, path: string, value: T,
   baseRevision: string | null, validate: (v: unknown) => T,
+): Promise<CloudRevisionSnapshot<T>> {
+  return sendPersonalPatch(repo, session, { path, baseRevision, value }, validate);
+}
+
+async function sendPersonalPatch<T>(
+  repo: string, session: CloudSession, body: Record<string, unknown>, validate: (v: unknown) => T,
 ): Promise<CloudRevisionSnapshot<T>> {
   validateDatasetRepo(repo);
   if (session.via !== 'oauth') {
@@ -750,10 +761,10 @@ export async function writeRevisionedPersonal<T>(
   const response = await fetch('/api/library?action=personal', {
     method: 'PATCH', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Taiyou-Request': 'personal-sync' },
-    body: JSON.stringify({ path, baseRevision, value }),
+    body: JSON.stringify(body),
   });
   const result = await response.json().catch(() => ({})) as {
-    conflict?: boolean; value?: unknown; revision?: unknown; error?: string;
+    conflict?: boolean; value?: unknown; revision?: unknown; error?: string; reviewDomainsSupported?: boolean;
   };
   if (response.status === 409 && result.conflict === true &&
       (result.revision === null || (typeof result.revision === 'string' &&
@@ -761,13 +772,15 @@ export async function writeRevisionedPersonal<T>(
     throw new CloudPersonalConflict<T>({
       value: result.value === null ? null : validate(result.value),
       revision: result.revision as string | null,
+      ...(result.reviewDomainsSupported === true ? { reviewDomainsSupported: true } : {}),
     });
   }
   if (!response.ok) throw new Error(result.error || 'Private cloud write failed (' + response.status + ')');
   if (typeof result.revision !== 'string' || !REVISION_PATTERN.test(result.revision)) {
     throw new Error('Cloud write returned an invalid revision; local change remains pending');
   }
-  return { value: validate(result.value), revision: result.revision };
+  return { value: validate(result.value), revision: result.revision,
+    ...(result.reviewDomainsSupported === true ? { reviewDomainsSupported: true } : {}) };
 }
 
 export const fetchVersionedReadingProgress = (repo: string, id: string, session: CloudSession) =>
@@ -803,3 +816,10 @@ export const writeVersionedPersonalReview = (
   return writeRevisionedPersonal(repo, session, personalReviewPath(id), value, baseRevision,
     raw => parseCloudPersonalReview(raw, id));
 };
+
+/** Fail closed on older gateways: the body intentionally contains no whole-record value. */
+export function writeReviewDomainPatches(repo: string, id: string, session: CloudSession,
+  patches: readonly DomainPatch[], updatedAt: number): Promise<CloudRevisionSnapshot<CloudPersonalReview>> {
+  return sendPersonalPatch(repo, session, { path: personalReviewPath(id), mode: 'review-domains-v1', patches, updatedAt },
+    raw => parseCloudPersonalReview(raw, id));
+}

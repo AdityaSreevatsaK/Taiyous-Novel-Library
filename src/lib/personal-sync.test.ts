@@ -23,6 +23,33 @@ const progress = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('revision-aware progress and review sync', () => {
+  it('uses independent field revisions for disjoint offline edits after a confirmed capable server snapshot', async () => {
+    const initial = { version: 1 as const, bookId, rating: 7, comments: 'Original', updatedAt: 100,
+      personalTags: ['Original'], userDescription: '', shelfStatus: null };
+    const adopted = await syncReviewRecord('owner/private', session, bookId, localBook(),
+      { value: initial, revision: first, reviewDomainsSupported: true });
+    expect(adopted.reviewDomainRevisions?.rating).toMatch(/^[a-f0-9]{64}$/);
+    const remote = { ...initial, rating: 9 };
+    const calls: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, opts?: RequestInit) => {
+      const body = JSON.parse(String(opts?.body));
+      calls.push(body);
+      expect(body.mode).toBe('review-domains-v1');
+      expect(body).not.toHaveProperty('value');
+      expect(body.patches).toEqual([{ domain: 'personalTags', baseRevision: adopted.reviewDomainRevisions!.personalTags, value: ['Local tag'] }]);
+      return new Response(JSON.stringify({ value: { ...remote, personalTags: ['Local tag'] },
+        revision: savedRevision, reviewDomainsSupported: true }));
+    }));
+    const merged = await syncReviewRecord('owner/private', session, bookId,
+      { ...adopted, personalTags: ['Local tag'], pendingReviewSync: true, personalReviewUpdatedAt: 200 },
+      { value: remote, revision: newer, reviewDomainsSupported: true });
+    expect(merged.personalRating).toBe(9);
+    expect(merged.personalTags).toEqual(['Local tag']);
+    expect(merged.pendingReviewSync).toBe(false);
+    expect(merged.reviewDomainRevisions?.rating).not.toBe(adopted.reviewDomainRevisions?.rating);
+    expect(calls).toHaveLength(1);
+  });
+
   it('publishes previously device-only tags even when an absent cloud review was already observed', async () => {
     const fetchMock = vi.fn(async (_url: unknown, opts?: RequestInit) => {
       const body = JSON.parse(String(opts?.body));

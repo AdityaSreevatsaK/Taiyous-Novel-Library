@@ -224,3 +224,7 @@ Acceptance: compare the two titles' bounding-box midpoints on 1280px and 768px d
 ## 30 November 2026: eight palettes
 
 Night uses true black (#000000) for the reader paper and app background, with neutral near-black controls and readable text. Sage is a muted green light palette. Both are selectable on the library, details and reader surfaces, persist using new IDs, and preserve all existing IDs and the Sepia default. Browser acceptance checks theme switching, EPUB paper and contrast.
+
+### Independent personal review fields
+
+Capable OAuth gateways accept revision-checked rating, comments, personal tags, summary and shelf patches independently. Browsers retain only hashes of last-confirmed cloud values and submit the fields changed locally. Disjoint edits can merge; same-field competing edits retain the explicit conflict dialog and pending local data. Pre-upgrade browsers/servers, unknown baselines and new records retain conservative whole-document CAS. No private dataset migration is required for this transport; the existing aggregate index limit still applies.
