@@ -202,6 +202,23 @@ describe('large private catalogue personal-state safety (synthetic)', () => {
     expect(hub.files).toEqual(previous);
   }, 20_000);
 
+  it('rejects a new record at v1 capacity without poisoning the readable index', async () => {
+    const hub = privateScaleFixture(475);
+    expect((await bulk('POST')).status).toBe(200);
+    const before = new Map(hub.files);
+    const blocked = await patch(progressPath(475), null, progress(475));
+    expect(blocked.status).toBe(413);
+    expect(hub.commitCount).toBe(1);
+    expect(hub.files).toEqual(before);
+    const loaded = await bulk();
+    expect(loaded.status).toBe(200);
+    const state = await loaded.json() as { records: Record<string, { revision: string }> };
+    expect(Object.keys(state.records)).toHaveLength(950);
+    expect((await patch(progressPath(474), state.records[progressPath(474)].revision,
+      progress(474, 82))).status).toBe(200);
+    expect((await bulk()).status).toBe(200);
+  }, 30_000);
+
   it('rejects oversized or corrupted materialised snapshots without falling back to old sidecars', async () => {
     const hub = privateScaleFixture(10);
     hub.files.set(statePath, JSON.stringify({
