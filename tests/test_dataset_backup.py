@@ -54,7 +54,10 @@ class IndependentDatasetBackupTests(unittest.TestCase):
             name = entry["path"]
             self.assertEqual(
                 (self.data / name).read_bytes(), (destination / name).read_bytes())
-        self.assertEqual(backup.restore_drill(self.archive), (4, total))
+        with mock.patch.object(backup.tempfile, "TemporaryDirectory", wraps=tempfile.TemporaryDirectory) as staging:
+            self.assertEqual(backup.restore_drill(self.archive), (4, total))
+            self.assertEqual(staging.call_args.kwargs["dir"], self.archive.parent)
+        self.assertFalse(list(self.archive.parent.glob(".taiyou-restore-drill-*")))
 
     def test_no_overwrite_and_no_archive_inside_input_or_repo(self):
         self.make()
@@ -180,6 +183,7 @@ class IndependentDatasetBackupTests(unittest.TestCase):
 
         def fake_snapshot_download(*, repo_id, repo_type, revision, local_dir, token):
             calls.append(("download", revision, repo_type))
+            self.assertEqual(Path(local_dir).parent, self.archive.parent)
             for name in expected:
                 dest = Path(local_dir) / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -202,6 +206,7 @@ class IndependentDatasetBackupTests(unittest.TestCase):
             calls, [("info", repo, "dataset"), ("inventory", revision, "dataset"),
                     ("download", revision, "dataset")])
         self.assertEqual(backup.restore_drill(self.archive)[0], len(expected))
+        self.assertFalse(list(self.archive.parent.glob(".taiyou-hf-readonly-*")))
 
     def test_command_line_verify_and_temporary_restore(self):
         self.make()

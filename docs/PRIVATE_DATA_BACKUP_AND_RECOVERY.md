@@ -7,7 +7,7 @@ This is a **manual, read-only backup workflow**, not a background service, datas
 - `scripts/dataset_backup.py capture-hf` reads the private HF dataset at a **pinned immutable revision**, downloads its complete file inventory and creates a portable ZIP. It **never invokes HF write/delete APIs**.
 - Every archived file has a SHA-256 digest and exact byte size. Manifest totals, catalogue schema, completeness, unsupported path entries, symlinks, duplicates and changes during capture are checked fail-closed.
 - `verify` streams and hashes every archived file. `restore-drill` verifies the ZIP *before extraction*, restores only to a freshly created local directory and re-hashes the restored files. It does not connect to HF.
-- Archive creation has a restrictive temporary file and an atomic no-overwrite finalisation. **ZIP itself is not encrypted.** Store your copy in encrypted private storage, separate from the HF account and source code.
+- Archive creation has a restrictive temporary file and an atomic no-overwrite finalisation. **ZIP itself is not encrypted.** Store your copy in encrypted private storage, separate from the HF account and source code. Temporary snapshot and automatic restore directories are created alongside the archive, not in the operating system default temporary directory. The tool cannot attest that the volume is encrypted. Configure any Hugging Face/Xet cache directories on encrypted storage before importing the provider library; do not use a shared or public machine.
 - CI uses synthetic metadata, EPUB bytes and personal progress only. It never downloads production novels or puts their names, private data or tokens in job logs.
 - `create-local` archives an existing complete local export, but labels its revision **unverified**. Do not confuse it with authenticated pinned HF capture.
 
@@ -19,12 +19,12 @@ Choose a destination directory that already exists **outside the source reposito
 
 ```powershell
 python -m pip install 'huggingface_hub>=0.28,<2'
-python scripts/dataset_backup.py capture-hf --repo AdityaSreevatsaK/Taiyous-Novels --output 'D:\PrivateEncryptedBackups\Taiyou\snapshot-2026-11-24.zip'
+python scripts/dataset_backup.py capture-hf --repo AdityaSreevatsaK/Taiyous-Novels --output 'D:\PrivateEncryptedBackups\Taiyou\snapshot-2026-11-24.zip' --restore-drill
 python scripts/dataset_backup.py verify --archive 'D:\PrivateEncryptedBackups\Taiyou\snapshot-2026-11-24.zip'
 python scripts/dataset_backup.py restore-drill --archive 'D:\PrivateEncryptedBackups\Taiyou\snapshot-2026-11-24.zip'
 ```
 
-The tool refuses to overwrite an existing archive. Select a unique filename each time. **Record the printed archive SHA-256 in a separate trusted location**, so a compromised archive cannot simply substitute its own manifest and claim authenticity. Retain at least one independently encrypted, offline/offsite copy. The capture pins HF reads to one dataset SHA and requires that the downloaded file set exactly matches the provider's pinned file inventory. A missing or malformed `data/library.json` is a recovery incident, **not** permission to create an empty catalogue.
+The optional `--restore-drill` flag completes a local restore immediately after capture and verification; a nonzero exit means the full workflow did not pass, even if an archive was created. The tool refuses to overwrite an existing archive. Select a unique filename each time. **Record the printed archive SHA-256 in a separate trusted location**, so a compromised archive cannot simply substitute its own manifest and claim authenticity. Retain at least one independently encrypted, offline/offsite copy. The capture pins HF reads to one dataset SHA and requires that the downloaded file set exactly matches the provider's pinned file inventory. A missing or malformed `data/library.json` is a recovery incident, **not** permission to create an empty catalogue.
 
 For a complete directory export already held privately, you can instead run `python scripts/dataset_backup.py create-local --source PATH --output ARCHIVE`. Local exports have no authenticated remote revision proof.
 

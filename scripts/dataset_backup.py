@@ -247,10 +247,13 @@ def create(source: Path, output: Path, *, mode: str = "local-export",
 
 
 def restore_drill(archive: Path, destination: Path | None = None) -> tuple[int, int]:
+    if archive.is_symlink():
+        raise BackupError("Archive must not be a symbolic link")
+    archive = outside_project(archive)
     manifest, total = verify(archive)
     ephemeral = None
     if destination is None:
-        ephemeral = tempfile.TemporaryDirectory(prefix="taiyou-restore-drill-")
+        ephemeral = tempfile.TemporaryDirectory(prefix=".taiyou-restore-drill-", dir=archive.parent)
         root = Path(ephemeral.name)
     else:
         root = outside_project(destination)
@@ -285,6 +288,11 @@ def capture_hf(repo: str, output: Path):
     """Read-only download at an immutable revision; never uploads or deletes."""
     if not REPO_RE.fullmatch(repo):
         raise BackupError("Invalid Hugging Face dataset identifier")
+    if output.is_symlink():
+        raise BackupError("Output must not be a symbolic link")
+    output = outside_project(output)
+    if not output.parent.is_dir() or output.exists():
+        raise BackupError("Output must not exist and its parent directory must exist")
     token = os.environ.get("HF_READONLY_BACKUP_TOKEN", "").strip()
     if not token.startswith("hf_"):
         raise BackupError("HF_READONLY_BACKUP_TOKEN must be configured privately")
@@ -301,7 +309,7 @@ def capture_hf(repo: str, output: Path):
                                     revision=pinned, token=token))
     if not paths or any(safe_path(x) != x for x in paths):
         raise BackupError("Cannot establish complete pinned dataset inventory")
-    with tempfile.TemporaryDirectory(prefix="taiyou-hf-readonly-") as temp:
+    with tempfile.TemporaryDirectory(prefix=".taiyou-hf-readonly-", dir=output.parent) as temp:
         snapshot_download(repo_id=repo, repo_type="dataset", revision=pinned,
                           local_dir=temp, token=token)
         return create(Path(temp), output, mode="hf-readonly",
@@ -317,6 +325,8 @@ def main(argv=None) -> int:
     hf = commands.add_parser("capture-hf", help="Read-only pinned private-HF download and archive")
     hf.add_argument("--repo", default="AdityaSreevatsaK/Taiyous-Novels")
     hf.add_argument("--output", type=Path, required=True)
+    hf.add_argument("--restore-drill", action="store_true",
+                    help="After capture, verify a local restore on the archive volume")
     check = commands.add_parser("verify", help="Verify every archived byte against SHA-256")
     check.add_argument("--archive", type=Path, required=True)
     drill = commands.add_parser("restore-drill", help="Restore LOCALLY only; never to HF")
@@ -342,6 +352,9 @@ def main(argv=None) -> int:
             print("NOTE: This local export does not prove an authenticated HF revision.")
         if args.command == "capture-hf":
             print(f"PASS: private HF dataset pinned to {manifest['source']['revision']} (read-only).")
+            if args.restore_drill:
+                count, restored_bytes = restore_drill(args.output)
+                print(f"PASS: local-only restore drill, {count} intact files, {restored_bytes} bytes")
         return 0
     except (BackupError, OSError, ValueError, zipfile.LargeZipFile) as exc:
         print(f"BLOCKED: {type(exc).__name__}: {exc}", file=sys.stderr)
