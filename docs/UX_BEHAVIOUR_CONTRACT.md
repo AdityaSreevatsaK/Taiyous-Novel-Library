@@ -130,7 +130,7 @@ Source: `src/components/Reader.tsx`, `src/styles.css`, `src/lib/chapters.ts`.
 
 ### Reader content, chapter title and divider contrast
 
-- The header, actual **chapter title band** and EPUB **body paper** should be distinguishable at a glance in all six themes. Avoid giving all three the same uninterrupted background.
+- The header, actual **chapter title band** and EPUB **body paper** should be distinguishable at a glance in all eight themes. Avoid giving all three the same uninterrupted background.
 - Keep the chapter title centred and legible; normal prose remains naturally aligned for reading.
 - A **full-width, opaque 2px maximum-contrast rule** sits just under the chapter title, not merely under the text width. Black for light reading themes, white for dark.
 - At the end of each chapter, provide a **full-width opaque 2px high-contrast rule**, with roughly **66px above** and **112px of real scrollable space below** the rule. The final story line must sit clearly above the bottom chapter navigation at the maximum scroll position, not just have nominal CSS padding.
@@ -150,7 +150,7 @@ Source: `src/components/Reader.tsx`, `src/styles.css`, `src/lib/chapters.ts`.
 
 ### Themes and typography
 
-All six **stored IDs** and display names are part of the contract:
+All eight **stored IDs** and display names are part of the contract:
 
 | Stored ID | Display name | Typical character |
 | --- | --- | --- |
@@ -160,10 +160,12 @@ All six **stored IDs** and display names are part of the contract:
 | `midnight` | Midnight | Deep blue dark |
 | `ocean` | Ocean | Light cool blue |
 | `plum` | Plum | Deep purple |
+| `night` | Night | True black |
+| `sage` | Sage | Muted green |
 
 The app must preserve users' saved theme IDs, settings and existing preferences. Avoid replacing `dark` with `jade` or similar migrations simply to rename a theme.
 
-Source of typography defaults: `src/types.ts`. Current standard defaults: Sepia, literary font, font-size 115%, line-height 1.65 and full available width (width setting 0). Current **mobile first-run/reset** defaults: sans font, size 105%; saved user settings override both defaults. The font controls must actually change EPUB content, including when offline (system fallbacks are needed).
+Source of typography defaults: `src/types.ts`. Current standard defaults: Sepia, literary font, font-size 115%, line-height 1.65 and full available width (width setting 0). Current **mobile first-run/reset** defaults: sans font, size 105%; saved user settings override both defaults. The font controls must actually change EPUB content, including when offline (system fallbacks are needed). Reader and shell use local font stacks only; no external font stylesheet or font download is required. The five stored font preference IDs are unchanged; actual font availability depends on the device.
 
 Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contrast in **every** theme, including hover and focus states. Use existing theme palette variables in `src/theme-palettes.css`.
 
@@ -193,7 +195,7 @@ Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contra
 
 Before merging a PR affecting a screen:
 1. Compare before/after at a desktop width around 1366px and wide desktop around 1650px; check mobile around 390px and a mid-width layout.
-2. Test **Sepia, Paper, Charcoal, Midnight, Ocean and Plum**, including hover/focus and selected text contrast when relevant.
+2. Test **Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage**, including hover/focus and selected text contrast when relevant.
 3. Exercise keyboard actions, Back/Forward links, deep link reload, a novel with a long title, empty/missing fields, a source cover and a fallback cover.
 4. If tags changed: create tag, check immediate A–Z, save, reload, browse; ensure no direct cross or accidental deletion.
 5. If collections changed: add, remove, reopen, reload, nested membership, notifications and pending state.

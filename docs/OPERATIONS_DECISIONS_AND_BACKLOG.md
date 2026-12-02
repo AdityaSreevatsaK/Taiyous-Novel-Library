@@ -92,7 +92,7 @@ Cloudflare Access previously redirected the public `/oauth-client.json` metadata
 2. Reproduce with a synthetic EPUB, including narrow mobile and desktop geometry, chapter links, CFI restoration and first/last chapter.
 3. For misplaced controls inspect CSS grid direct children, breakpoints and actual positions. For chapter title/end dividers inspect `Reader.tsx` iframe appearance hooks rather than only outer CSS.
 4. Confirm the full-width divider and real end marker appear at maximum actual EPUB scroll, with the final paragraph clear of the fixed footer.
-5. Retest all six theme IDs, focus/hover contrast and offline cached reading. Never alter EPUB source text or invalidate stored CFI paths to fix styling.
+5. Retest all eight theme IDs, focus/hover contrast and offline cached reading. Never alter EPUB source text or invalidate stored CFI paths to fix styling.
 
 ### Collection membership not persisting
 

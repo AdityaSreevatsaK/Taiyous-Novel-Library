@@ -32,17 +32,14 @@ interface Props {
 }
 
 // Serif for extended fiction reading, with a high-legibility sans option.
-// These are progressive enhancements: every font has an offline system fallback.
+// Use installed fonts and system fallbacks only, with no third-party font requests.
 const FONTS: Record<ReaderSettings['font'], string> = {
   literary: '"Literata", Georgia, "Times New Roman", serif',
   classic: '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
   georgia: 'Georgia, "Times New Roman", serif',
   sans: '"Inter", "Segoe UI", Arial, sans-serif',
-  clear: '"Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif',
+  clear: '"Atkinson Hyperlegible Next", Verdana, Tahoma, sans-serif',
 };
-
-// Only a font CSS request is sent to Google Fonts, never novel contents.
-const FONT_STYLESHEET = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Literata:wght@400;500;600;700&display=swap';
 
 function applyAppearance(rendition: any, settings: ReaderSettings) {
   const current = themeById(settings.theme);
@@ -279,14 +276,6 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
             doc.body.appendChild(end);
           }
 
-          // Browser/system font fallbacks keep the reader functional offline.
-          if (!doc.querySelector('link[data-taiyou-fonts]')) {
-            const stylesheet = doc.createElement('link');
-            stylesheet.setAttribute('data-taiyou-fonts', '');
-            stylesheet.rel = 'stylesheet';
-            stylesheet.href = FONT_STYLESHEET;
-            doc.head.appendChild(stylesheet);
-          }
         });
         applyAppearance(renderer, settingsRef.current);
         renderer.on('relocated', (location: any) => {
@@ -554,7 +543,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   onClick={() => change({ theme: option.id })}>
   <span className="theme-dot" style={{ background: option.swatch }} aria-hidden="true" />
   <span>{option.name}</span>{settings.theme === option.id && <Check size={14} />}
-</button>)}</div></div><div className="setting-group"><label className="setting-label" htmlFor="font-family-select">FONT FAMILY</label><div className="styled-select"><Type size={18} /><select id="font-family-select" value={settings.font} onChange={(e) => change({ font: e.target.value as ReaderSettings['font'] })}><option value="literary">Literata · Recommended</option><option value="georgia">Georgia · Familiar serif</option><option value="classic">Palatino · Classic serif</option><option value="sans">Inter · Modern sans</option><option value="clear">Atkinson · High legibility</option></select><ChevronRight size={17} /></div></div><div className="setting-group"><label className="setting-label">FONT SIZE</label><div className="font-stepper"><button onClick={() => change({ fontSize: Math.max(75, settings.fontSize - 10) })} aria-label="Decrease font size"><Minus size={19} /></button><span><Type size={20} />{settings.fontSize}%</span><button onClick={() => change({ fontSize: Math.min(170, settings.fontSize + 10) })} aria-label="Increase font size"><Plus size={19} /></button></div></div><div className="setting-group"><div className="setting-row"><label className="setting-label" htmlFor="line-height">LINE SPACING</label><span>{settings.lineHeight.toFixed(2)}×</span></div><input id="line-height" type="range" min="1.3" max="2.2" step="0.05" value={settings.lineHeight} onChange={(e) => change({ lineHeight: Number(e.target.value) })} /></div><div className="setting-group"><div className="setting-row"><span className="setting-label">READING WIDTH</span><span>{settings.readingWidth === 0 ? 'Full screen' : `${settings.readingWidth}px`}</span></div><div className="width-options" role="group" aria-label="Reading width"><button type="button" className={`width-choice ${settings.readingWidth === 760 ? 'selected' : ''}`} onClick={() => change({ readingWidth: 760 })} aria-pressed={settings.readingWidth === 760}>Comfortable</button><button type="button" className={`width-choice ${settings.readingWidth === 1280 ? 'selected' : ''}`} onClick={() => change({ readingWidth: 1280 })} aria-pressed={settings.readingWidth === 1280}>Wide</button><button type="button" className={`width-choice ${settings.readingWidth === 0 ? 'selected' : ''}`} onClick={() => change({ readingWidth: 0 })} aria-pressed={settings.readingWidth === 0}>Full width</button></div><label htmlFor="page-width" className="width-custom-label">Or customise maximum width</label><input id="page-width" type="range" min="520" max="1600" step="20" value={settings.readingWidth === 0 ? 1600 : settings.readingWidth} onChange={(e) => change({ readingWidth: Number(e.target.value) })} aria-label="Custom reading width in pixels" /><p className="setting-help">Full width uses almost the entire screen while retaining small edge margins. Your preference is saved automatically.</p></div><div className="settings-note"><SlidersHorizontal size={17} />Your preferences are saved automatically on this device.</div><button className="reset-settings" onClick={() => onSettings(readerDefaultsForViewport(window.matchMedia('(max-width: 700px)').matches))}>Reset to defaults <PanelRightClose size={16} /></button></div>}</aside></>}
+</button>)}</div></div><div className="setting-group"><label className="setting-label" htmlFor="font-family-select">FONT FAMILY</label><div className="styled-select"><Type size={18} /><select id="font-family-select" value={settings.font} onChange={(e) => change({ font: e.target.value as ReaderSettings['font'] })}><option value="literary">Literary · Serif</option><option value="georgia">Georgia · Familiar serif</option><option value="classic">Palatino · Classic serif</option><option value="sans">Modern sans</option><option value="clear">Clear · High legibility</option></select><ChevronRight size={17} /></div></div><div className="setting-group"><label className="setting-label">FONT SIZE</label><div className="font-stepper"><button onClick={() => change({ fontSize: Math.max(75, settings.fontSize - 10) })} aria-label="Decrease font size"><Minus size={19} /></button><span><Type size={20} />{settings.fontSize}%</span><button onClick={() => change({ fontSize: Math.min(170, settings.fontSize + 10) })} aria-label="Increase font size"><Plus size={19} /></button></div></div><div className="setting-group"><div className="setting-row"><label className="setting-label" htmlFor="line-height">LINE SPACING</label><span>{settings.lineHeight.toFixed(2)}×</span></div><input id="line-height" type="range" min="1.3" max="2.2" step="0.05" value={settings.lineHeight} onChange={(e) => change({ lineHeight: Number(e.target.value) })} /></div><div className="setting-group"><div className="setting-row"><span className="setting-label">READING WIDTH</span><span>{settings.readingWidth === 0 ? 'Full screen' : `${settings.readingWidth}px`}</span></div><div className="width-options" role="group" aria-label="Reading width"><button type="button" className={`width-choice ${settings.readingWidth === 760 ? 'selected' : ''}`} onClick={() => change({ readingWidth: 760 })} aria-pressed={settings.readingWidth === 760}>Comfortable</button><button type="button" className={`width-choice ${settings.readingWidth === 1280 ? 'selected' : ''}`} onClick={() => change({ readingWidth: 1280 })} aria-pressed={settings.readingWidth === 1280}>Wide</button><button type="button" className={`width-choice ${settings.readingWidth === 0 ? 'selected' : ''}`} onClick={() => change({ readingWidth: 0 })} aria-pressed={settings.readingWidth === 0}>Full width</button></div><label htmlFor="page-width" className="width-custom-label">Or customise maximum width</label><input id="page-width" type="range" min="520" max="1600" step="20" value={settings.readingWidth === 0 ? 1600 : settings.readingWidth} onChange={(e) => change({ readingWidth: Number(e.target.value) })} aria-label="Custom reading width in pixels" /><p className="setting-help">Full width uses almost the entire screen while retaining small edge margins. Your preference is saved automatically.</p></div><div className="settings-note"><SlidersHorizontal size={17} />Your preferences are saved automatically on this device.</div><button className="reset-settings" onClick={() => onSettings(readerDefaultsForViewport(window.matchMedia('(max-width: 700px)').matches))}>Reset to defaults <PanelRightClose size={16} /></button></div>}</aside></>}
     </div>
   );
 }
