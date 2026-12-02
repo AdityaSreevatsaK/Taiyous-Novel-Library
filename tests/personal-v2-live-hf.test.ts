@@ -1,3 +1,4 @@
+import { patchDisposableV2 } from '../scripts/personal-v2-disposable-write';
 import { describe, expect, it } from 'vitest';
 import { stageDisposableV2 } from '../scripts/personal-v2-recovery';
 import { personalV2PreviewRequest } from '../functions/_lib/personal-v2-gateway';
@@ -24,5 +25,18 @@ describe.skipIf(!safe)('real disposable HF v2 recovery',()=>{
       Object.assign(records,(await page.json() as {records:Record<string,{value:unknown}>}).records);
     }
     for(const [i,path] of paths.slice(0,3).entries())expect(records[path].value).toEqual(JSON.parse(originals[i]));
+    const originalProgress=JSON.parse(originals[0]);
+    const record=await preview('&revision='+body.revision+'&shard='+encodeURIComponent(body.manifest.shards.find(s=>s.path.includes('/progress/'))!.path));
+    const prior=(await record.json() as {records:Record<string,{revision:string}>}).records[paths[0]].revision;
+    const updated=await patchDisposableV2(repo,token,staged.revision,paths[0],{kind:'record',baseRevision:prior,value:{...originalProgress,progress:83,updatedAt:10_000}});
+    expect(updated.status).toBe('saved');
+    const next=await datasetRevision(repo,token);
+    expect(next).toBe(updated.revision);
+    expect(JSON.parse(await (await pinnedFile(repo,token,next,paths[0])).text()).progress).toBe(83);
+    expect(await (await pinnedFile(repo,token,next,paths[1])).text()).toBe(originals[1]);
+    await expect(patchDisposableV2(repo,token,staged.revision,paths[0],{kind:'record',baseRevision:prior,value:{...originalProgress,progress:99}})).rejects.toThrow(/Dataset changed/);
+    const stale=await patchDisposableV2(repo,token,next,paths[0],{kind:'record',baseRevision:prior,value:{...originalProgress,progress:99}});
+    expect(stale.status).toBe('conflict');
+    expect(await datasetRevision(repo,token)).toBe(next);
   },120_000);
 });
