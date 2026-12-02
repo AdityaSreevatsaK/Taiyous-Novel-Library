@@ -36,6 +36,49 @@ export function* textMatches(text: string, query: string): Generator<{ start: nu
   }
 }
 
+// A text run crosses inline formatting, never paragraph or explicit line
+// boundaries. Keep original UTF-16 offsets for CFI generation. No DOM mutation.
+const BLOCK_BOUNDARY = 'address, article, aside, blockquote, dd, div, dl, dt, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, tbody, td, th, thead, tr, ul';
+const EXCLUDED = 'script, style, noscript, template, [hidden], [aria-hidden="true"]';
+type TextRun = { text: string; nodes: { node: Node; start: number }[] };
+function* textRuns(doc: Document, body: Element): Generator<TextRun> {
+  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node.nodeType === 1 && (node as Element).matches(EXCLUDED)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let parts: string[] = [];
+  let nodes: TextRun['nodes'] = [];
+  let length = 0;
+  let block: Element | null = null;
+  function take(): TextRun {
+    const run = { text: parts.join(''), nodes };
+    parts = [];
+    nodes = [];
+    length = 0;
+    return run;
+  }
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === 1) {
+      if ((node as Element).matches(BLOCK_BOUNDARY + ', br')) {
+        if (length) yield take();
+        block = null;
+      }
+      continue;
+    }
+    const value = node.nodeValue || '';
+    if (!value) continue;
+    const parent = node.parentElement?.closest(BLOCK_BOUNDARY) || body;
+    if (parent !== block && length) yield take();
+    block = parent;
+    nodes.push({ node, start: length });
+    parts.push(value);
+    length += value.length;
+  }
+  if (length) yield take();
+}
+
 export async function searchEpub(
   book: SearchBook, query: string, signal: AbortSignal,
   onProgress: (scanned: number, total: number) => void,
@@ -53,17 +96,18 @@ export async function searchEpub(
       if (signal.aborted) return result;
       const body = doc.querySelector('body');
       if (!body) throw new Error('Section has no body');
-      const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.parentElement?.closest('script, style, noscript, template, [hidden]')) continue;
-        const text = node.nodeValue || '';
+      for (const { text, nodes } of textRuns(doc, body)) {
+        if (signal.aborted) return result;
+        let index = 0;
         for (const { start, end } of textMatches(text, query)) {
+          while (index + 1 < nodes.length && nodes[index + 1].start <= start) index++;
+          const anchor = nodes[index];
           if (result.hits.length >= MAX_SEARCH_RESULTS) {
             result.capped = true;
             return result;
           }
           const range = doc.createRange();
-          range.setStart(node, start);
+          range.setStart(anchor.node, start - anchor.start);
           range.collapse(true);
           result.hits.push({
             href: section.href, cfi: section.cfiFromRange(range),
