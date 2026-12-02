@@ -14,6 +14,16 @@ describe('private reading progress sync', () => {
     expect(result.currentChapter).toBe('Chapter 3');
     expect(result.pendingProgressSync).toBe(false);
   });
+  it('validates and restores optional edition metadata while retaining v1 compatibility', () => {
+    const edition = { sha256: 'a'.repeat(64), href: 'chapter.xhtml' };
+    const prior = { sha256: 'b'.repeat(64), cfi: 'epubcfi(/6/2)' };
+    const enriched = { ...remote, epubPosition: edition, previousEpubPosition: prior };
+    const result = applyCloudReadingProgress(book, validateReadingProgress(enriched, bookId));
+    expect(result.epubPosition).toEqual(edition);
+    expect(result.previousEpubPosition).toEqual(prior);
+    expect(() => validateReadingProgress({ ...remote, epubPosition: { sha256: 'invalid' } }, bookId)).toThrow();
+    expect(() => validateReadingProgress({ ...remote, previousEpubPosition: { ...prior, cfi: 'bad' } }, bookId)).toThrow();
+  });
   it('retains the local Finished marker if a later cloud position is earlier in the novel', () => {
     const completed = { ...book, progress: 15, completedAt: 200 };
     const result = applyCloudReadingProgress(completed, { ...remote, progress: 12, updatedAt: 350 });

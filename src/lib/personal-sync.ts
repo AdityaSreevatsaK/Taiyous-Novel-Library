@@ -17,6 +17,8 @@ function sameReading(book: LibraryBook, remote: CloudReadingProgress): boolean {
   return book.progress === remote.progress &&
     (book.completedAt ?? null) === (remote.completedAt ?? null) &&
     (book.lastCfi ?? null) === remote.lastCfi &&
+    JSON.stringify(book.epubPosition ?? null) === JSON.stringify(remote.epubPosition ?? null) &&
+    JSON.stringify(book.previousEpubPosition ?? null) === JSON.stringify(remote.previousEpubPosition ?? null) &&
     (book.currentChapter ?? null) === remote.currentChapter &&
     (book.currentChapterIndex ?? null) === remote.currentChapterIndex &&
     (book.currentChapterNumber ?? null) === remote.currentChapterNumber;
@@ -66,6 +68,7 @@ function takeRemoteReading(book: LibraryBook, remote: CloudRevisionSnapshot<Clou
     currentChapterIndex: position?.currentChapterIndex ?? undefined,
     currentChapterNumber: position?.currentChapterNumber ?? undefined,
     lastCfi: position?.lastCfi ?? undefined,
+    epubPosition: position?.epubPosition ?? undefined, previousEpubPosition: position?.previousEpubPosition ?? undefined,
     lastOpenedAt: position?.lastOpenedAt ?? undefined,
     progressUpdatedAt: position?.updatedAt,
     progressCloudRevision: remote.revision,

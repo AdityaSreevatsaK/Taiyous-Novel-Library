@@ -1,3 +1,4 @@
+import { validEpubPosition, validPreviousEpubPosition } from '../../src/lib/epub-position';
 import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
 import { commit } from '@huggingface/hub';
 
@@ -52,6 +53,7 @@ export function validDocument(path: string, value: unknown): boolean {
   const integer = (x: unknown) => x === null || (typeof x === 'number' && Number.isSafeInteger(x) && x >= 0);
   return typeof v.progress === 'number' && Number.isFinite(v.progress) && v.progress >= 0 && v.progress <= 100 &&
     text(v.currentChapter, 600) && text(v.lastCfi, 4000) &&
+    validEpubPosition(v.epubPosition) && validPreviousEpubPosition(v.previousEpubPosition) &&
     integer(v.currentChapterIndex) && integer(v.currentChapterNumber) &&
     integer(v.lastOpenedAt) && integer(v.updatedAt) && v.updatedAt !== null &&
     (v.completedAt === undefined || integer(v.completedAt));
@@ -376,6 +378,21 @@ export async function personalRequest(
           ...(incoming.shelfStatus === undefined && previous.shelfStatus !== undefined
             ? { shelfStatus: previous.shelfStatus } : {}),
         };
+      }
+      if (path.includes('/progress/') && current.value) {
+        const previous = current.value as Record<string, unknown>;
+        const incoming = candidate as Record<string, unknown>;
+        // An older client cannot prove the edition of its new CFI. Never
+        // bind the old fingerprint to it. Retain the verified prior CFI
+        // instead, except on an explicit legacy position reset.
+        if (incoming.epubPosition === undefined && incoming.previousEpubPosition === undefined &&
+            !(incoming.progress === 0 && incoming.lastCfi === null && incoming.currentChapter === null)) {
+          const known = previous.epubPosition as { sha256?: unknown } | null | undefined;
+          const prior = known && typeof known.sha256 === 'string' &&
+            typeof previous.lastCfi === 'string' && previous.lastCfi.startsWith('epubcfi(')
+            ? { sha256: known.sha256, cfi: previous.lastCfi } : previous.previousEpubPosition;
+          if (prior && validPreviousEpubPosition(prior)) candidate = { ...incoming, previousEpubPosition: prior };
+        }
       }
       const content = JSON.stringify(candidate, null, 2) + '\n';
       if (encoder.encode(content).byteLength > MAX_DOCUMENT_BYTES) {
