@@ -87,3 +87,7 @@ The isolated integration used a disposable private dataset and two authenticated
 ### Version-1 personal-state capacity guard
 
 The v1 materialised index remains bounded at 950 records and 8 MiB. At the record ceiling, a new record is rejected before any HF commit (HTTP 413), while an existing record can still be updated using its revision. This prevents a successful write from creating an index the next read would reject. Local pending changes must be retained. The guard does not implement the planned sharded state or increase the recovery ceiling.
+
+### V2 sharded-state codec (staged, not active)
+
+`functions/_lib/personal-v2-codec.ts` defines a deterministic, non-writing manifest/shard representation for validated existing v1 snapshots. It preserves opaque legacy revisions and JSON fields, bounds individual shards by 500 records and 1 MiB UTF-8, and verifies complete inventory, per-shard SHA-256, counts, paths and duplicate records before returning state. Tests cover 500, 1,000 and 5,000 books, byte-driven partitioning and corrupt/missing shards. This is a codec foundation, not a deployed migration or a replacement of the v1 gateway. Provider-pinned enumeration, bounded network/storage budgets, field-level CAS, collection representation, migration/recovery integration and disposable-provider acceptance remain required. No production writes are enabled by this change.
