@@ -275,6 +275,16 @@ export async function personalBulkRequest(
  * revision, then commit(parentCommit). A changed target is returned as a 409
  * instead of being overwritten. An unrelated commit can be safely retried.
  */
+/** Never expose upstream response bodies, URLs, tokens or private content. */
+function commitFailureStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const e = error as { status?: unknown; statusCode?: unknown;
+    response?: { status?: unknown }; httpResponse?: { status?: unknown; statusCode?: unknown } };
+  const status = [e.httpResponse?.status, e.httpResponse?.statusCode, e.response?.status,
+    e.status, e.statusCode].find(v => typeof v === 'number' && Number.isInteger(v) && v >= 400 && v <= 599);
+  return typeof status === 'number' ? status : undefined;
+}
+
 export async function personalRequest(
   request: Request, repo: string, token: string, json: ResponseFactory,
 ): Promise<Response> {
@@ -426,9 +436,34 @@ export async function personalRequest(
         });
         return json({ saved: true, value: candidate, revision, ...capability });
       } catch (error) {
-        if (!/409|412|parent.commit|revision|conflict/i.test(String(error))) {
-          return json({ error: 'Private personal data could not be saved; local changes were retained' }, 502);
+        const status = commitFailureStatus(error);
+        const conflict = status === 409 || status === 412 ||
+          (status === undefined && /409|412|parent.commit|revision|conflict/i.test(String(error)));
+        if (conflict) continue;
+        if (status === 401 || status === 403) {
+          return json({ error: 'Hugging Face rejected the write permission. Reconnect your Hugging Face account; local changes were retained',
+            code: 'HF_WRITE_PERMISSION' }, 502);
         }
+        if (status === 429) {
+          return json({ error: 'Hugging Face write rate limit reached; retry sync later. Local changes were retained',
+            code: 'HF_WRITE_RATE_LIMIT' }, 503);
+        }
+        // A network failure or upstream 5xx can happen after a successful
+        // commit. Confirm the exact content revision at a fresh pinned parent
+        // rather than resending a write whose outcome is unknown.
+        if (status === undefined || status >= 500) {
+          try {
+            const observedSha = await datasetRevision(repo, token);
+            const observed = atPath((await loadState(repo, token, observedSha)).data, path);
+            if (observed.revision === revision) {
+              return json({ saved: true, ...observed, ...capability });
+            }
+          } catch { /* Unconfirmed: keep local edit pending. */ }
+          return json({ error: 'Hugging Face could not confirm the cloud write. Retry sync later; local changes were retained',
+            code: 'HF_WRITE_UNCONFIRMED' }, 502);
+        }
+        return json({ error: 'Hugging Face rejected the cloud write; local changes were retained',
+          code: 'HF_WRITE_REJECTED', upstreamStatus: status }, 502);
       }
     }
     return json({ error: 'Dataset changed repeatedly; refresh without discarding local edits' }, 409);
