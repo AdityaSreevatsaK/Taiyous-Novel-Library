@@ -152,3 +152,7 @@ Before any destructive request, identify its exact scope: local cached EPUB, one
 - Offline issue: distinguish service-worker shell cache, IndexedDB EPUB cache, network and private API. Never delete the only verified copy.
 - OAuth issue: inspect same-origin Pages Functions, state/PKCE, cookie attributes and provider metadata. Do not relax validation.
 - CI/deploy issue: inspect exact SHA and first failing job. A dispatch is not a completed deployment.
+
+### Private personal-write failures
+
+The gateway distinguishes provider write permission, rate-limit, rejected request and unconfirmed transport/server failures without exposing upstream bodies or credentials. For ambiguous writes it verifies the exact content revision against a fresh pinned private index before confirming success; it does not blindly repeat a mutation. Unconfirmed changes remain pending on the device. Production provider status must be observed before attributing a historical generic 502 to a particular cause. Keep local edits and reconnect only when appropriate; do not clear site data.

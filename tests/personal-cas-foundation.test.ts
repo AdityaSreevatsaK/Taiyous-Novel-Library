@@ -92,6 +92,51 @@ describe('isolated compare-and-set transport foundation (Issue #34)', () => {
     expect((await endpoint('POST', null, progress(20, 1), false)).status).toBe(403);
     expect(commit).not.toHaveBeenCalled();
   });
+  it('classifies provider permission and rate-limit errors without leaking private details', async () => {
+    for (const [status, code, expectedStatus] of [
+      [401, 'HF_WRITE_PERMISSION', 502], [403, 'HF_WRITE_PERMISSION', 502],
+      [429, 'HF_WRITE_RATE_LIMIT', 503], [413, 'HF_WRITE_REJECTED', 502],
+    ] as const) {
+      privateHub();
+      vi.mocked(commit).mockClear();
+      vi.mocked(commit).mockRejectedValueOnce(Object.assign(new Error('SECRET-private-content conflict'), {
+        httpResponse: { status },
+      }));
+      const response = await endpoint('POST', null, progress(20, 1));
+      expect(response.status).toBe(expectedStatus);
+      const body = await response.json() as { code: string };
+      expect(body.code).toBe(code);
+      expect(JSON.stringify(body)).not.toContain('SECRET');
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(cloud.has(path)).toBe(false);
+    }
+  });
+
+  it('confirms an already committed edit after a lost upstream response', async () => {
+    privateHub();
+    const realCommit = vi.mocked(commit).getMockImplementation()!;
+    vi.mocked(commit).mockImplementationOnce(async input => {
+      await realCommit(input);
+      throw new Error('Network connection lost after commit');
+    });
+    const response = await endpoint('POST', null, progress(20, 1));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ saved: true, value: progress(20, 1) });
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an unconfirmed edit pending without retrying the write blindly', async () => {
+    privateHub();
+    vi.mocked(commit).mockRejectedValueOnce(Object.assign(new Error('private response'), {
+      httpResponse: { status: 503 },
+    }));
+    const response = await endpoint('POST', null, progress(20, 1));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ code: 'HF_WRITE_UNCONFIRMED' });
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(cloud.has(path)).toBe(false);
+  });
+
   it('does not write when the dataset is inaccessible or no longer private', async () => {
     privateHub();
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ private: false, sha }))));
