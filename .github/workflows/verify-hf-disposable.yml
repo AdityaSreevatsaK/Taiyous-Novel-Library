@@ -2,16 +2,24 @@ name: Verify Disposable Hugging Face Dataset
 
 on:
   push:
-    # Run on trusted master changes to recovery tooling, or explicit dispatch.
+    # Run on trusted master changes to provider-sensitive code, dependencies,
+    # or acceptance tooling; documentation-only changes do not consume a run.
     # Never grant the disposable secret to untrusted pull requests.
     branches: [master]
     paths:
       - .github/workflows/verify-hf-disposable.yml
+      - package.json
+      - package-lock.json
+      - 'functions/**'
+      - scripts/install_browser_test_tools.sh
+      - scripts/isolated_hf_pages.mjs
+      - scripts/isolated_two_browser_acceptance.mjs
+      - scripts/personal-v2-disposable-write.ts
+      - tests/personal-bulk-live-hf.test.ts
       - scripts/personal-v2-recovery.ts
       - tests/personal-v2-live-hf.test.ts
       - scripts/hf_disposable_integration.py
       - scripts/isolated_large_personal_write.mjs
-      - functions/_lib/personal.ts
   workflow_dispatch:
 
 permissions:
