@@ -1,6 +1,6 @@
 # Disposable private Hugging Face integration test
 
-This is an opt-in release-gate workflow, not routine synthetic CI. It uses a dedicated HF token to create a uniquely named private disposable dataset and deletes only that dataset. Never use the production novel-storage token or point destructive tests at Taiyous-Novels.
+This is a targeted release-gate workflow, not routine synthetic CI. It runs on trusted master changes to dependency manifests, Pages Functions and the listed acceptance/recovery helpers, or on explicit manual dispatch. Documentation-only changes do not trigger it. The master-only job condition, read-only GitHub permission and dedicated disposable secret remain unchanged. It uses a dedicated HF token to create a uniquely named private disposable dataset and deletes only that dataset. Never use the production novel-storage token or point destructive tests at Taiyous-Novels.
 
 ## What the integrated acceptance proves
 
