@@ -1,0 +1,402 @@
+{
+  "archive_tag": "archive/retired-novel-library-branches-20261204",
+  "baseline": "794b7476c1d0579fdb594ffbe481243439e65d99",
+  "candidates": [
+    {
+      "kind": "retired",
+      "name": "dependabot/npm_and_yarn/vitejs/plugin-react-6.3.0",
+      "pr": 51,
+      "reason": "Retired major dependency upgrade; closed PR",
+      "sha": "471c8710d2b4598b1b507327ac8da62636cda824"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "ee8f9b0823962c5e4b2acd7f72d270bdcf727764",
+      "name": "design/full-strength-nature-hero-pool-20261116",
+      "pr": 36,
+      "reason": "Exact merged PR head",
+      "sha": "5029f1132ebf4c301d90f5bd8aa2c2eea9d14309"
+    },
+    {
+      "kind": "retired",
+      "name": "design/integrated-grand-journal-20261114",
+      "pr": 8,
+      "reason": "Historical integrated-design draft; owner-approved release #11",
+      "sha": "c5c5c5b38a6666e667277f6bed48f64ceaf011a6"
+    },
+    {
+      "kind": "retired",
+      "name": "design/layout-bookshelf-house",
+      "pr": null,
+      "reason": "Historical design alternative; active design gallery retained",
+      "sha": "93ff7a9c8efcca2867c930984b2c365fe57e8cb3"
+    },
+    {
+      "kind": "retired",
+      "name": "design/layout-collection-atlas",
+      "pr": null,
+      "reason": "Historical design alternative; active design gallery retained",
+      "sha": "343775b2a2a2af872c624174552413f83d3f6e7d"
+    },
+    {
+      "kind": "retired",
+      "name": "design/layout-grand-library",
+      "pr": null,
+      "reason": "Historical design alternative; active design gallery retained",
+      "sha": "abae996e84963463149b0fd21575ba77dde7eb0f"
+    },
+    {
+      "kind": "retired",
+      "name": "design/layout-literary-journal",
+      "pr": null,
+      "reason": "Historical design alternative; active design gallery retained",
+      "sha": "7076e919ec91cf750cbf6c6638abbe41bb865226"
+    },
+    {
+      "kind": "retired",
+      "name": "design/layout-reading-desk",
+      "pr": null,
+      "reason": "Historical design alternative; active design gallery retained",
+      "sha": "ea2f95d3a556fc7cc022bf723cd80977acbaa4c4"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "213a13b7a0793e6c94981699037b1aa0d3e2bd6f",
+      "name": "design/shared-nature-hero-backdrops-20261116",
+      "pr": 35,
+      "reason": "Exact merged PR head",
+      "sha": "a1063b722ff015b8075b7b7b732b635bf382e214"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "da85274cc9efdb831f208ca7f5a2de19d6f48509",
+      "name": "docs/post-migration-audit-20261114",
+      "pr": 9,
+      "reason": "Exact merged PR head",
+      "sha": "84517651d602bd94f99ae9a80a456d782548fb77"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "11ac8374901177eb8dff002c123a9ccd9ebcb573",
+      "name": "feat/chapter-specific-reader-urls-20261114",
+      "pr": 14,
+      "reason": "Exact merged PR head",
+      "sha": "3d99d13cd7f332f07316122429eb432d82de05d6"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "2da6860ba8df27173d4bb569a661d9fc5207a516",
+      "name": "feat/curated-home-20261114",
+      "pr": 16,
+      "reason": "Exact merged PR head",
+      "sha": "4a5238726c0783cef8c59fba61ffd5c118876714"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "df2cb31c9ce557e5aedce9fe1aeadfa6709b7de0",
+      "name": "feat/library-polish-master-controls-20261115",
+      "pr": 25,
+      "reason": "Exact merged PR head",
+      "sha": "157c9a5b19a96ef7b8685e8186476b9850401b54"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "8e8d0f4bfe7b3d964dff2b55a5eb4434e643595f",
+      "name": "feat/library-tab-deep-links-20261114",
+      "pr": 15,
+      "reason": "Exact merged PR head",
+      "sha": "fe680ffbbd57f35021edafe6e5aa604fda3e67f8"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "eedec3e0cd5a37c30c0caab2ae60f2e2c737f4f6",
+      "name": "feat/mobile-details-reading-first-20261115",
+      "pr": 19,
+      "reason": "Exact merged PR head",
+      "sha": "0aba13b4a0b473fd097e1211ef56d25927a6e54b"
+    },
+    {
+      "kind": "ancestor",
+      "name": "feat/rating-star-tones-and-shared-navigation-20261117",
+      "reason": "Exact commit already in master history",
+      "sha": "ff765cdd70d966a09e64db9942445249aeb316e1"
+    },
+    {
+      "kind": "retired",
+      "name": "feat/reading-discovery-and-shelves-20261115",
+      "pr": 22,
+      "reason": "Explicitly superseded by merged PR #24",
+      "sha": "e9b76fc19ba6e76742dff7ac88c931a5fd4039ea"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "7dab90731c6c18003b3e9b4e21b2660a0c3b3e6e",
+      "name": "feat/reading-discovery-rebased-20261115",
+      "pr": 24,
+      "reason": "Exact merged PR head",
+      "sha": "e2b5c322a16fa534cf801035f5e11c47cf23432b"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "47ff520d7145e18724244b754ac6b3c94f8d535f",
+      "name": "feat/six-one-tap-themes-20261114",
+      "pr": 10,
+      "reason": "Exact merged PR head",
+      "sha": "fc349459299817cd968b8730c26d78e08f53d9da"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "a40d1b052b81f3a088004f1fd169b30704ac2123",
+      "name": "feat/title-based-book-urls-20261114",
+      "pr": 7,
+      "reason": "Exact merged PR head",
+      "sha": "e8c72cc8998c731ec88e02a513fb45e3934d2394"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "79009ede589c575f916da75fa991dc58dfe913be",
+      "name": "feature/library-reader-controls-20261115",
+      "pr": 28,
+      "reason": "Exact merged PR head",
+      "sha": "c461184ef0bdb81016bea13cc093db8b6db66d20"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "38d4951a6f7d67db98564111e8d611062e7de752",
+      "name": "fix/audit-followup-cover-offline-20261116",
+      "pr": 33,
+      "reason": "Exact merged PR head",
+      "sha": "c2c28248cece341bd347f8f2144dc39f82c2e129"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "8f8904b92656c78084eaad96f2641c204f05502d",
+      "name": "fix/audit-hardening-20261115",
+      "pr": 27,
+      "reason": "Exact merged PR head",
+      "sha": "0d12e645cbc69d3b25f04d8dc130ab09046cd5dd"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "67c67ffcbfdf23f7eebfcaac797e7e37a73b1912",
+      "name": "fix/catalogue-tile-metadata-alignment-20261115",
+      "pr": 18,
+      "reason": "Exact merged PR head",
+      "sha": "eeda995187991477cb912b122e59401c62dcee22"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "5c836d840851ac57d25b6d793b6adb6dda0d182e",
+      "name": "fix/cloud-connected-contrast-20261115",
+      "pr": 23,
+      "reason": "Exact merged PR head",
+      "sha": "f3a2fcbedc3fa69618555ce42269ac231d1388d5"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "76500c0f31bedbe2b3bbd88da3ec81256ef27766",
+      "name": "fix/details-header-brand-link-20261115",
+      "pr": 20,
+      "reason": "Exact merged PR head",
+      "sha": "072832a548cd494007105ad9f26c2f94071661bd"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "6adb40af5e76515b1504438541f421054f44a8f0",
+      "name": "fix/distinct-shelf-previews-tag-cleanup-20261115",
+      "pr": 17,
+      "reason": "Exact merged PR head",
+      "sha": "37595f9e85edc98d246b54674672ad593c924588"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "e7edc739c940eb2a1073771373c75adc30c35108",
+      "name": "fix/hero-compact-contrast-mobile-stacking-20261116",
+      "pr": 38,
+      "reason": "Exact merged PR head",
+      "sha": "a5df23899dfe9779cf2e3a0bda13a78390981db1"
+    },
+    {
+      "kind": "ancestor",
+      "name": "fix/inline-finished-confirmation-20261117",
+      "reason": "Exact commit already in master history",
+      "sha": "ff765cdd70d966a09e64db9942445249aeb316e1"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "11d785c74ac8dcace2e90ce14a41ab9779e1b563",
+      "name": "fix/library-bootstrap-offline-duplicates-and-toasts-20261115",
+      "pr": 21,
+      "reason": "Exact merged PR head",
+      "sha": "52012be34d26b854ffe056448b111d723780d8d0"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "b23b0fb3f4f0b4b23bcd8c1bed57ff8d4bf56a18",
+      "name": "fix/mobile-hero-tags-zip-shelf-grid-20261116",
+      "pr": 39,
+      "reason": "Exact merged PR head",
+      "sha": "8645d631c481a9a68a7978d431fae6f37f87d8ec"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "bc77554269fde87b4637106691e95a7d5ff66209",
+      "name": "fix/mobile-rating-descriptive-labels-20261116",
+      "pr": 40,
+      "reason": "Exact merged PR head",
+      "sha": "6997df18f2de4155962688beb588fcad0f28c792"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "0c9526e66185f56d0019bf64780a05a1555c3b8f",
+      "name": "fix/mobile-tags-authentic-covers-progress-footer-20261116",
+      "pr": 41,
+      "reason": "Exact merged PR head",
+      "sha": "274da051e5dda4ea1d64face631a43a41c2c507a"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "5ba45abb6ff81aa741a9967eae90a273b064c858",
+      "name": "fix/navigation-themes-branding-analytics-20261114",
+      "pr": 13,
+      "reason": "Exact merged PR head",
+      "sha": "eeff05e670a37149a13cac098adff1589c411f78"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "d76402dff7b63f15d34d881ff3daab3ce5dbde8f",
+      "name": "fix/novel-details-colours-fast-navigation-20261114",
+      "pr": 12,
+      "reason": "Exact merged PR head",
+      "sha": "bfde83b3a60c9469c269d70f39f3d9a701b66c68"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "ac8f42409d43b1da6a18176adca375a1f74671ce",
+      "name": "fix/novel-hero-text-contrast-20261116",
+      "pr": 37,
+      "reason": "Exact merged PR head",
+      "sha": "4e05cb52e6b5f4802af14004314743cc8dee1114"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "a0e1427c89845628c80f2d8f20f97a9a678910a6",
+      "name": "fix/offline-prefetch-scroll-details-glow-20261116",
+      "pr": 31,
+      "reason": "Exact merged PR head",
+      "sha": "459cbf239426cc1de273a4da10452fbf1a4ce9be"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "afb26cabfbd17cf61d8350ba71c696eec11fae92",
+      "name": "fix/plum-contrast-delete-finished-20261115",
+      "pr": 30,
+      "reason": "Exact merged PR head",
+      "sha": "ac79d9fdf6635834a3499e64075235fb9a7a4719"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "c4a90aebcadf693be0d081307609ff23e5a0c48d",
+      "name": "fix/readable-novel-folder-compatibility-20261113",
+      "pr": 4,
+      "reason": "Exact merged PR head",
+      "sha": "1edff33d15317a4ddf004129093b581e500ee642"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "6fd80639f7239973a1e523d1e5dff62cdf9b1b19",
+      "name": "fix/reader-batch-migration-read-recovery-20261113",
+      "pr": 6,
+      "reason": "Exact merged PR head",
+      "sha": "7d138ec86e15a64266bb146ccce27048004aa690"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "addd7661845f3a700fcdb9a54dcf39fc90368f23",
+      "name": "fix/reader-master-ux-20261115",
+      "pr": 29,
+      "reason": "Exact merged PR head",
+      "sha": "c0b31856a3c958efb49bfeb5b388392615612d4c"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "c1e668a25525a0991927a7b0a21242ebb8768ad7",
+      "name": "fix/restore-reading-note-remove-duplicate-filter-nav-20261116",
+      "pr": 32,
+      "reason": "Exact merged PR head",
+      "sha": "a308f1720615d4ded6f1dc879764a196ef1fbdca"
+    },
+    {
+      "kind": "retired",
+      "name": "fix/revision-aware-personal-sync-20261111",
+      "pr": 2,
+      "reason": "Historical sync implementation superseded by merged PR #110 and later CAS work",
+      "sha": "3752736988b574929cc20a4ee81cec9de1b7c333"
+    },
+    {
+      "kind": "retired",
+      "name": "fix/revision-aware-sync-on-master-20261117",
+      "pr": 57,
+      "reason": "Historical sync implementation superseded by merged PR #110",
+      "sha": "ec7a7df75656940fbffde8fdbc6679810e465ef2"
+    },
+    {
+      "kind": "retired",
+      "name": "fix/revision-safe-personal-sync-current-master-20261121",
+      "pr": 106,
+      "reason": "Closed CAS draft superseded by merged PR #110",
+      "sha": "6abedf1cb8037d517461f5ce4ebc910d490be9a5"
+    },
+    {
+      "kind": "retired",
+      "name": "fix/security-performance-audit-20261115",
+      "pr": 26,
+      "reason": "Closed audit draft superseded by later merged audit work",
+      "sha": "e2e4dbc8c5e4f2dca5835b13e60f85fd4f96de89"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "45233f4854b657d146965cf71a38142289411b18",
+      "name": "ops/deploy-readable-folder-compat-20261113",
+      "pr": 5,
+      "reason": "Exact merged PR head",
+      "sha": "6b43e92bebcea4bd84bc4ef7dc0c82e494de1366"
+    },
+    {
+      "kind": "retired",
+      "name": "preview/hybrid-reader-demo-20261114",
+      "pr": null,
+      "reason": "Historical design review superseded by merged release #11",
+      "sha": "b0fe0092e8aa5c3a1cc0a12f4b0d627e02581cc5"
+    },
+    {
+      "kind": "retired",
+      "name": "preview/journal-centre-20261129",
+      "pr": null,
+      "reason": "Historical preview superseded by merged PR #115",
+      "sha": "e77a9ac99eac25a8bca9c64884aa6435e9538dfc"
+    },
+    {
+      "kind": "retired",
+      "name": "preview/night-sage-20261130",
+      "pr": null,
+      "reason": "Historical preview superseded by merged PR #116",
+      "sha": "f497f3696fc2f8cc69ec2e79952ab93191c8a586"
+    },
+    {
+      "kind": "merged",
+      "merge_sha": "41f972b10a55586d3f783af410a62c8639f3d3f7",
+      "name": "release/full-width-blue-library-20261114",
+      "pr": 11,
+      "reason": "Exact merged PR head",
+      "sha": "9068d3b850fcdb6b009b4769926b6774576ccaf2"
+    }
+  ],
+  "observed_master": "794b7476c1d0579fdb594ffbe481243439e65d99",
+  "preserve": [
+    "master",
+    "design/library-explorations-20261112",
+    "docs/maintainer-knowledge-base-20261121"
+  ],
+  "repository": "AdityaSreevatsaK/Taiyous-Personal-Library"
+}
