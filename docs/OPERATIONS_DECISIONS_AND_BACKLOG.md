@@ -156,3 +156,7 @@ Before any destructive request, identify its exact scope: local cached EPUB, one
 ### Private personal-write failures
 
 The gateway distinguishes provider write permission, rate-limit, rejected request and unconfirmed transport/server failures without exposing upstream bodies or credentials. For ambiguous writes it verifies the exact content revision against a fresh pinned private index before confirming success; it does not blindly repeat a mutation. Unconfirmed changes remain pending on the device. Production provider status must be observed before attributing a historical generic 502 to a particular cause. Keep local edits and reconnect only when appropriate; do not clear site data.
+
+### Large personal JSON commits
+
+The shipping v1 gateway explicitly disables the Hub SDK Xet and web-worker paths for its bounded personal JSON documents, using the SDK's supported regular/basic/multipart upload transport with unchanged parent-commit semantics. This addresses a plausible edge runtime incompatibility, not a confirmed explanation for the owner's original failure. Failed SDK requests report only allowlisted phases and numeric statuses; no private response or request details. The protected disposable test now exercises a multi-MiB index through the actual Pages runtime and a second browser. No production data migration or access is involved.

@@ -112,6 +112,27 @@ describe('isolated compare-and-set transport foundation (Issue #34)', () => {
     }
   });
 
+  it('uses standard Hub uploads and reports only the safe failed phase/status', async () => {
+    privateHub();
+    vi.mocked(commit).mockImplementationOnce(async input => {
+      expect(input.useXet).toBe(false);
+      expect(input.useWebWorkers).toBe(false);
+      const fetcher = input.fetch!;
+      const previous = globalThis.fetch;
+      try {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('private provider body', { status: 429 })));
+        await fetcher('https://huggingface.co/api/datasets/test-owner/isolated-private/preupload/main');
+      } finally { vi.stubGlobal('fetch', previous); }
+      throw new Error('SDK failure without structured status');
+    });
+    const result = await endpoint('POST', null, progress(20, 1));
+    expect(result.status).toBe(503);
+    const body = await result.json();
+    expect(body).toMatchObject({ code: 'HF_WRITE_RATE_LIMIT', phase: 'preupload', upstreamStatus: 429 });
+    expect(JSON.stringify(body)).not.toContain('private provider body');
+    expect(cloud.has(path)).toBe(false);
+  });
+
   it('confirms an already committed edit after a lost upstream response', async () => {
     privateHub();
     const realCommit = vi.mocked(commit).getMockImplementation()!;

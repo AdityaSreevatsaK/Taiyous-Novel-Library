@@ -2,6 +2,11 @@ import { validEpubPosition, validPreviousEpubPosition } from '../../src/lib/epub
 import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
 import { commit } from '@huggingface/hub';
 
+// Personal JSON writes can include a large materialised index. Avoid the SDK's
+// default Xet WASM upload path inside Pages Functions; use the supported
+// regular/basic/multipart transport, retaining provider preupload and CAS.
+const PERSONAL_COMMIT_TRANSPORT = { useXet: false, useWebWorkers: false } as const;
+
 /**
  * The version-1 JSON documents remain byte-for-byte compatible with the
  * Storage Controller. Only the transport uses an opaque content revision.
@@ -255,6 +260,7 @@ export async function personalBulkRequest(
     // One-time non-destructive migration. The old per-novel files remain
     // available for recovery and the parent revision guards concurrent writes.
     await commit({
+      ...PERSONAL_COMMIT_TRANSPORT,
       repo: { type: 'dataset', name: repo }, accessToken: token, parentCommit: sha,
       title: 'Create private personal-state index',
       operations: [{ operation: 'addOrUpdate', path: INDEX_PATH,
@@ -421,10 +427,25 @@ export async function personalRequest(
       }
       const records = { ...state.data.records, [path]: { value: candidate, revision } };
       const indexed = stateBody({ version: 1, records });
+      // Capture only an enumerated upstream phase/status, never a URL, path,
+      // request body, header, exception message, or private response content.
+      let phase: 'prepare' | 'preupload' | 'storage' | 'commit' = 'prepare';
+      let lastStatus: number | undefined;
+      const observedFetch: typeof fetch = async (input, init) => {
+        const address = new URL(input instanceof Request ? input.url : String(input));
+        phase = address.origin === ORIGIN && address.pathname.includes('/preupload/')
+          ? 'preupload' : address.origin === ORIGIN && address.pathname.includes('/commit/')
+          ? 'commit' : 'storage';
+        lastStatus = undefined;
+        const response = await fetch(input, init);
+        lastStatus = response.status;
+        return response;
+      };
       try {
         // An atomic CAS commit updates both the fast index and original sidecar.
         // Older clients cannot write individual sidecars through the old route.
         await commit({
+          ...PERSONAL_COMMIT_TRANSPORT, fetch: observedFetch,
           repo: { type: 'dataset', name: repo }, accessToken: token,
           parentCommit: sha, title: 'Sync private personal data',
           operations: [
@@ -436,17 +457,19 @@ export async function personalRequest(
         });
         return json({ saved: true, value: candidate, revision, ...capability });
       } catch (error) {
-        const status = commitFailureStatus(error);
+        const status = commitFailureStatus(error) ?? (lastStatus !== undefined && lastStatus >= 400 ? lastStatus : undefined);
+        const diagnostic = { phase, ...(status !== undefined ? { upstreamStatus: status } : {}) };
+        console.warn('PERSONAL_WRITE_FAILURE', diagnostic);
         const conflict = status === 409 || status === 412 ||
           (status === undefined && /409|412|parent.commit|revision|conflict/i.test(String(error)));
         if (conflict) continue;
         if (status === 401 || status === 403) {
           return json({ error: 'Hugging Face rejected the write permission. Reconnect your Hugging Face account; local changes were retained',
-            code: 'HF_WRITE_PERMISSION' }, 502);
+            code: 'HF_WRITE_PERMISSION', ...diagnostic }, 502);
         }
         if (status === 429) {
           return json({ error: 'Hugging Face write rate limit reached; retry sync later. Local changes were retained',
-            code: 'HF_WRITE_RATE_LIMIT' }, 503);
+            code: 'HF_WRITE_RATE_LIMIT', ...diagnostic }, 503);
         }
         // A network failure or upstream 5xx can happen after a successful
         // commit. Confirm the exact content revision at a fresh pinned parent
@@ -460,10 +483,10 @@ export async function personalRequest(
             }
           } catch { /* Unconfirmed: keep local edit pending. */ }
           return json({ error: 'Hugging Face could not confirm the cloud write. Retry sync later; local changes were retained',
-            code: 'HF_WRITE_UNCONFIRMED' }, 502);
+            code: 'HF_WRITE_UNCONFIRMED', ...diagnostic }, 502);
         }
         return json({ error: 'Hugging Face rejected the cloud write; local changes were retained',
-          code: 'HF_WRITE_REJECTED', upstreamStatus: status }, 502);
+          code: 'HF_WRITE_REJECTED', ...diagnostic }, 502);
       }
     }
     return json({ error: 'Dataset changed repeatedly; refresh without discarding local edits' }, 409);

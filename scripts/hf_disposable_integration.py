@@ -8,13 +8,14 @@ not the separate OAuth browser/session gateway.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import secrets
 import subprocess
 import sys
 from typing import Any
 
-from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
 
 
 BOOK_ID = "a" * 24
@@ -182,7 +183,40 @@ def main() -> int:
         )
         if v2_result.returncode == 0:
             print("PASS v2 additive staging and revision-pinned shard verification.")
-        if browser_result.returncode or v2_result.returncode:
+        # Independently test the actual worker with a multi-MiB index, after
+        # the v2 acceptance which expects exactly three legacy records.
+        large_parent = api.repo_info(repo_id=repo_id, repo_type="dataset").sha
+        if not large_parent:
+            raise RuntimeError("Cannot pin synthetic large-index fixture.")
+        with open(hf_hub_download(repo_id, "data/personal/state.json",
+                                  repo_type="dataset", revision=large_parent, token=token),
+                  encoding="utf-8") as handle:
+            state = json.load(handle)
+        operations = []
+        for n in range(160):
+            synthetic_id = f"{n + 1:024x}"
+            path = f"data/personal/reviews/{synthetic_id}.json"
+            doc = {"version": 1, "bookId": synthetic_id, "rating": 7,
+                   "comments": "synthetic " * 900,
+                   "userDescription": "fabricated " * 2000,
+                   "personalTags": [], "shelfStatus": None, "updatedAt": 1}
+            raw = encoded(doc)
+            state["records"][path] = {"value": doc, "revision": hashlib.sha256(raw).hexdigest()}
+            operations.append(CommitOperationAdd(path_in_repo=path, path_or_fileobj=raw))
+        index = encoded(state)
+        if not 4 * 1024 * 1024 < len(index) < 8 * 1024 * 1024:
+            raise RuntimeError("Synthetic index does not exercise the intended byte range.")
+        operations.append(CommitOperationAdd(path_in_repo="data/personal/state.json",
+                                             path_or_fileobj=index))
+        api.create_commit(repo_id=repo_id, repo_type="dataset", operations=operations,
+                          parent_commit=large_parent, commit_message="Seed synthetic multi-MiB personal index")
+        large_result = subprocess.run(
+            ["node", "scripts/isolated_large_personal_write.mjs"],
+            check=False, env=live_env,
+        )
+        if large_result.returncode == 0:
+            print("PASS real Pages large-index review write and independent browser read-back.")
+        if browser_result.returncode or v2_result.returncode or large_result.returncode:
             raise RuntimeError("One or more disposable acceptance stages failed; no production activation.")
         print("PASS all disposable HF parent-commit, privacy and browser checks.")
         print("NOTE: Interactive Hugging Face consent/PKCE redirect not exercised.")
