@@ -180,6 +180,7 @@ describe('large private catalogue personal-state safety (synthetic)', () => {
     const saved = await patch(path, base, progress(419, 82, 5000));
     expect(saved.status).toBe(200);
     expect(hub.commitCount).toBe(2);
+    expect(vi.mocked(commit).mock.calls.every(([request]) => request.useXet === false && request.useWebWorkers === false)).toBe(true);
     expect(JSON.parse(hub.files.get(path)!).progress).toBe(82);
     // A stale competing device must fail even with a later wall-clock.
     const stale = await patch(path, base, progress(419, 99, 99_999));
