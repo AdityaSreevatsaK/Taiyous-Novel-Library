@@ -105,6 +105,8 @@ The precise responsive positions may evolve, but **the order and visibility of t
 
 ### Collections and subcollections
 
+Collections support up to 5,000 distinct members each (500 collection records, 640 KiB combined private document limit). An over-limit edit is rejected before replacing the local snapshot, not silently truncated. Older clients should reload the current application before opening a collection above their previous 2,000-member limit.
+
 - A novel may belong directly to multiple collections. A collection may be nested under another. Parent/child hierarchy does not imply automatic member inheritance.
 - The **Add to collection** picker is a lightweight in-app dialog, searchable, showing full nested paths.
 - For books already in a collection, show passive `✓ Added` state **and a distinct clickable Remove button**; for absent memberships show **Add**. Neither operation deletes the book or the collection.

@@ -1,3 +1,4 @@
+import { MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_PERSONAL_DOCUMENT_BYTES } from '../../src/lib/collection-limits';
 import { validEpubPosition, validPreviousEpubPosition } from '../../src/lib/epub-position';
 import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
 import { commit } from '@huggingface/hub';
@@ -13,7 +14,7 @@ const PERSONAL_COMMIT_TRANSPORT = { useXet: false, useWebWorkers: false } as con
  * A client's wall clock is never an ordering or overwrite authority.
  */
 const ORIGIN = 'https://huggingface.co';
-const MAX_DOCUMENT_BYTES = 640 * 1024;
+const MAX_DOCUMENT_BYTES = MAX_PERSONAL_DOCUMENT_BYTES;
 const PERSONAL_PATH = /^data\/personal\/(?:collections\.json|(?:progress|reviews)\/[0-9a-f]{24}\.json)$/;
 const VALID_ID = /^[0-9a-f]{24}$/;
 const VALID_COLLECTION_ID = /^[a-zA-Z0-9_-]{8,100}$/;
@@ -26,7 +27,7 @@ export function validDocument(path: string, value: unknown): boolean {
   const v = value as Record<string, unknown>;
   if (v.version !== 1) return false;
   if (path.endsWith('/collections.json')) {
-    if (!Array.isArray(v.collections) || v.collections.length > 500) return false;
+    if (!Array.isArray(v.collections) || v.collections.length > MAX_COLLECTIONS) return false;
     const seen = new Set<string>();
     for (const item of v.collections) {
       if (!item || typeof item !== 'object') return false;
@@ -34,7 +35,7 @@ export function validDocument(path: string, value: unknown): boolean {
       if (typeof c.id !== 'string' || !VALID_COLLECTION_ID.test(c.id) || seen.has(c.id) ||
           (c.parentId !== undefined && (typeof c.parentId !== 'string' || !VALID_COLLECTION_ID.test(c.parentId) || c.parentId === c.id)) ||
           typeof c.name !== 'string' || !c.name.trim() || c.name.length > 90 ||
-          !Array.isArray(c.bookIds) || c.bookIds.length > 2000 ||
+          !Array.isArray(c.bookIds) || c.bookIds.length > MAX_COLLECTION_MEMBERS ||
           c.bookIds.some(id => typeof id !== 'string' || !VALID_ID.test(id)) ||
           typeof c.updatedAt !== 'number' || !Number.isFinite(c.updatedAt) || c.updatedAt < 0 ||
           (c.deleted !== undefined && typeof c.deleted !== 'boolean')) return false;

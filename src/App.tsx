@@ -1005,8 +1005,10 @@ export default function App() {
   // versioned private collection list. EPUB files and data/library.json are not touched.
   const changeCollections = useCallback(async (edit: (current: BookCollection[]) => BookCollection[]) => {
     const next = edit(collectionsRef.current);
-    collectionsRef.current = next;
+    // Validate and persist before replacing the live collection snapshot.
+    // A limit/quota error must not replace the last recoverable copy.
     writeLocalCollections(next);
+    collectionsRef.current = next;
     setCollections(next);
     writeCollectionsPending(true);
     setCollectionsSyncPending(true);
