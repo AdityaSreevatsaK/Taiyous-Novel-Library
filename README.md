@@ -20,6 +20,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 | [Architecture and Data Lifecycle](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md) | Code map, EPUB/Catalogue/IndexedDB/HF paths, authentication, sync and immutable identity |
 | [Testing and Release Runbook](docs/TESTING_RELEASE_RUNBOOK.md) | Commands, verification matrix, exact automatic Cloudflare deployment and release gates |
 | [Operations, Decisions and Backlog](docs/OPERATIONS_DECISIONS_AND_BACKLOG.md) | Recovery procedures, known incidents, decisions and current follow-up work |
+| [Product Vision and Evolution](docs/PRODUCT_VISION_AND_EVOLUTION.md) | Historical design decisions and maintainer reading order |
 | [Project State Snapshot](docs/PROJECT_STATE.md) | Dated implementation status, release evidence and explicit unverified gaps |
 | [Comprehensive Repository Audit (20 November 2026)](docs/COMPREHENSIVE_REPOSITORY_AUDIT_2026-11-20.md) | Evidence-based security, performance and correctness findings, fixes, tests and remaining risks |
 | [Session Handover Prompt](docs/SESSION_HANDOVER_PROMPT.md) | Copyable brief to initialise a fresh assistant session |

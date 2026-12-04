@@ -54,3 +54,12 @@ For each substantial documentation or implementation change:
 3. Inspect exact current Verify, CodeQL and deployment workflow conclusions.
 4. Update classifications only with current evidence; use Unknown/unverified where evidence is unavailable.
 5. Update the verified date/SHA and link the evidence. Never treat this snapshot as a substitute for live checks.
+
+## 4 December 2026 release reconciliation
+
+Verified base master: `942afddaad14caec1d17f7e463cbc6f5dd8bcdc2`.
+
+- [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47298917448), [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47298917355), [auto-deploy](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47299295874), and [Deploy Application](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47299313232) succeeded for this exact SHA. The actual deploy job and public OAuth metadata check completed.
+- Real disposable HF and two-browser acceptance [47298727479](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47298727479) executed successfully on predecessor `d0349df072a618651f94daceecae56ab2396c3a0`. The final npm dependency update does not have a matching disposable acceptance run in the inspected master history. Do not equate synthetic CI or predecessor acceptance with exact-SHA provider acceptance.
+- PRs #120, #121, #138 and #139 are merged. The current branch review preserves the isolated design preview; its experimental app changes are not production-ready. The historical documentation draft is reconciled rather than reintroducing its stale status claims.
+- Actual owner cloud-write/read-back, independent production backup/restore and the remaining [TNL remediation gates](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/128) remain open. No private dataset was inspected or changed during this documentation reconciliation.
