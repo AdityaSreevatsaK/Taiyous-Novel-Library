@@ -2517,12 +2517,15 @@ try {
     },
   };
   let hostedReads = 0;
+  let holdSession = false;
+  let releaseSession = () => {};
   try {
-    await readingContext.route('**/api/library?**', route => {
+    await readingContext.route('**/api/library?**', async route => {
       const url = new URL(route.request().url());
       const action = url.searchParams.get('action');
       const path = url.searchParams.get('path');
       if (action === 'session') {
+        if (holdSession) await new Promise(resolve => { releaseSession = resolve; });
         return route.fulfill({ status: 200, contentType: 'application/json',
           body: JSON.stringify({ connected: true, repo: 'CI/PrivateNovels' }) });
       }
@@ -2570,9 +2573,40 @@ try {
     if ((await savedIds()).length !== 0) {
       throw new Error('Opening a reader silently added the EPUB to Available offline');
     }
-    const readerUrl = readPage.url();
-    await readPage.reload({ waitUntil: 'domcontentloaded' });
+    // Ensure local metadata exists even though no offline EPUB is present.
+    // Hold the server session response so the earlier IndexedDB catalogue
+    // wins the startup race. The reader route must not be discarded.
+    await readPage.evaluate(async metadata => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('folio-personal-library-v1', 3);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const tx = db.transaction('books', 'readwrite');
+      const existing = tx.objectStore('books').get(metadata.id);
+      existing.onsuccess = () => tx.objectStore('books').put(existing.result || metadata);
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+    }, hostedEntry.metadata);
+    const readerUrl = baseUrl + '/novels/transient-test-novel/read/chapter-2';
+    holdSession = true;
+    const sessionRequest = readPage.waitForRequest(req => req.url().includes('action=session'));
+    await readPage.goto(readerUrl, { waitUntil: 'domcontentloaded' });
+    await sessionRequest;
+    await readPage.locator('.library-bootstrap').waitFor();
+    // Exercise the period where the local metadata has loaded but auth has not.
+    await readPage.waitForTimeout(1000);
+    if (new URL(readPage.url()).pathname !== new URL(readerUrl).pathname)
+      throw new Error('Hosted bookmark was discarded before OAuth session restoration');
+    holdSession = false;
+    releaseSession();
     await readPage.locator('.reader-shell').waitFor({ timeout: 20000 });
+    await readPage.getByText('Chapter 2 of 2').waitFor({ timeout: 20000 });
+    if (await readPage.getByText(/Unable to open this bookmark/).count())
+      throw new Error('Hosted bookmark failed during delayed authentication');
     if ((await savedIds()).length !== 0) {
       throw new Error('A reader bookmark silently downloaded a permanent EPUB: ' + readerUrl);
     }

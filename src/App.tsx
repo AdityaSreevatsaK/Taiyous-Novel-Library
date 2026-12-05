@@ -709,10 +709,14 @@ export default function App() {
     setCachedEpubIds(ids => ids.includes(book.id) ? ids : [...ids, book.id]);
   }, [getReadableEpub]);
 
+  // Bookmark loading must respect the same bootstrap gate as the shell.
+  // Cached hosted metadata can arrive before OAuth session discovery.
+  const libraryReady = localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded);
+
   // Deep links must work even when a book has never been saved offline.
   // Keep the returned Blob for this tab only; do not persist it to IndexedDB.
   useEffect(() => {
-    if (!readingId || !books.length || readerFile?.id === readingId ||
+    if (!libraryReady || !readingId || !books.length || readerFile?.id === readingId ||
         deepLinkFetches.current.has(readingId)) return;
     const target = books.find(book => book.id === readingId);
     if (!target) return;
@@ -726,7 +730,8 @@ export default function App() {
       setError(null);
     }).catch(reason => {
       if (liveReadingId.current !== target.id) return;
-      setError('Unable to open this bookmark: ' + String(reason));
+      setError('Unable to open this bookmark: ' + (reason instanceof Error ? reason.message : String(reason)));
+      setLoadingBook(null);
       setReadingId(null);
       setDetailsId(target.id);
       navigate(namedNovelUrl(target, booksRef.current), true);
@@ -734,7 +739,7 @@ export default function App() {
       deepLinkFetches.current.delete(target.id);
       if (liveReadingId.current === target.id) setLoadingBook(null);
     });
-  }, [readingId, books, readerFile?.id, getReadableEpub]);
+  }, [libraryReady, readingId, books, readerFile?.id, getReadableEpub, navigate]);
 
   const makeAvailableOffline = useCallback(async (book: LibraryBook) => {
     setCachingId(book.id);
@@ -1548,7 +1553,6 @@ export default function App() {
     [collections, detailBook?.id],
   );
   const { library: visibleLibraryBooks, localBackups } = useMemo(() => partitionLocalBackups(books), [books]);
-  const libraryReady = localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded);
   // A numeric reader deep link takes priority over any saved CFI position.
   // Current chapter changes are written with replaceState, so routine
   // scrolling never floods the browser history with hundreds of entries.
