@@ -51,6 +51,10 @@ Exact versions are in package.json and package-lock.json. Current stack includes
 
 Inspect current imports/call sites before assuming a module still owns a behaviour.
 
+## LibraryBook domain contracts
+
+The browser's existing flat LibraryBook record is a compatibility view composed from catalogue metadata, cloud availability, personal notes and reading progress interfaces in src/types.ts. Field names, optionality and stored JSON stay unchanged. This is an initial type-level boundary, not a migration or a claim that IndexedDB stores or cloud DTOs have been physically separated. Subsequent changes should narrow function inputs to the domain actually used, with explicit compatibility tests before changing persistence.
+
 ## Data lifecycle
 
 1. Catalogue metadata is read from private data/library.json; stable 24-character ID is identity.
