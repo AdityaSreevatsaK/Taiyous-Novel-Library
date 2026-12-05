@@ -55,7 +55,7 @@ export async function loadChapterCatalog(bookId: string, expectedCount?: number,
   }
 }
 
-export const CHAPTERS_PER_PAGE = 50;
+export const CHAPTERS_PER_PAGE = 25;
 
 export function searchChapterCatalog(chapters: ChapterItem[], search: string): Array<ChapterItem & { number: number }> {
   const term = search.trim().toLocaleLowerCase();

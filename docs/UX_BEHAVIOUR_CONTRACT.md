@@ -91,6 +91,10 @@ Maintain the established detail hierarchy:
 
 The precise responsive positions may evolve, but **the order and visibility of the information** must not change arbitrarily. Avoid heavy standalone collection selectors, unclear hover contrast or repetitive labels. Author and tag links should navigate to filtered lists rather than dead text.
 
+### Chapter list
+
+- Show at most 25 chapters per page on the novel details page. Retain first/previous/next/last navigation, full-catalogue title/number search, direct chapter jump and the last-read chapter shortcut. The in-reader chapter picker and reading progress are unchanged.
+
 ### Tags and genres
 
 - Personal tags and summary overrides sync privately for hosted novels via HF OAuth; offline changes stay pending. Returning to an open app refreshes cloud state, and conflicts require explicit cloud/device selection.
