@@ -45,3 +45,43 @@ describe('smart dialogue detection and abstention',()=>{
     expect(readDialogueOverride('__proto__')).toBeUndefined();
   });
 });
+
+// Small authored holdout cases, not a claim about real-novel accuracy.
+// Measure block-level precision/recall and enforce that all negative blocks
+// stay unstyled in conservative mode; the precise span tests above remain.
+describe('synthetic holdout: precision before coverage',()=>{
+  const cases=[
+    {text:['The street was empty.','“I will wait,” she said.','A bell rang.'],speech:[1]},
+    {text:['– Where are you going?','– To the station.','The lights flickered.'],speech:[0,1]},
+    {text:['Mira: Wait for me.','Jon: Hurry up.','System: Level complete.'],speech:[0,1]},
+    {text:['Please return tomorrow, he answered.','They watched the river.'],speech:[0]},
+    {text:['Are you ready?','Yes, we should go.','She took the bag.'],speech:[0,1]},
+    {text:['I had been there once before.','I remembered the long road.','My feet hurt.'],speech:[]},
+    {text:['Why had she left?','The window was still open.'],speech:[]},
+    {text:['- Gather wood.','- Find water.','Quest: Explore the cave.','Level: 4'],speech:[]},
+    {text:['The old man said nothing.','She asked about the weather.'],speech:[]},
+  ];
+  it('reports mode trade-offs on the independent synthetic fixture',()=>{
+    const report=[];
+    for(const sensitivity of ['conservative','balanced','aggressive'] as const){
+      let tp=0,fp=0,fn=0;
+      const allowed=visibleEvidence('smart',sensitivity);
+      for(const fixture of cases){
+        const found=classify(...fixture.text);
+        found.forEach((spans,i)=>{
+          const predicted=spans.some(s=>allowed.includes(s.evidence));
+          const expected=fixture.speech.includes(i);
+          if(predicted&&expected)tp++;
+          else if(predicted)fp++;
+          else if(expected)fn++;
+        });
+      }
+      const precision=tp/Math.max(1,tp+fp), recall=tp/Math.max(1,tp+fn);
+      report.push({sensitivity,tp,fp,fn,precision,recall});
+    }
+    console.log('SMART_DIALOGUE_SYNTHETIC_HOLDOUT '+JSON.stringify(report));
+    expect(report[0].fp).toBe(0);
+    expect(report[1].recall).toBeGreaterThanOrEqual(report[0].recall);
+    expect(report[1].precision).toBeGreaterThanOrEqual(.9);
+  });
+});

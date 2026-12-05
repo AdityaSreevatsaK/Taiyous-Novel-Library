@@ -13,3 +13,5 @@ Future: evaluate independent licensed/authorised dialogue annotations; establish
 
 ## Release gate
 Feature branch only until preview build, full CI, CFI compatibility, desktop/mobile and representative reading samples pass. No private production OAuth in the preview. Default production detection remains Quotes only; smart mode is opt-in. Do not merge solely because unit tests are green. Physical device and real-book acceptance are distinct from CI; do not claim them without evidence. Keep public fixtures fictional and never upload private novel text.
+
+Cross-platform acceptance matrix: Ubuntu Chromium, Windows Chromium, Windows Firefox and macOS WebKit, each using desktop/mobile viewport sizes and the real compiled isolated preview. The tests do not represent native iOS or Android hardware. The authored holdout logs block-level precision and recall by sensitivity, separately from exact-span tests; these metrics are synthetic only and cannot establish real-book accuracy.

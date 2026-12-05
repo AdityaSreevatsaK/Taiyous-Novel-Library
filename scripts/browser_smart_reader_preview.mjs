@@ -1,4 +1,5 @@
-import { chromium, firefox, webkit } from 'playwright';
+import { pathToFileURL } from 'node:url';
+const { chromium, firefox, webkit } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const origin=process.env.SMOKE_URL || 'http://127.0.0.1:4174';
 const engines={chromium,firefox,webkit};
 const names=(process.env.PREVIEW_BROWSERS || 'chromium').split(',');
@@ -14,7 +15,7 @@ for(const name of names){
         page.on('pageerror',err=>errors.push(err.message));
         await context.route('**/*',route=>{
           const url=new URL(route.request().url());
-          if(url.origin===origin && !url.pathname.startsWith('/api/'))return route.continue();
+          if((url.origin===origin && !url.pathname.startsWith('/api/')) || url.protocol==='blob:' || url.protocol==='data:')return route.continue();
           unexpected.push(url.origin+url.pathname);return route.abort();
         });
         await page.goto(origin,{waitUntil:'domcontentloaded'});
