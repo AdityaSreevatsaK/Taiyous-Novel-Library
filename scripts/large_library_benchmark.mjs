@@ -49,6 +49,13 @@ try {
       await tiles.getByRole('link',{name:'View details for '+lastTitle}).waitFor({timeout:30000});
       if(await tiles.count()!==count%120 && count%120!==0)throw Error('Last page count incorrect');
       const lastPageMs=Math.round(performance.now()-pageStart);
+      // Returning from an ordinary catalogue detail must restore the exact
+      // logical page, including the final partial page.
+      await tiles.getByRole('link',{name:'View details for '+lastTitle}).click();
+      await page.waitForURL('**/novels/synthetic-benchmark-novel-'+String(count-1).padStart(4,'0'),{timeout:30000});
+      await page.goBack();
+      await tiles.getByRole('link',{name:'View details for '+lastTitle}).waitFor({timeout:30000});
+      if(await controls.getByRole('combobox',{name:'Choose catalogue page'}).inputValue()!==String(Math.ceil(count/120)))throw Error('Catalogue history page was not restored');
       const search=page.getByRole('textbox',{name:'Search within current list'});
       const title='Synthetic Benchmark Novel '+String(count-1).padStart(4,'0');
       const searchStart=performance.now();
