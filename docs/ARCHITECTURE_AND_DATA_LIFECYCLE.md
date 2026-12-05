@@ -42,6 +42,7 @@ Exact versions are in package.json and package-lock.json. Current stack includes
 | src/types.ts | Domain and reader preference types |
 | src/components/ | Dashboard, Home, details, EPUB reader, Master Controls, dialogs |
 | src/lib/ | Routing, catalogue/import, chapters, IndexedDB/offline, cloud, personal sync, collections, tags and status logic |
+| src/lib/collection-edits.ts | Deterministic collection creation, membership and rename transformations; App retains validation, persistence and cloud orchestration |
 | functions/api/ | Same-origin server endpoints |
 | functions/_lib/ | OAuth, session, catalogue and personal-state server logic |
 | public/ | Static assets, PWA manifest/service-worker inputs, branding |
