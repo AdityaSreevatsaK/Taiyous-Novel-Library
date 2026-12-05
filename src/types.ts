@@ -12,19 +12,35 @@ export interface ReaderSettings {
   readingWidth: number;
 }
 
-export interface LibraryBook {
+export interface NovelCatalogueMetadata {
   id: string;
-  /** True if this novel also exists in the private Hugging Face data repository. */
-  cloud?: boolean;
   title: string;
   author: string;
   language?: string;
   chapterCount?: number;
   /** Automatically extracted genres and subjects from the ZIP/EPUB. */
   sourceTags?: string[];
+  description?: string;
+  /** Source publication state. Legacy unrecognised strings remain readable. */
+  status?: PublicationStatus | (string & {});
+  sourceUrl?: string;
+  /** Optional private dataset artwork, e.g. data/novels/<book-id>/cover.jpg. */
+  coverPath?: string;
+  /** Old imports are enriched lazily when their detail pages are opened. */
+  metadataScanned?: boolean;
+  originalFileName: string;
+  importedAt: number;
+  size: number;
+}
+
+export interface NovelCloudAvailability {
+  /** True if this novel also exists in the private Hugging Face data repository. */
+  cloud?: boolean;
+}
+
+export interface NovelPersonalNotes {
   /** User-created tags cached in IndexedDB and synced in private notes. */
   personalTags?: string[];
-  description?: string;
   /** Optional user-supplied replacement summary. */
   userDescription?: string;
   /** Personal rating from 1 to 10; synchronised with private dataset when connected. */
@@ -43,16 +59,10 @@ export interface LibraryBook {
   /** Distinguishes pre-sync device-only annotations from revisioned notes. */
   reviewMetadataSynced?: boolean;
   reviewSyncConflict?: CloudRevisionSnapshot<CloudPersonalReview>;
-  /** Source publication state. Legacy unrecognised strings remain readable. */
-  status?: PublicationStatus | (string & {});
-  sourceUrl?: string;
-  /** Optional private dataset artwork, e.g. data/novels/<book-id>/cover.jpg. */
-  coverPath?: string;
-  /** Old imports are enriched lazily when their detail pages are opened. */
-  metadataScanned?: boolean;
+}
+
+export interface NovelReadingProgress {
   currentChapterNumber?: number;
-  originalFileName: string;
-  importedAt: number;
   lastOpenedAt?: number;
   lastCfi?: string;
   /** Active CFI is bound to these exact EPUB bytes when available. */
@@ -70,8 +80,10 @@ export interface LibraryBook {
   pendingProgressSync?: boolean;
   progressCloudRevision?: string | null;
   progressSyncConflict?: CloudRevisionSnapshot<CloudReadingProgress>;
-  size: number;
 }
+
+/** Compatibility view of the existing flat browser record. No schema migration. */
+export interface LibraryBook extends NovelCatalogueMetadata, NovelCloudAvailability, NovelPersonalNotes, NovelReadingProgress {}
 
 export interface ImportedBook {
   metadata: LibraryBook;
