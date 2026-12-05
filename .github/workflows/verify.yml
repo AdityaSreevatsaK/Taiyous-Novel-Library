@@ -221,7 +221,6 @@ jobs:
     env:
       VITE_READER_PREVIEW: 'true'
       PREVIEW_BROWSERS: ${{ matrix.browser }}
-      PLAYWRIGHT_MODULE: ${{ runner.temp }}/taiyou-preview-tools/node_modules/playwright/index.mjs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -240,4 +239,6 @@ jobs:
           node "$RUNNER_TEMP/taiyou-preview-tools/node_modules/playwright/cli.js" install "$PREVIEW_BROWSERS"
           git diff --exit-code -- package.json package-lock.json
       - name: Test compiled preview in desktop and mobile viewports
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/taiyou-preview-tools/node_modules/playwright/index.mjs
         run: node scripts/run_smart_reader_preview_acceptance.mjs

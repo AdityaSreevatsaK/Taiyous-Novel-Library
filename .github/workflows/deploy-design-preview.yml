@@ -1,15 +1,21 @@
 name: Deploy Design Preview
 on:
-  # Initial creation runs once; later publication is a manual action.
+  # Changes to the allowlisted preview pipeline refresh the reader preview.
   push:
     branches: [master]
     paths: [.github/workflows/deploy-design-preview.yml]
   workflow_dispatch:
-  # A verified PR update refreshes the same isolated visual preview.
+    inputs:
+      preview:
+        description: 'Isolated static preview target'
+        type: choice
+        options: [design, smart-reader]
+        default: design
+  # A verified PR update refreshes the corresponding isolated preview.
   workflow_run:
     workflows: [Verify novel reader]
     types: [completed]
-    branches: [design/library-explorations-20261112]
+    branches: [design/library-explorations-20261112, feature/smart-reader-formatting]
 
 permissions:
   contents: read
@@ -26,18 +32,48 @@ jobs:
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.head_branch == 'design/library-explorations-20261112' &&
+        (github.event.workflow_run.head_branch == 'design/library-explorations-20261112' ||
+         github.event.workflow_run.head_branch == 'feature/smart-reader-formatting') &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       source_sha: ${{ steps.version.outputs.sha }}
+      preview: ${{ steps.target.outputs.preview }}
     steps:
-      # No Cloudflare secrets in this job. This is the isolated *design*
-      # branch, not master or the pending synchronisation PR.
+      - name: Select a fixed preview target and revision
+        id: target
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.preview }}
+          VERIFIED_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          case "$EVENT" in
+            workflow_run)
+              case "$VERIFIED_BRANCH" in
+                design/library-explorations-20261112) target=design ;;
+                feature/smart-reader-formatting) target=smart-reader ;;
+                *) exit 1 ;;
+              esac
+              [[ "$VERIFIED_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+              ref="$VERIFIED_SHA" ;;
+            workflow_dispatch) target="$REQUESTED" ;;
+            push) target=smart-reader ;;
+            *) exit 1 ;;
+          esac
+          case "$target" in
+            design) branch='design/library-explorations-20261112' ;;
+            smart-reader) branch='feature/smart-reader-formatting' ;;
+            *) exit 1 ;;
+          esac
+          echo "preview=$target" >> "$GITHUB_OUTPUT"
+          echo "ref=${ref:-$branch}" >> "$GITHUB_OUTPUT"
+      # No Cloudflare secrets in this build job. Only allowlisted branches.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || 'design/library-explorations-20261112' }}
+          ref: ${{ steps.target.outputs.ref }}
           persist-credentials: false
       - id: version
         name: Record exact design revision
@@ -67,16 +103,26 @@ jobs:
             sleep 1
           done
           test "$ok" = 1 || { tail -50 /tmp/taiyou-design-browser.log; exit 1; }
+          if [ '${{ steps.target.outputs.preview }}' = smart-reader ]; then
+            node scripts/dialogue_cfi_browser.mjs
+          fi
           node scripts/browser_smoke.mjs
       - name: Build a static-only, cloud-disabled review edition
         env:
-          VITE_DESIGN_PREVIEW: 'true'
+          VITE_DESIGN_PREVIEW: ${{ steps.target.outputs.preview == 'design' && 'true' || 'false' }}
+          VITE_READER_PREVIEW: ${{ steps.target.outputs.preview == 'smart-reader' && 'true' || 'false' }}
         run: |
           npm run build
           python3 scripts/check_deployment_package.py
           test -s dist/index.html
           test -s dist/manifest.webmanifest
           cp scripts/standalone-headers.txt dist/_headers
+          if [ '${{ steps.target.outputs.preview }}' = smart-reader ]; then
+            # User-selected EPUBs must not make remote asset or API requests.
+            sed -i "s|connect-src 'self' https://huggingface.co https://\*.huggingface.co|connect-src 'self'|;s|img-src 'self' blob: data: https://huggingface.co https://\*.huggingface.co https://images.unsplash.com|img-src 'self' blob: data:|;s|form-action 'self' https://huggingface.co|form-action 'self'|" dist/_headers
+            grep -q "connect-src 'self';" dist/_headers
+            grep -q "img-src 'self' blob: data:;" dist/_headers
+          fi
           printf '\n/*\n  X-Robots-Tag: noindex, nofollow\n' >> dist/_headers
       - name: Browser-check real preview build with fictional EPUBs and disabled private API
         run: |
@@ -87,7 +133,11 @@ jobs:
             sleep 1
           done
           test "$ok" = 1 || { tail -50 /tmp/taiyou-design-only.log; exit 1; }
-          node scripts/browser_design_preview_smoke.mjs
+          if [ '${{ steps.target.outputs.preview }}' = smart-reader ]; then
+            node scripts/browser_smart_reader_preview.mjs
+          else
+            node scripts/browser_design_preview_smoke.mjs
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: taiyou-design-preview-${{ steps.version.outputs.sha }}
@@ -108,6 +158,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
       SOURCE_SHA: ${{ needs.build-and-verify.outputs.source_sha }}
+      PREVIEW_TARGET: ${{ needs.build-and-verify.outputs.preview }}
     steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -126,8 +177,9 @@ jobs:
           test -s preview-dist/index.html
           test -s preview-dist/_headers
           test ! -d preview-dist/functions
-          test -n "$SOURCE_SHA"
-      - name: Publish ONLY the static design assets on a preview branch
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          case "$PREVIEW_TARGET" in design|smart-reader) ;; *) exit 1 ;; esac
+      - name: Publish ONLY static assets on an allowlisted preview branch
         shell: bash
         run: |
           # Deploy from an artifact-only temporary directory: the private
@@ -137,15 +189,25 @@ jobs:
           cp -a preview-dist/. "$RUNNER_TEMP/taiyou-design-preview-static/"
           cd "$RUNNER_TEMP/taiyou-design-preview-static"
           test ! -e functions
+          case "$PREVIEW_TARGET" in
+            design) alias=design-preview ;;
+            smart-reader) alias=smart-reader-preview ;;
+            *) exit 1 ;;
+          esac
           npx --yes wrangler@4 pages deploy . \
             --project-name "$CF_PAGES_PROJECT" \
-            --branch design-preview \
+            --branch "$alias" \
             --commit-hash "$SOURCE_SHA"
       - name: Print preview URL and warn if preview access is protected
         shell: bash
         run: |
-          url='https://design-preview.taiyous-personal-library.pages.dev/'
-          echo "Design preview (not production): $url" >> "$GITHUB_STEP_SUMMARY"
+          case "$PREVIEW_TARGET" in
+            design) url='https://design-preview.taiyous-personal-library.pages.dev/' ;;
+            smart-reader) url='https://smart-reader-preview.taiyous-personal-library.pages.dev/' ;;
+            *) exit 1 ;;
+          esac
+          echo "Static preview (not production): $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Source revision: $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
           code="$(curl -L --silent --output /tmp/taiyou-design-live.html --write-out '%{http_code}' --max-time 20 "$url" || true)"
           echo "Preview HTTP status: ${code:-unavailable}" >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" != 200 ]; then
