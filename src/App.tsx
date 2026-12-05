@@ -40,10 +40,11 @@ import {
   validateCollections,
   readCollectionsCloudRevision, writeCollectionsCloudRevision,
   readCollectionsConflict, writeCollectionsConflict,
-  collectionChildren, moveCollection, deleteCollectionPreservingChildren, collectionMembershipPaths,
+  moveCollection, deleteCollectionPreservingChildren, collectionMembershipPaths,
   type BookCollection,
 } from './lib/collections';
 import { reconcileCollections, resolveCollections, type CollectionsOutcome } from './lib/collections-sync';
+import { appendCollection, editCollectionMembership, renameCollectionEntry } from './lib/collection-edits';
 import { syncReadingRecord, syncReviewRecord, resolveReadingConflict, resolveReviewConflict } from './lib/personal-sync';
 import { nextLocalEditTimestamp } from './lib/revision-sync';
 
@@ -1029,15 +1030,8 @@ export default function App() {
   const createCollection = useCallback(async (name: string, parentId?: string) => {
     const cleaned = name.trim().slice(0, 90);
     if (!cleaned) return;
-    await changeCollections(current => {
-      if (parentId && !current.some(c => !c.deleted && c.id === parentId))
-        throw new Error('Parent collection no longer exists.');
-      // Names need only be unique among siblings; nested series can reuse names.
-      if (collectionChildren(current, parentId || null).some(c =>
-        c.name.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) return current;
-      return [...current, { id: crypto.randomUUID(), name: cleaned, bookIds: [],
-        ...(parentId ? { parentId } : {}), updatedAt: Date.now() }];
-    });
+    await changeCollections(current => appendCollection(current, cleaned, parentId, [], 'ignore',
+      () => crypto.randomUUID(), Date.now));
   }, [changeCollections]);
 
   const changeCollectionParent = useCallback(async (collectionId: string, parentId: string | null) => {
@@ -1061,12 +1055,7 @@ export default function App() {
     if (!target) throw new Error('Collection no longer exists.');
     if (!booksRef.current.some(b => b.id === bookId)) throw new Error('Novel no longer exists.');
     if (target.bookIds.includes(bookId) === include) return;
-    await changeCollections(current => current.map(c => {
-      if (c.id !== collectionId || c.deleted) return c;
-      const ids = new Set(c.bookIds);
-      if (include) ids.add(bookId); else ids.delete(bookId);
-      return { ...c, bookIds: [...ids], updatedAt: Math.max(Date.now(), c.updatedAt + 1) };
-    }));
+    await changeCollections(current => editCollectionMembership(current, collectionId, bookId, include));
     notifyCollectionSaved(collectionId, include ? 'added' : 'removed');
   }, [changeCollections, notifyCollectionSaved]);
 
@@ -1075,27 +1064,15 @@ export default function App() {
     if (!cleaned) throw new Error('Enter a collection name.');
     if (!booksRef.current.some(b => b.id === bookId)) throw new Error('Novel no longer exists.');
     const id = crypto.randomUUID();
-    await changeCollections(current => {
-      if (parentId && !current.some(item => item.id === parentId && !item.deleted)) {
-        throw new Error('Parent collection no longer exists.');
-      }
-      if (collectionChildren(current, parentId || null).some(item =>
-        item.name.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) {
-        throw new Error('A collection with this name already exists at that level.');
-      }
-      return [...current, {
-        id, name: cleaned, bookIds: [bookId],
-        ...(parentId ? { parentId } : {}), updatedAt: Date.now(),
-      }];
-    });
+    await changeCollections(current => appendCollection(current, cleaned, parentId, [bookId], 'reject',
+      () => id, Date.now));
     notifyCollectionSaved(id, 'added');
   }, [changeCollections, notifyCollectionSaved]);
 
   const renameCollection = useCallback(async (collectionId: string, name: string) => {
     const cleaned = name.trim().slice(0, 90);
     if (!cleaned) return;
-    await changeCollections(current => current.map(c => c.id === collectionId && !c.deleted
-      ? { ...c, name: cleaned, updatedAt: Math.max(Date.now(), c.updatedAt + 1) } : c));
+    await changeCollections(current => renameCollectionEntry(current, collectionId, cleaned));
   }, [changeCollections]);
 
   const deleteCollection = useCallback(async (collectionId: string) => {
