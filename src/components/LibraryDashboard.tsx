@@ -21,7 +21,7 @@ import { publicationStatusDisplay, publicationStatusRank, type PublicationStatus
 import PublicationCornerRibbon from './PublicationCornerRibbon';
 import { openNovelInCurrentTab, openInternalLinkInCurrentTab, revealClippedLinkTitle } from '../lib/novel-links';
 import { buildNovelRouteIndex, namedNovelUrl } from '../lib/routes';
-import { cataloguePage } from '../lib/catalogue-page';
+import { cataloguePage, readCatalogueHistoryPage, catalogueHistoryState } from '../lib/catalogue-page';
 import { bookTags, includesTag, tagCounts } from '../lib/tags';
 import type { CloudSession } from '../lib/cloud';
 import { collectionAncestors, collectionChildren, collectionDescendantIds, collectionTree, type BookCollection } from '../lib/collections';
@@ -29,6 +29,16 @@ import { libraryAuthorUrl, libraryCollectionUrl, libraryShelfUrl, libraryTagUrl,
 
 type Filter = ShelfFilter;
 type Sort = 'recent' | 'title' | 'added' | 'publication';
+
+// Only ordinary title-sorted, unsearched views restore a page from their own
+// browser history entry. Search text and personal records are not persisted.
+function initialCatalogueCursor(path: string) {
+  const view = parseLibraryViewPath(path);
+  return {
+    scope: JSON.stringify([path, view.filter, view.tag, view.author, view.collectionId, 'title', '', '']),
+    page: readCatalogueHistoryPage(window.history.state, path),
+  };
+}
 
 interface Props {
   books: LibraryBook[];
@@ -278,7 +288,7 @@ export default function LibraryDashboard({
   const [showAdvanced, setShowAdvanced] = useState(() => parseLibraryViewPath(libraryPath).advanced);
   const [sort, setSort] = useState<Sort>('title');
   const [query, setQuery] = useState('');
-  const [catalogueCursor, setCatalogueCursor] = useState({ scope: '', page: 1 });
+  const [catalogueCursor, setCatalogueCursor] = useState(() => initialCatalogueCursor(libraryPath));
   const catalogueTop = useRef<HTMLDivElement | null>(null);
   const [selectedTag, setSelectedTag] = useState(() => parseLibraryViewPath(libraryPath).tag || initialTag);
   const [selectedAuthor, setSelectedAuthor] = useState(() => parseLibraryViewPath(libraryPath).author);
@@ -293,6 +303,7 @@ export default function LibraryDashboard({
     setSelectedTag(view.tag);
     setSelectedAuthor(view.author);
     setSelectedCollectionId(view.collectionId);
+    setCatalogueCursor(initialCatalogueCursor(libraryPath));
     setQuery('');
   }, [libraryPath]);
   // A brand-new offline session defaults to downloaded books, without
@@ -400,7 +411,15 @@ export default function LibraryDashboard({
     catalogueCursor.scope === pageScope ? catalogueCursor.page : 1);
   const rendered = visible.slice(start, end);
   function changeCataloguePage(next: number, fromBottom: boolean) {
-    setCatalogueCursor({ scope: pageScope, page: cataloguePage(visible.length, next).page });
+    const selectedPage = cataloguePage(visible.length, next).page;
+    setCatalogueCursor({ scope: pageScope, page: selectedPage });
+    if (!globalSearch && !query && sort === 'title' && window.location.pathname === libraryPath) {
+      // replaceState retains the normal Back destination; paging does not
+      // insert additional entries or leak filters into the URL.
+      try {
+        window.history.replaceState(catalogueHistoryState(window.history.state, libraryPath, selectedPage), '');
+      } catch { /* Pagination still works if browser history is unavailable. */ }
+    }
     if (fromBottom) {
       catalogueTop.current?.scrollIntoView({ block: 'start' });
       catalogueTop.current?.focus({ preventScroll: true });

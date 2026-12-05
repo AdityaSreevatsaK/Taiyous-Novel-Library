@@ -115,7 +115,7 @@ See docs/ISOLATED_TWO_BROWSER_ACCEPTANCE.md and docs/HF_DISPOSABLE_INTEGRATION.m
 
 ### Catalogue scale benchmark
 
-Verify runs `scripts/large_library_benchmark.mjs` against the compiled application using independent synthetic IndexedDB fixtures of 500, 1,000 and 5,000 novels. It checks complete catalogue rendering, last-title search and canonical detail navigation, logs seed/render/search/navigation elapsed milliseconds and DOM count, and publishes JSON as `catalogue-scale-benchmark`. Measurements are CI-host observations, not physical mobile latency targets or authenticated HF performance. Route construction uses a per-catalogue index preserving legacy slug collisions; cached IDs and selected collection membership use sets. The full grid remains rendered; use the benchmark evidence before further windowing or pagination changes.
+Verify runs `scripts/large_library_benchmark.mjs` against the compiled application using independent synthetic IndexedDB fixtures of 500, 1,000 and 5,000 novels. It checks complete catalogue rendering, last-title search and canonical detail navigation, logs seed/render/search/navigation elapsed milliseconds and DOM count, and publishes JSON as `catalogue-scale-benchmark`. Measurements are CI-host observations, not physical mobile latency targets or authenticated HF performance. Route construction uses a per-catalogue index preserving legacy slug collisions; cached IDs and selected collection membership use sets. The historical full-grid baseline is superseded by bounded pagination below.
 
 ### Bounded catalogue rendering
 
@@ -128,3 +128,5 @@ Background reading retries skip unresolved conflicts and cannot acknowledge a re
 ### Browser toolchain isolation
 
 CI installs browser-only tools into a separate temporary npm project using `scripts/install_browser_test_tools.sh`. The application dependency tree remains the exact `npm ci` tree; only Playwright and Wrangler entry points are linked for existing acceptance scripts. This prevents an unrelated registry resolution of newer application Babel dependencies from replacing the verified lockfile tree. Browser and provider assertions remain mandatory.
+
+Ordinary title-sorted, unsearched catalogue views retain their selected logical page in the current browser history entry. Back from a novel and reload restore that page when the route matches, clamped against the current catalogue. No search terms or novel data are added to history. Synthetic scale tests exercise the final page, detail navigation and Back. Pixel-level scroll restoration and non-default search/sort restoration are separate work.
