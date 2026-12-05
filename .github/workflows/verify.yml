@@ -118,6 +118,7 @@ jobs:
             if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then break; fi
             sleep 1
           done
+          node scripts/dialogue_cfi_browser.mjs
           node scripts/browser_smoke.mjs
           node scripts/large_library_offline_acceptance.mjs
           node scripts/large_library_benchmark.mjs

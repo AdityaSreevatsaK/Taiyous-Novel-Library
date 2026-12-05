@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../src/types';
 import { THEME_IDS, THEME_OPTIONS, isReaderTheme, nextReaderTheme, themeById } from '../src/lib/themes';
 import { readSettings, writeSettings } from '../src/lib/storage';
+import { DIALOGUE_STYLES, DIALOGUE_COLOURS } from '../src/lib/dialogue';
 
 describe('eight one-tap reader palettes', () => {
   it('has unique, valid, complete themes and EPUB paper/ink values', () => {
@@ -54,6 +55,16 @@ describe('persisted settings retain new themes without changing other preference
     writeSettings(settings);
     expect(readSettings()).toEqual(settings);
   });
+  it.each(DIALOGUE_STYLES)('persists dialogue appearance %s without changing other settings', dialogueStyle => {
+    const settings = { ...DEFAULT_SETTINGS, theme: 'night' as const, dialogueStyle, fontSize: 130 };
+    writeSettings(settings);
+    expect(readSettings()).toEqual(settings);
+  });
+  it('uses the dialogue default for legacy and invalid preferences', () => {
+    values.set('folio.reader-settings.v1', JSON.stringify({ fontSize: 130, dialogueStyle: 'invalid' }));
+    expect(readSettings().dialogueStyle).toBe('both');
+    expect(readSettings().fontSize).toBe(130);
+  });
   it('rejects corrupted theme settings safely', () => {
     values.set('folio.reader-settings.v1', JSON.stringify({ theme: 'invalid', fontSize: 115, readingWidth: 0 }));
     expect(readSettings().theme).toBe('sepia');
@@ -81,7 +92,7 @@ function contrast(a: string, b: string): number {
 describe('semantic theme accessibility and documentation', () => {
   it('meets AA normal-text contrast for reader and swatch tokens', () => {
     for (const theme of THEME_OPTIONS) {
-      for (const [fg, bg] of [[theme.ink, theme.paper], [theme.muted, theme.paper], [theme.foreground, theme.swatch]]) {
+      for (const [fg, bg] of [[theme.ink, theme.paper], [theme.muted, theme.paper], [theme.foreground, theme.swatch], [DIALOGUE_COLOURS[theme.id], theme.paper]]) {
         expect(contrast(fg, bg), theme.id + ': ' + fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
       }
     }

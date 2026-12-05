@@ -20,7 +20,7 @@ async function makeTestEpub() {
   zip.file('OEBPS/chapter-two.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 2</title></head><body>
 <p style="text-align:left">Chapter 2: The Next Step</p>
-<p>A new <em>chapter</em> for the reader navigation smoke test.</p><p>Boundary marker alpha </p><p>beta marker.</p></body></html>`);
+<p>A new <em>chapter</em> for the reader navigation smoke test.</p><p id="dialogue-fixture">She said, “Wait <em>here</em>, please.” He didn't move. "All right."</p><p>Boundary marker alpha </p><p>beta marker.</p></body></html>`);
   return Array.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
 }
 const epubBytes = await makeTestEpub();
@@ -1763,6 +1763,34 @@ try {
       return paragraph ? frame.contentWindow?.getComputedStyle(paragraph).textAlign : '';
     });
     if (paragraphAligned !== 'center') throw new Error('EPUB paragraph chapter heading not centred');
+    // Exercise actual iframe dialogue styling, including inline markup and
+    // an apostrophe outside the quotes. The original text must be unchanged.
+    const dialogueFixture = page.frameLocator('.reader-page iframe').locator('#dialogue-fixture');
+    await dialogueFixture.locator('[data-taiyou-dialogue]').first().waitFor();
+    const expectedDialogueText = 'She said, “Wait here, please.” He didn\'t move. "All right."';
+    if (await dialogueFixture.textContent() !== expectedDialogueText) throw Error('Dialogue decoration changed EPUB text');
+    if (await dialogueFixture.locator('em').textContent() !== 'here') throw Error('Dialogue decoration lost source emphasis');
+    const verifyDialogue = async (style) => {
+      await page.waitForFunction(style => {
+        const frame = document.querySelector('.reader-page iframe');
+        const p = frame?.contentDocument?.getElementById('dialogue-fixture');
+        const span = p?.querySelector('[data-taiyou-dialogue]');
+        if (!span || !p) return false;
+        const dialogue = frame.contentWindow.getComputedStyle(span);
+        const narration = frame.contentWindow.getComputedStyle(p);
+        return (dialogue.fontStyle === 'italic') === (style === 'italic' || style === 'both') &&
+          (dialogue.color !== narration.color) === (style === 'colour' || style === 'both') &&
+          (style !== 'weight' || dialogue.fontWeight === '500');
+      }, style);
+    };
+    await page.getByRole('button', { name:'Reading preferences' }).click();
+    const dialogueSelect = page.getByLabel('DIALOGUE APPEARANCE');
+    for (const style of ['original', 'italic', 'colour', 'weight', 'both']) {
+      await dialogueSelect.selectOption(style);
+      await verifyDialogue(style);
+      if (await dialogueFixture.textContent() !== expectedDialogueText) throw Error('Dialogue style changed source text');
+    }
+    await page.locator('.reader-panel .panel-header').getByRole('button', { name:'Close panel' }).click();
     // Layout regression for all six colour themes, especially Plum: the
     // title bar, chapter title band and actual EPUB paper must differ.
     // The two horizontal rules must be opaque, true black/white and span
@@ -1837,6 +1865,7 @@ try {
         return !!heading && iframe.contentWindow.getComputedStyle(heading).borderBottomColor === ink;
       }, expected);
       await verifyChapterSeparators(themeId);
+      await verifyDialogue('both');
       if (themeId === 'night') {
         const paper = await page.locator('.reader-page iframe').evaluate(frame => frame.contentWindow.getComputedStyle(frame.contentDocument.body).backgroundColor);
         if (paper !== 'rgb(0, 0, 0)') throw new Error('Night EPUB paper is not true black: '+paper);

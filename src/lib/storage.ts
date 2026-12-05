@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { LibraryBook, ReaderSettings } from '../types';
 import { readerDefaultsForViewport } from '../types';
 import { isReaderTheme } from './themes';
+import { DEFAULT_DIALOGUE_STYLE, isDialogueStyle } from './dialogue';
 
 interface NovelDB extends DBSchema {
   books: { key: string; value: LibraryBook };
@@ -211,6 +212,7 @@ export function readSettings(): ReaderSettings {
     // Afterwards Comfortable/Wide/custom choices are kept as usual.
     const readingWidth = widthFixNeeded ? 0 : (firstRunOfWidthEdition && legacyWidth === 680 ? 0 : legacyWidth);
     return {
+      dialogueStyle: isDialogueStyle(saved.dialogueStyle) ? saved.dialogueStyle : DEFAULT_DIALOGUE_STYLE,
       theme: firstRunOfSepiaEdition ? 'sepia' : (isReaderTheme(saved.theme) ? saved.theme : defaults.theme),
       font: ['literary', 'classic', 'georgia', 'sans', 'clear'].includes(saved.font ?? '') ? saved.font! : defaults.font,
       fontSize: Number.isFinite(saved.fontSize) ? Math.min(170, Math.max(75, saved.fontSize!)) : defaults.fontSize,

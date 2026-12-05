@@ -4,12 +4,16 @@ export type ReaderTheme = 'light' | 'dark' | 'sepia' | 'midnight' | 'ocean' | 'p
 import type { PublicationStatus } from './lib/publication-status';
 export type FontChoice = 'literary' | 'classic' | 'georgia' | 'sans' | 'clear';
 
+export type DialogueStyle = 'original' | 'italic' | 'colour' | 'both' | 'weight';
+
 export interface ReaderSettings {
   theme: ReaderTheme;
   font: FontChoice;
   fontSize: number;
   lineHeight: number;
   readingWidth: number;
+  /** Optional for compatibility with pre-dialogue settings. */
+  dialogueStyle?: DialogueStyle;
 }
 
 export interface NovelCatalogueMetadata {
@@ -98,6 +102,7 @@ export interface ChapterItem {
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   theme: 'sepia',
+  dialogueStyle: 'both',
   font: 'literary',
   fontSize: 115,
   lineHeight: 1.65,
