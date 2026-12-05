@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {cataloguePage} from './catalogue-page';
+import {cataloguePage, catalogueHistoryState, readCatalogueHistoryPage} from './catalogue-page';
 describe('bounded catalogue pages',()=>{
   it('covers 5,000 results without overlap or omission',()=>{
     const seen:number[]=[];
@@ -15,5 +15,21 @@ describe('bounded catalogue pages',()=>{
     expect(cataloguePage(121,9)).toEqual({page:2,pages:2,start:120,end:121});
     expect(cataloguePage(500,NaN).page).toBe(1);
     expect(cataloguePage(500,-2).page).toBe(1);
+  });
+});
+
+describe('catalogue page history', () => {
+  it('restores the logical page for the exact route and preserves unrelated state', () => {
+    const state = catalogueHistoryState({ other: true }, '/library', 42);
+    expect(state).toMatchObject({ other: true });
+    expect(readCatalogueHistoryPage(state, '/library')).toBe(42);
+    expect(readCatalogueHistoryPage(state, '/offline')).toBe(1);
+    expect(cataloguePage(5000, readCatalogueHistoryPage(state, '/library')).start).toBe(4920);
+  });
+  it('handles absent, malformed and stale state without skipping books', () => {
+    for (const state of [null, [], {}, { taiyouCataloguePage: { path: '/library', page: '42' } },
+      catalogueHistoryState(null, '/library', -1), catalogueHistoryState(null, '/library', Infinity)])
+      expect(readCatalogueHistoryPage(state, '/library')).toBe(1);
+    expect(cataloguePage(121, readCatalogueHistoryPage(catalogueHistoryState(null, '/library', 42), '/library')).page).toBe(2);
   });
 });
