@@ -816,16 +816,16 @@
 }
 
 /* One typography and icon scale for all four primary novel actions. */
-.details-shell .details-hero .details-hero-actions > :is(a,button) {
+.details-shell .details-hero .details-hero-actions > :is(.details-start,.details-trial-toggle,.details-download,.details-add-collection):not(.details-download-archive-header) {
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:46px;padding:11px 16px;margin:0;border-radius:9px;
   font-family:inherit;font-size:13px;font-weight:700;line-height:1.3;
   box-sizing:border-box;text-align:center;
 }
-.details-shell .details-hero .details-hero-actions > :is(a,button) svg {width:18px;height:18px;flex:0 0 18px;stroke-width:2}
+.details-shell .details-hero .details-hero-actions > :is(.details-start,.details-trial-toggle,.details-download,.details-add-collection):not(.details-download-archive-header) svg {width:18px;height:18px;flex:0 0 18px;stroke-width:2}
 .details-shell .personal-review-actions {justify-content:flex-end}
 .details-shell .personal-review-actions span {margin-right:auto}
 @media(max-width:700px){
-  .details-shell .details-hero .details-hero-actions > :is(a,button){font-size:12px;min-height:44px;padding:10px 8px;gap:6px;white-space:normal}
-  .details-shell .details-hero .details-hero-actions > :is(a,button) svg{width:18px;height:18px}
+  .details-shell .details-hero .details-hero-actions > :is(.details-start,.details-trial-toggle,.details-download,.details-add-collection):not(.details-download-archive-header){font-size:12px;min-height:44px;padding:10px 8px;gap:6px;white-space:normal}
+  .details-shell .details-hero .details-hero-actions > :is(.details-start,.details-trial-toggle,.details-download,.details-add-collection):not(.details-download-archive-header) svg{width:18px;height:18px}
 }
