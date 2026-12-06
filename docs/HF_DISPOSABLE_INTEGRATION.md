@@ -13,7 +13,7 @@ The PR #110 acceptance runs recorded in GitHub Actions validated:
 - Offline edit and reconnect, competing updates, conflict approval and recovery from the second browser.
 - Cleanup of the uniquely named disposable dataset.
 
-Evidence: [real HF integration run](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44921602074) and [two-browser acceptance run](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44924684751).
+Evidence: [real HF integration run](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44921602074) and [two-browser acceptance run](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44924684751).
 
 ## Important limitation
 

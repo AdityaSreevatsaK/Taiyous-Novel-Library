@@ -1,6 +1,6 @@
 # Issue #34: Revision-safe personal data synchronisation
 
-**Status:** Implemented and merged through [PR #110](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/110) on 21 November 2026. Merge commit: d774b9121999c15d233b144e522fee5959305cd1.
+**Status:** Implemented and merged through [PR #110](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/110) on 21 November 2026. Merge commit: d774b9121999c15d233b144e522fee5959305cd1.
 
 This document is retained as the implementation/acceptance record. It is no longer a pre-merge checklist. Recheck current master and workflow runs before treating this as current operational status.
 
@@ -15,10 +15,10 @@ This document is retained as the implementation/acceptance record. It is no long
 
 ## Acceptance evidence
 
-- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301096)
-- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301039)
-- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44921602074)
-- [Two-browser Cloudflare Pages + HF acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44924684751)
+- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301096)
+- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301039)
+- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44921602074)
+- [Two-browser Cloudflare Pages + HF acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44924684751)
 
 The isolated acceptance ran the shipping Pages Functions locally over HTTPS, using two distinct encrypted HttpOnly browser sessions and a uniquely disposable private HF dataset. It tested offline edits/reconnect, competing revisions, conflict approval and second-browser recovery. The temporary dataset was deleted. No production novel dataset was used.
 

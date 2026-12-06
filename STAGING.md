@@ -16,7 +16,7 @@ This branch is separate from the restored production v1.0.4 baseline. No workflo
 
 1. **GitHub Actions runner eligibility (resolved in November 2026):** In GitHub repository Settings > Actions > General, ensure Actions and GitHub-hosted runners are allowed. Check account Settings > Billing and licensing > Actions usage, billing/payment and spending limits. Earlier runs 42500697631 and 42500728610 failed before getting a runner; the exact cause is not established by the job metadata.
 2. **Hugging Face Trusted Publisher (configured):** Open the *private staging Space* Settings > Trusted Publishers and add GitHub Actions with:
-   - Repository: `AdityaSreevatsaK/Taiyous-Personal-Library`
+   - Repository: `AdityaSreevatsaK/Taiyous-Novel-Library`
    - Branch: `dev`
    - Workflow: `deploy-staging.yml`
    - Write capability (NOT the read-only option)

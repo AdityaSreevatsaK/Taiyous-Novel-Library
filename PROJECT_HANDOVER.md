@@ -7,9 +7,9 @@ Updated: 2026-11-08. Source of truth for current GitHub state: inspect remote re
 Build a private, beautiful, responsive web EPUB/ZIP novel reader with private Hugging Face-hosted book storage, then establish a reliable, tested CI/CD path from GitHub `dev` to private staging and controlled promotion from `master` to private production. Preserve the restored working production app at all costs. No automatic production deployment on ordinary pushes.
 
 ## Links and current state
-- Private GitHub repository: https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library
-- Private production HF Static Space: https://huggingface.co/spaces/AdityaSreevatsaK/Taiyous-Personal-Library
-- Private staging HF Static Space: https://huggingface.co/spaces/AdityaSreevatsaK/Taiyous-Personal-Library-Staging
+- Private GitHub repository: https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library
+- Private production HF Static Space: https://huggingface.co/spaces/AdityaSreevatsaK/Taiyous-Novel-Library
+- Private staging HF Static Space: https://huggingface.co/spaces/AdityaSreevatsaK/Taiyous-Novel-Library-Staging
 - Separate private novel dataset: https://huggingface.co/datasets/AdityaSreevatsaK/Taiyous-Novels
 - `master`: restored working v1.0.4 source; HEAD was `ba879cc9f908dde658a74404948e36cf5b5a84ce` before this document was saved.
 - `dev`: same baseline + `STAGING.md` and a staging-targeted `scripts/deploy_prebuilt.py`; HEAD was `0f7d582ac42f464ed3984c8b1a51fc1e2a20fc8d` before this document was saved.
@@ -19,7 +19,7 @@ Build a private, beautiful, responsive web EPUB/ZIP novel reader with private Hu
 
 ## Crucial CI/CD status (do not misrepresent)
 - Only existing GitHub workflow as of last inspection: `.github/workflows/verify.yml`, running `npm install`, `npm test`, `npm run build`, and `npm audit --omit=dev --audit-level=high` for pushes/PRs on `master` and `dev`.
-- The initial Actions runs both **failed before test steps ran**, and jobs showed no assigned runner/steps. References: master https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/42500697631 and dev https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/42500728610. Cause not definitively confirmed. Investigate account billing, Actions runner eligibility/settings and GitHub run UI before relying on CI.
+- The initial Actions runs both **failed before test steps ran**, and jobs showed no assigned runner/steps. References: master https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/42500697631 and dev https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/42500728610. Cause not definitively confirmed. Investigate account billing, Actions runner eligibility/settings and GitHub run UI before relying on CI.
 - **NO deployment workflow has yet been committed**, and no working GitHub Actions -> HF automatic deployment has been verified. In preceding chat assistant discussed/reported drafting a Trusted Publisher-based pipeline and 20 offline regression checks; that work was **not visible in remote GitHub**. Treat it as an idea, not completed setup.
 - Desired workflow: `dev` changes -> tests/build/security + real compiled-browser checks -> automatically deploy only to **private staging** after green checks. Production: explicit manual dispatch from `master`, review/confirmation and a successful verification gate; ideally promote exactly staging-tested artefacts, with rollback available. Strict branch and HF Space ID allowlists; protect against dev->prod deployment. HF Hugging Face Trusted Publishers / OIDC may avoid long-lived secrets; independently verify support and configure user-side trust settings if available. Do not place HF tokens in GitHub source. Never target the novel dataset from CI.
 - Current `dev/scripts/deploy_prebuilt.py` is staging-specific and refuses deployment unless target ends in `-Staging` and is private. It uploads README and compiled `dist/`. Preserve this defence and add tests.
