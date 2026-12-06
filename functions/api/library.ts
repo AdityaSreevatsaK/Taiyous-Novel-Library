@@ -1,6 +1,7 @@
+import { boundedRequestText, RequestTooLarge } from '../_lib/request-body';
 import { commit, uploadFiles, type CommitOperation } from '@huggingface/hub';
 import { hasOwnerGrant } from './owner';
-import { personalRequest, personalBulkRequest } from '../_lib/personal';
+import { personalRequest, personalBulkRequest, removeNovelFromPersonalIndex } from '../_lib/personal';
 import { personalV2PreviewRequest } from '../_lib/personal-v2-gateway';
 import { parseNovelFilePath, verifiedNovelFolder } from '../../src/lib/novel-paths';
 import {
@@ -232,13 +233,13 @@ async function deleteHostedNovel(request: Request, token: string, env: PagesCont
   }
   let id = '', title = '';
   try {
-    const body = await request.json() as { id?: unknown; title?: unknown };
+    const body = JSON.parse(await boundedRequestText(request, 1500)) as { id?: unknown; title?: unknown };
     if (typeof body.id !== 'string' || !/^[a-f0-9]{24}$/.test(body.id) ||
         typeof body.title !== 'string' || !body.title.trim() || body.title.length > 255) {
       return reject(400, 'Invalid novel ID or title');
     }
     id = body.id; title = body.title;
-  } catch { return reject(400, 'Invalid JSON'); }
+  } catch (reason) { return reject(reason instanceof RequestTooLarge ? 413 : 400, 'Invalid or oversized delete request'); }
 
   const headers = { Authorization: 'Bearer ' + token };
   const base = 'https://huggingface.co';
@@ -283,12 +284,16 @@ async function deleteHostedNovel(request: Request, token: string, env: PagesCont
   if (existence.some(response => response.status !== 404 && !response.ok)) {
     return reject(502, 'Unable to verify private notes; nothing deleted');
   }
+  let indexOperations: CommitOperation[];
+  try { indexOperations = await removeNovelFromPersonalIndex(DATASET_REPO, token, revision, id); }
+  catch { return reject(502, 'Cannot safely verify the personal-state index; nothing deleted'); }
   const operations: CommitOperation[] = [
     { operation: 'addOrUpdate', path: 'data/library.json', content: new Blob([
       JSON.stringify({ ...catalog, books: books.filter(entry => entry.id !== id) }, null, 2) + '\n',
     ], { type: 'application/json' }) },
     { operation: 'delete', path: folder },
     ...personalPaths.filter((_, i) => existence[i].ok).map(path => ({ operation: 'delete' as const, path })),
+    ...indexOperations,
   ];
   try {
     await commit({
@@ -321,7 +326,7 @@ async function correctHostedMetadata(request: Request, token: string,
   let id = '', expectedTitle = '', expectedAuthor = '', title = '', author = '';
   try {
     // Content-Length may be absent on chunked requests. Bound the parsed payload too.
-    const raw = await request.text();
+    const raw = await boundedRequestText(request, 4096);
     if (raw.length > 2048) return reject(413, 'Metadata correction request is too large');
     const body = JSON.parse(raw) as Record<string, unknown>;
     if (typeof body.id !== 'string' || !/^[a-f0-9]{24}$/.test(body.id) ||
@@ -339,7 +344,7 @@ async function correctHostedMetadata(request: Request, token: string,
         /[\u0000-\u001f\u007f]/.test(title + author)) {
       return reject(400, 'Title or author is missing, too long or contains control characters');
     }
-  } catch { return reject(400, 'Invalid metadata JSON'); }
+  } catch (reason) { return reject(reason instanceof RequestTooLarge ? 413 : 400, 'Invalid or oversized metadata JSON'); }
 
   let snapshot: Awaited<ReturnType<typeof readCatalogueSnapshot>>;
   try { snapshot = await readCatalogueSnapshot(DATASET_REPO, token); }
@@ -400,7 +405,7 @@ async function correctHostedPublicationStatus(request: Request, token: string,
   }
   let id = '', status = '', expectedStatus = '';
   try {
-    const raw = await request.text();
+    const raw = await boundedRequestText(request, 2048);
     if (raw.length > 1024) return reject(413, 'Publication correction request is too large');
     const body = JSON.parse(raw) as Record<string, unknown>;
     if (typeof body.id !== 'string' || !/^[a-f0-9]{24}$/.test(body.id) ||
@@ -410,7 +415,7 @@ async function correctHostedPublicationStatus(request: Request, token: string,
       return reject(400, 'Invalid publication status fields');
     }
     id = body.id; status = body.status; expectedStatus = body.expectedStatus;
-  } catch { return reject(400, 'Invalid publication status JSON'); }
+  } catch (reason) { return reject(reason instanceof RequestTooLarge ? 413 : 400, 'Invalid or oversized publication status JSON'); }
 
   let snapshot: Awaited<ReturnType<typeof readCatalogueSnapshot>>;
   try { snapshot = await readCatalogueSnapshot(DATASET_REPO, token); }

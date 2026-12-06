@@ -1,7 +1,8 @@
+import { boundedRequestText, RequestTooLarge } from './request-body';
 import { MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_PERSONAL_DOCUMENT_BYTES } from '../../src/lib/collection-limits';
 import { validEpubPosition, validPreviousEpubPosition } from '../../src/lib/epub-position';
 import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
-import { commit } from '@huggingface/hub';
+import { commit, type CommitOperation } from '@huggingface/hub';
 
 // Personal JSON writes can include a large materialised index. Avoid the SDK's
 // default Xet WASM upload path inside Pages Functions; use the supported
@@ -225,6 +226,23 @@ function stateBody(data: PersonalState): string {
   return content;
 }
 
+/** Delete only the selected novel's index entries at the same pinned revision.
+ * An absent legacy index needs no rewrite. A malformed index blocks deletion. */
+export async function removeNovelFromPersonalIndex(repo:string, token:string, sha:string, id:string):Promise<CommitOperation[]> {
+  if (!VALID_ID.test(id)) throw Error('Invalid novel ID');
+  const response = await pinnedFile(repo, token, sha, INDEX_PATH);
+  if (response.status === 404) return [];
+  if (!response.ok || Number(response.headers.get('Content-Length') || 0) > INDEX_LIMIT) throw Error('Cannot verify personal index');
+  const raw = await response.text();
+  if (encoder.encode(raw).byteLength > INDEX_LIMIT) throw Error('Oversized personal index');
+  const data = validateState(JSON.parse(raw));
+  const records = {...data.records};
+  const keys = ['data/personal/reviews/'+id+'.json','data/personal/progress/'+id+'.json'];
+  if (!keys.some(key=>Object.hasOwn(records,key))) return [];
+  for (const key of keys) delete records[key];
+  return [{operation:'addOrUpdate',path:INDEX_PATH,content:new Blob([stateBody({version:1,records})],{type:'application/json'})}];
+}
+
 function atPath(data: PersonalState, path: string): Snapshot {
   return data.records[path] ?? { value: null, revision: null };
 }
@@ -245,9 +263,9 @@ export async function personalBulkRequest(
       return json({ error: 'Same-origin migration request required' }, 403);
     }
     if (Number(request.headers.get('Content-Length') || '0') > 128) return json({ error: 'Invalid migration request' }, 413);
-    const raw = await request.text();
     let data: unknown;
-    try { data = JSON.parse(raw); } catch { return json({ error: 'Invalid migration request' }, 400); }
+    try { data = JSON.parse(await boundedRequestText(request, 128)); }
+    catch (reason) { return json({ error: 'Invalid migration request' }, reason instanceof RequestTooLarge ? 413 : 400); }
     if (!data || typeof data !== 'object' || (data as Record<string, unknown>).operation !== 'bootstrap') {
       return json({ error: 'Unsupported personal-state operation' }, 400);
     }
@@ -312,18 +330,14 @@ export async function personalRequest(
     if (Number(request.headers.get('Content-Length') || 0) > MAX_DOCUMENT_BYTES) {
       return json({ error: 'Personal sync request too large' }, 413);
     }
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).length > MAX_DOCUMENT_BYTES) {
-      return json({ error: 'Personal sync request too large' }, 413);
-    }
     let body: Record<string, unknown>;
     try {
-      const parsed: unknown = JSON.parse(raw);
+      const parsed: unknown = JSON.parse(await boundedRequestText(request, MAX_DOCUMENT_BYTES));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return json({ error: 'Invalid personal sync request' }, 400);
       }
       body = parsed as Record<string, unknown>;
-    } catch { return json({ error: 'Invalid personal sync request' }, 400); }
+    } catch (reason) { return json({ error: 'Invalid personal sync request' }, reason instanceof RequestTooLarge ? 413 : 400); }
     path = body.path;
     expected = body.baseRevision;
     value = body.value;

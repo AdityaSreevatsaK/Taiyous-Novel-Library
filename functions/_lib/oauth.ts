@@ -6,6 +6,7 @@ export const REDIRECT_URI = PUBLIC_ORIGIN + '/api/oauth/callback';
 export const OAUTH_SCOPE = 'profile read-repos write-repos';
 export const SESSION_COOKIE = '__Host-taiyou_session';
 export const FLOW_COOKIE = '__Host-taiyou_oauth_flow';
+export const OWNER_COOKIE = '__Host-taiyou_owner';
 const AUTH_BASE = 'https://huggingface.co';
 const SESSION_AAD = 'taiyou-library:session:v1';
 const FLOW_AAD = 'taiyou-library:flow:v1';
@@ -34,6 +35,9 @@ export const privateHeaders = {
   // Pages _headers applies only to static assets, not Pages Functions.
   'Strict-Transport-Security': 'max-age=31536000',
   'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
 function b64url(input: Uint8Array): string {
@@ -155,6 +159,20 @@ export function parseToken(token: TokenResponse, username: string, previousRefre
     expires: Date.now() + Math.min(30 * 86400, Number(token.expires_in ?? 28800)) * 1000,
     ...((token.refresh_token || previousRefresh) ? { refresh: token.refresh_token || previousRefresh } : {}),
   };
+}
+/** Revoke only credentials held by this app's sealed OAuth session. Never log tokens. */
+export async function revokeSession(session: OAuthSession): Promise<boolean> {
+  try {
+    const credentials = [...new Set([session.access, session.refresh].filter((value): value is string => typeof value === 'string' && !!value))];
+    const response = await fetch(AUTH_BASE + '/api/credentials/revoke', {
+      // Workers compatibility date predates fetch_redirect_error. Manual mode
+      // still prevents forwarding credentials; only HTTP 202 is accepted.
+      method: 'POST', redirect: 'manual', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credentials }), signal: AbortSignal.timeout(10000),
+    });
+    return response.status === 202;
+  } catch { return false; }
 }
 export async function authorise(request: Request, env: Bindings): Promise<AuthorisedSession | null> {
   if (!configured(env)) return null;

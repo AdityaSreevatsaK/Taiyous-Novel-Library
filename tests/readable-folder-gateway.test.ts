@@ -110,6 +110,7 @@ describe('authenticated readable-folder gateway compatibility', () => {
       const name = String(url);
       if (name.endsWith('/api/datasets/' + repo)) return new Response(JSON.stringify({sha, private: true}));
       if (name.endsWith('/data/library.json')) return new Response(JSON.stringify(catalogue));
+      if (name.endsWith('/data/personal/state.json')) return new Response(null,{status:404});
       if (init?.method === 'HEAD') return new Response(null,{status:404});
       throw new Error('Unexpected HF URL ' + name);
     }));

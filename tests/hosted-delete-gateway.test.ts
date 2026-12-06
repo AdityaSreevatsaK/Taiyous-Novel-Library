@@ -81,6 +81,7 @@ describe('hosted novel deletion is a protected, exact-book server action', () =>
       const uri = String(input);
       if (uri.includes('/api/datasets/')) return new Response(JSON.stringify({ sha: 'a'.repeat(40) }), { status: 200 });
       if (uri.endsWith('/data/library.json')) return new Response(JSON.stringify(catalogue), { status: 200 });
+      if (uri.endsWith('/data/personal/state.json')) return new Response(null,{status:404});
       if (uri.includes('/data/personal/reviews/') && init?.method === 'HEAD') return new Response(null, { status: 200 });
       if (init?.method === 'HEAD') return new Response(null, { status: 404 });
       throw Error('Unexpected host ' + uri);
@@ -100,5 +101,39 @@ describe('hosted novel deletion is a protected, exact-book server action', () =>
     }
     const updated = JSON.parse(await catalogueWrite.content.text());
     expect(updated.books.map((entry: {id: string}) => entry.id)).toEqual(['111111111111111111111111']);
+  });
+
+  it('removes only selected personal index records in the same revision-bound commit',async()=>{
+    const cookies = await ownerCookies();
+    const other='111111111111111111111111';
+    const target='data/personal/reviews/'+id+'.json';
+    const keep='data/personal/reviews/'+other+'.json';
+    const record=(bookId:string)=>({revision:'b'.repeat(64),value:{version:1,bookId,rating:8,comments:'Synthetic',updatedAt:1}});
+    const index={version:1,records:{[target]:record(id),[keep]:record(other)}};
+    vi.stubGlobal('fetch',vi.fn(async(input:string|Request|URL,init?:RequestInit)=>{
+      const url=String(input);
+      if(url.includes('/api/datasets/'))return new Response(JSON.stringify({sha:'a'.repeat(40)}));
+      if(url.endsWith('/data/library.json'))return new Response(JSON.stringify(catalogue));
+      if(url.endsWith('/data/personal/state.json'))return new Response(JSON.stringify(index));
+      if(init?.method==='HEAD')return new Response(null,{status:404});
+      throw Error('Unexpected synthetic fetch');
+    }));
+    expect((await deletion(cookies)).status).toBe(200);
+    const op=vi.mocked(commit).mock.calls[0][0].operations.find(op=>op.path==='data/personal/state.json');
+    if(op?.operation!=='addOrUpdate'||!(op.content instanceof Blob))throw Error('Missing atomic index update');
+    expect(JSON.parse(await op.content.text())).toEqual({version:1,records:{[keep]:record(other)}});
+  });
+  it('fails closed if the existing personal index cannot be validated',async()=>{
+    const cookies=await ownerCookies();
+    vi.stubGlobal('fetch',vi.fn(async(input:string|Request|URL,init?:RequestInit)=>{
+      const url=String(input);
+      if(url.includes('/api/datasets/'))return new Response(JSON.stringify({sha:'a'.repeat(40)}));
+      if(url.endsWith('/data/library.json'))return new Response(JSON.stringify(catalogue));
+      if(url.endsWith('/data/personal/state.json'))return new Response('invalid JSON');
+      if(init?.method==='HEAD')return new Response(null,{status:404});
+      throw Error('Unexpected synthetic fetch');
+    }));
+    expect((await deletion(cookies)).status).toBe(502);
+    expect(commit).not.toHaveBeenCalled();
   });
 });

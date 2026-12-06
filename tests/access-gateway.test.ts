@@ -190,6 +190,8 @@ describe('HF OAuth private dataset gateway', () => {
     }, body: new FormData() });
     const upload = await library({ request: req, env });
     expect(upload.status).toBe(403);
+    const revocation = vi.fn(async () => new Response(null, { status: 202 }));
+    vi.stubGlobal('fetch', revocation);
     expect((await oauth({
       request: new Request(origin + '/api/oauth/logout', { method: 'POST', headers: { Cookie: cookie } }), env,
     })).status).toBe(403);
@@ -197,6 +199,7 @@ describe('HF OAuth private dataset gateway', () => {
       request: new Request(origin + '/api/oauth/logout', { method: 'POST', headers: {
         Cookie: cookie, Origin: origin, 'X-Taiyou-Request': 'logout',
       } }), env,
-    })).status).toBe(303);
+    })).status).toBe(200);
+    expect(revocation).toHaveBeenCalledOnce();
   });
 });

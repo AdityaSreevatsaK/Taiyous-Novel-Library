@@ -1,3 +1,4 @@
+import { boundedRequestText, RequestTooLarge } from '../_lib/request-body';
 /**
  * Short-lived Owner mode for destructive operations.
  *
@@ -9,14 +10,13 @@
  */
 import {
   authorise, attachRenewal, configured, expireCookie, privateHeaders,
-  productionOnly, secureResponse, seal, unseal, type Bindings,
+  productionOnly, secureResponse, seal, unseal, OWNER_COOKIE, type Bindings,
   type OAuthSession,
 } from '../_lib/oauth';
 
 interface OwnerEnv extends Bindings { TAIYOU_OWNER_PASSPHRASE?: string }
 interface PagesContext { request: Request; env: OwnerEnv }
 interface OwnerGrant { version: 1; username: string; fingerprint: string; expires: number }
-const OWNER_COOKIE = '__Host-taiyou_owner';
 const OWNER_AAD = 'taiyou-library:owner-grant:v1';
 const OWNER_LIFETIME_SECONDS = 10 * 60;
 const encoder = new TextEncoder();
@@ -116,12 +116,12 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     }
     let supplied = '';
     try {
-      const body = await request.json() as { passphrase?: unknown };
+      const body = JSON.parse(await boundedRequestText(request, 1024)) as { passphrase?: unknown };
       if (typeof body.passphrase !== 'string' || body.passphrase.length > 256) {
         return respond(reject(400, 'Invalid owner passphrase'));
       }
       supplied = body.passphrase;
-    } catch { return respond(reject(400, 'Invalid JSON')); }
+    } catch (reason) { return respond(reject(reason instanceof RequestTooLarge ? 413 : 400, 'Invalid or oversized owner request')); }
     if (!(await matchesPassphrase(supplied, env.TAIYOU_OWNER_PASSPHRASE!))) {
       return respond(reject(403, 'Incorrect owner passphrase'));
     }

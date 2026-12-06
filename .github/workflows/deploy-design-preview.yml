@@ -154,8 +154,6 @@ jobs:
     # is hard-coded to NON-production. No private data or HF secret is required.
     environment: standalone-staging
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
       SOURCE_SHA: ${{ needs.build-and-verify.outputs.source_sha }}
       PREVIEW_TARGET: ${{ needs.build-and-verify.outputs.preview }}
@@ -167,21 +165,38 @@ jobs:
         with:
           name: taiyou-design-preview-${{ needs.build-and-verify.outputs.source_sha }}
           path: preview-dist
+      - name: Install fixed deployment CLI without Cloudflare credentials
+        run: npm install --prefix "$RUNNER_TEMP/taiyou-wrangler" --no-fund --no-audit --save-exact wrangler@4.170.0
       - name: Assert destination cannot be production
         shell: bash
         run: |
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo '::error::Missing CF_ACCOUNT_ID'; exit 1; }
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo '::error::Missing CF_API_TOKEN'; exit 1; }
           test "$CF_PAGES_PROJECT" = 'taiyous-personal-library' || { echo '::error::Unexpected Pages project'; exit 1; }
           test "${{ github.ref }}" = 'refs/heads/master' || exit 1
           test -s preview-dist/index.html
           test -s preview-dist/_headers
           test ! -d preview-dist/functions
+          # Treat downloaded feature-branch artifacts as untrusted. Do not
+          # allow executable Pages workers, npm configs or deployment configs.
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('preview-dist')
+          blocked = {'functions', '_worker.js', '_routes.json', 'node_modules', 'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'wrangler.toml', 'wrangler.json', 'wrangler.jsonc'}
+          for p in root.rglob('*'):
+              if p.is_symlink() or any(part.lower() in blocked or part.startswith('.') for part in p.relative_to(root).parts):
+                  raise SystemExit('Unsafe preview artifact entry')
+              if p.is_file() and p.name != '_headers' and p.suffix.lower() not in {'.html','.js','.css','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf','.otf','.map','.json','.webmanifest','.txt'}:
+                  raise SystemExit('Unexpected preview file type')
+          PY
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           case "$PREVIEW_TARGET" in design|smart-reader) ;; *) exit 1 ;; esac
       - name: Publish ONLY static assets on an allowlisted preview branch
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         shell: bash
         run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
           # Deploy from an artifact-only temporary directory: the private
           # functions/ folder is deliberately absent, so this preview cannot
           # access the protected Hugging Face dataset via Cloudflare Functions.
@@ -189,12 +204,14 @@ jobs:
           cp -a preview-dist/. "$RUNNER_TEMP/taiyou-design-preview-static/"
           cd "$RUNNER_TEMP/taiyou-design-preview-static"
           test ! -e functions
+          test ! -e _worker.js
+          test ! -e _routes.json
           case "$PREVIEW_TARGET" in
             design) alias=design-preview ;;
             smart-reader) alias=smart-reader-preview ;;
             *) exit 1 ;;
           esac
-          npx --yes wrangler@4 pages deploy . \
+          "$RUNNER_TEMP/taiyou-wrangler/node_modules/.bin/wrangler" pages deploy . \
             --project-name "$CF_PAGES_PROJECT" \
             --branch "$alias" \
             --commit-hash "$SOURCE_SHA"

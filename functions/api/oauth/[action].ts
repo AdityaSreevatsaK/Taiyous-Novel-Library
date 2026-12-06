@@ -2,7 +2,7 @@ import {
   PUBLIC_ORIGIN, REDIRECT_URI, CLIENT_ID, OAUTH_SCOPE, FLOW_COOKIE, SESSION_COOKIE,
   configured, randomUrlSafe, challenge, flowCookie, readFlow, expireCookie, requestToken,
   hfWhoAmI, isPrivateDataset, ownerMatches, parseToken, sessionCookie, privateHeaders,
-  productionOnly,
+  productionOnly, readSession, revokeSession, secureResponse, OWNER_COOKIE,
   type Bindings,
 } from '../../_lib/oauth';
 
@@ -81,7 +81,13 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
         request.headers.get('X-Taiyou-Request') !== 'logout') {
       return textError('Same-origin logout required', 403);
     }
-    return redirect(PUBLIC_ORIGIN + '/', [expireCookie(SESSION_COOKIE), expireCookie(FLOW_COOKIE)]);
+    const session = await readSession(request, env);
+    const revocationConfirmed = session ? await revokeSession(session) : null;
+    // Always clear local credentials, even if the provider is unavailable.
+    // Report an unconfirmed remote revocation instead of claiming success.
+    const result = secureResponse({ signedOut: true, revocationConfirmed });
+    for (const name of [SESSION_COOKIE, FLOW_COOKIE, OWNER_COOKIE]) result.headers.append('Set-Cookie', expireCookie(name));
+    return result;
   }
   return textError('Unknown OAuth endpoint', 404);
 }
