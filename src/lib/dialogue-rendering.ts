@@ -1,5 +1,7 @@
 import { EpubCFI } from 'epubjs';
+import { detectSpeech, type Evidence } from './smart-dialogue';
 import { dialogueRanges } from './dialogue';
+import type { DialogueDetection, DialogueSensitivity } from '../types';
 
 type Segment = { node: Text; start: number; end: number };
 type Point = { node: Node; offset: number };
@@ -17,7 +19,8 @@ const inspected = new WeakSet<Document>();
  * epub.js 0.3.93 ignores ignoreClass in its location mapping, so translate
  * both directions using the original DOM and exact text-node offsets instead.
  * The detached source clone is never inserted into a document or persisted. */
-export function decorateDialogue(doc: Document): DialogueLocations | undefined {
+export function decorateDialogue(doc: Document, mode: DialogueDetection = 'quotes', sensitivity: DialogueSensitivity = 'balanced'): DialogueLocations | undefined {
+  if (mode === 'off') return;
   if (inspected.has(doc)) return installed.get(doc);
   inspected.add(doc);
   if (!doc.body) return;
@@ -32,10 +35,12 @@ export function decorateDialogue(doc: Document): DialogueLocations | undefined {
     const nodes: Text[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode())
       if (!(node.parentElement?.closest(EXCLUDED))) nodes.push(node as Text);
-    return { nodes, text: nodes.map(node => node.data).join('') };
+    const text = nodes.map(node => node.data).join('');
+    return mode === 'quotes' ? { nodes, text } : { nodes, text, explicitSpeech: block.matches('.dialogue, .direct-speech, [data-dialogue="true"]'), listItem: !!block.closest('li') };
   });
   if (entries.reduce((sum, item) => sum + item.text.length, 0) > 300000) return;
-  const ranges = dialogueRanges(entries.map(entry => entry.text));
+  // Quote-only follows the production scan and never invokes contextual rules.
+  const ranges = mode === 'quotes' ? dialogueRanges(entries.map(entry=>entry.text)).map(spans=>spans.map(span=>({...span,evidence:'quote' as const}))) : detectSpeech(entries, mode, sensitivity);
   if (!ranges.some(spans => spans.length)) return;
 
   // Prepare all replacement nodes before changing anything in the live DOM.
@@ -65,32 +70,32 @@ export function decorateDialogue(doc: Document): DialogueLocations | undefined {
       while (spanIndex < spans.length && spans[spanIndex].end <= offset) spanIndex++;
       const local = [];
       for (let j = spanIndex; j < spans.length && spans[j].start < offset + length; j++) {
-        local.push({ start: Math.max(0, spans[j].start - offset), end: Math.min(length, spans[j].end - offset) });
+        local.push({ start: Math.max(0, spans[j].start - offset), end: Math.min(length, spans[j].end - offset), evidence: spans[j].evidence });
       }
       offset += length;
       if (!local.length || !length) continue;
       const original = sourceByLive.get(node);
       if (!original) return;
       const pieces: Segment[] = [], replacement: Node[] = [];
-      function append(start: number, end: number, quoted: boolean) {
+      function append(start: number, end: number, evidence?: Evidence) {
         if (end <= start) return;
         const text = doc.createTextNode(node.data.slice(start, end));
         pieces.push({ node: text, start, end });
         sourcePiece.set(text, { node: original!, start });
-        if (quoted) {
+        if (evidence) {
           const span = doc.createElementNS('http://www.w3.org/1999/xhtml', 'span');
-          span.setAttribute('data-taiyou-dialogue', '');
+          span.setAttribute('data-taiyou-dialogue', evidence);
           span.appendChild(text);
           replacement.push(span);
         } else replacement.push(text);
       }
       let cursor = 0;
       for (const range of local) {
-        append(cursor, range.start, false);
-        append(range.start, range.end, true);
+        append(cursor, range.start);
+        append(range.start, range.end, range.evidence);
         cursor = range.end;
       }
-      append(cursor, length, false);
+      append(cursor, length);
       piecesBySource.set(original, pieces);
       replacements.push({ old: node, replacement });
     }
@@ -144,14 +149,15 @@ export function decorateDialogue(doc: Document): DialogueLocations | undefined {
 
 /** Bind to the pinned EPUB.js renderer only. Canonicalise location reports
  * before EPUB.js stores them (including its resize/resume behaviour). */
-export function installDialogueLocations(renderer: any): void {
+export function installDialogueLocations(renderer: any, mode: DialogueDetection = 'quotes', sensitivity: DialogueSensitivity = 'balanced'): void {
+  if (mode === 'off') return;
   if (typeof renderer.located !== 'function') return;
   const locations = new WeakMap<object, DialogueLocations>();
   const originalLocated = renderer.located.bind(renderer);
   renderer.hooks.render.register((view: any) => {
     const contents = view?.contents;
     if (!contents?.document || typeof contents.locationOf !== 'function' || locations.has(contents)) return;
-    const adapter = decorateDialogue(contents.document);
+    const adapter = decorateDialogue(contents.document, mode, sensitivity);
     if (!adapter) return;
     locations.set(contents, adapter);
     const locationOf = contents.locationOf.bind(contents);
