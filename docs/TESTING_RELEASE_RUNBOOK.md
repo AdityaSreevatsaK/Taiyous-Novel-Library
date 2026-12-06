@@ -44,10 +44,10 @@ PR #110 merged on 21 November 2026. It added bulk personal-state retrieval and r
 Opt-in workflow: .github/workflows/verify-hf-disposable.yml. It requires a dedicated HF_DISPOSABLE_TEST_TOKEN permitted to create/delete disposable private datasets. Never substitute the production dataset token. The helper creates a unique dataset and deletes only that dataset. Inspect the workflow and scripts before execution; a green run is not evidence if the token was absent or the integration step skipped.
 
 Evidence recorded for PR #110:
-- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301096)
-- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301039)
-- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44921602074)
-- [Two-browser acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44924684751)
+- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301096)
+- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301039)
+- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44921602074)
+- [Two-browser acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44924684751)
 
 The two-browser acceptance did not exercise Hugging Face interactive consent/PKCE redirect. It validates the authenticated-session boundary after two independent encrypted sessions were established. Keep this distinction explicit.
 

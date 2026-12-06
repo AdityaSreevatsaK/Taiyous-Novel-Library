@@ -10,7 +10,7 @@ The separate Storage Controller completed the production conversion from `data/n
 - [One-book live production pilot](https://github.com/AdityaSreevatsaK/Taiyou-Novels-Storage-Controller/actions/runs/43486112141) succeeded; the owner confirmed that the migrated book worked in the deployed reader.
 - [Final migration](https://github.com/AdityaSreevatsaK/Taiyou-Novels-Storage-Controller/actions/runs/43558185178) moved 88 further novels across 11 batches, with SHA-256 integrity checks, and preserved all 89 IDs and personal paths.
 - [Independent private read-only verification](https://github.com/AdityaSreevatsaK/Taiyou-Novels-Storage-Controller/actions/runs/43559055257): 89 readable, 0 pending, 0 conflicts, 89 catalogue entries.
-- Existing reader [Verify novel reader](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/43478067337) and [Deploy Application](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/43478082874) completed successfully before final migration.
+- Existing reader [Verify novel reader](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/43478067337) and [Deploy Application](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/43478082874) completed successfully before final migration.
 
 ## Contract for future reader changes
 

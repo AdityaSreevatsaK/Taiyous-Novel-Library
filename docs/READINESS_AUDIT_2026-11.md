@@ -1,6 +1,6 @@
 # Personal Library production-readiness remediation (11 November 2026)
 
-Scope: **only** `AdityaSreevatsaK/Taiyous-Personal-Library`. This follows the two uploaded deep-research reports, but compares their findings against the current repository rather than assuming the reports' historical snapshots are unchanged. No changes to the Storage Controller or Novel_Library repositories are part of this work.
+Scope: **only** `AdityaSreevatsaK/Taiyous-Novel-Library`. This follows the two uploaded deep-research reports, but compares their findings against the current repository rather than assuming the reports' historical snapshots are unchanged. No changes to the Storage Controller or Novel_Library repositories are part of this work.
 
 ## Implemented and CI regression-tested
 
