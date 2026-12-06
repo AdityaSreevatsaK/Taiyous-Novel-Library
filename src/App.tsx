@@ -20,7 +20,7 @@ import { readEpubWithoutCaching } from './lib/epub-access';
 import { installUsageTracker } from './lib/usage-analytics';
 import { deleteBook, removeCachedEpub, getBookFile, getBooks, getCachedEpubIds, getArchivedBookRecords, archiveStaleBookRecords, restoreReappearedArchivedRecords, preserveNovelMetadataForDeletion, readSettings, saveBook, updateBook, updateBooks, writeSettings } from './lib/storage';
 import { staleMetadataCandidates } from './lib/stale-archive';
-import { resetReadingProgress } from './lib/progress-admin';
+import { resetReadingProgress, undoReadingCompletion } from './lib/progress-admin';
 import { isOngoingNovel, withUpdatedReadingPosition } from './lib/reading-status';
 import { loadChapterCatalog } from './lib/catalog';
 import BackToTop from './components/BackToTop';
@@ -1288,17 +1288,17 @@ export default function App() {
     await markNovelCompleted(id);
   }, [markNovelCompleted]);
 
-  const masterResetProgress = useCallback(async (id: string) => {
+  const masterResetProgress = useCallback(async (id: string, undoCompletion = false) => {
     await ownerPost('verify');
     const current = booksRef.current.find(book => book.id === id);
     if (!current) throw new Error('Novel no longer exists; refresh this page.');
-    const updated = resetReadingProgress(current);
+    const updated = undoCompletion ? undoReadingCompletion(current) : resetReadingProgress(current);
     await updateBook(updated);
     booksRef.current = booksRef.current.map(book => book.id === id ? updated : book);
     setBooks(booksRef.current);
     if (updated.cloud && cloudRepo && cloudSession) {
       const entry = findCloudEntryForBook([...cloudEntries.current.values()], updated);
-      if (!entry) throw new Error('Progress reset locally; cloud record unavailable. Synchronisation will retry.');
+      if (!entry) throw new Error('Reading change saved locally; cloud record unavailable. Synchronisation will retry.');
       try {
         const result = await syncReadingRecord(cloudRepo, cloudSession, entry.id, updated);
         const latest = booksRef.current.find(book => book.id === id);
@@ -1312,10 +1312,10 @@ export default function App() {
           setBooks(booksRef.current);
         }
         if (result.progressSyncConflict) {
-          setLastSyncError('Progress reset locally; the cloud copy needs explicit conflict resolution.');
+          setLastSyncError('Reading change saved locally; the cloud copy needs explicit conflict resolution.');
         }
       } catch (reason) {
-        throw new Error('Progress reset safely on this device; cloud sync will retry: ' + String(reason));
+        throw new Error('Reading change saved on this device; cloud sync will retry: ' + String(reason));
       }
     }
   }, [cloudRepo, cloudSession]);

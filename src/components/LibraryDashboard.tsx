@@ -48,7 +48,7 @@ interface Props {
   onMasterCorrectMetadata: (id:string, title:string, author:string) => Promise<void>;
   onMasterCorrectPublicationStatus: (id:string, status:PublicationStatus) => Promise<void>;
   onMasterMarkCompleted: (id:string) => Promise<void>;
-  onMasterResetProgress: (id:string) => Promise<void>;
+  onMasterResetProgress: (id:string, undoCompletion?:boolean) => Promise<void>;
   onMasterSaveTags: (id:string, tags:string[]) => Promise<void>;
   onMasterSaveSummary: (id:string, summary:string) => Promise<void>;
   onMasterSaveReview: (id:string, rating:number|undefined, notes:string) => Promise<void>;

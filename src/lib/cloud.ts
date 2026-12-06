@@ -389,7 +389,8 @@ export function validateReadingProgress(value: unknown, bookId: string): CloudRe
 export function applyCloudReadingProgress(book: LibraryBook, remote: CloudReadingProgress): LibraryBook {
   if (book.id !== remote.bookId || remote.updatedAt < (book.progressUpdatedAt ?? 0)) return book;
   const remoteFinishedAt = remote.completedAt ?? (!isOngoingNovel(book) && remote.progress >= 99.5 ? remote.updatedAt : 0);
-  const completedAt = Math.max(book.completedAt || 0, remoteFinishedAt || 0) || undefined;
+  const completedAt = remote.completedAt === 0 ? 0 : book.completedAt === 0 && remote.completedAt == null
+    ? 0 : Math.max(book.completedAt || 0, remoteFinishedAt || 0) || undefined;
   return { ...book, progress: remote.progress, completedAt,
     currentChapter: remote.currentChapter ?? undefined,
     currentChapterIndex: remote.currentChapterIndex ?? undefined,

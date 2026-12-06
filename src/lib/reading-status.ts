@@ -13,7 +13,7 @@ export function isOngoingNovel(book: Pick<LibraryBook, 'status'>): boolean {
 export function isFinished(book: Pick<LibraryBook, 'status' | 'progress' | 'completedAt'>): boolean {
   // Explicit ongoing status takes precedence over older auto-completion flags.
   // Keep the original flag intact: no personal metadata is deleted or migrated.
-  if (isOngoingNovel(book)) return false;
+  if (isOngoingNovel(book) || book.completedAt === 0) return false;
   return (typeof book.completedAt === 'number' && book.completedAt > 0) || book.progress >= 99.5;
 }
 
@@ -39,8 +39,8 @@ export function readingProgressLabel(book: Pick<LibraryBook, 'status' | 'progres
 export function withUpdatedReadingPosition(book: LibraryBook, patch: Partial<LibraryBook>, now = Date.now()): LibraryBook {
   const updatedAt = Math.max(now, (book.progressUpdatedAt || 0) + 1);
   const completedAt = isOngoingNovel(book) ? book.completedAt : (
-    book.completedAt ||
-    (book.progress >= 99.5 ? (book.progressUpdatedAt || updatedAt) : undefined) ||
+    book.completedAt ??
+    (book.progress >= 99.5 ? (book.progressUpdatedAt || updatedAt) : undefined) ??
     (typeof patch.progress === 'number' && patch.progress >= 99.5 ? updatedAt : undefined)
   );
   return {

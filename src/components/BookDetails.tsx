@@ -261,14 +261,14 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
                 .then(() => setFeedback(book.shelfStatus === 'trying' ? 'Moved to your regular library.' : 'Added to Trying out.'))
                 .catch(reason => setFeedback(String(reason instanceof Error ? reason.message : reason)))
                 .finally(() => setSaving(false));
-            }}>{book.shelfStatus === 'trying' ? 'Move to regular library' : 'Add to Trying out'}</button>
-            <a href={readHref} className="details-start" onClick={event => openNovelInCurrentTab(event, onRead)}>{book.progress > 0 || !!book.lastCfi || (book.currentChapterNumber ?? 0) > 1 || (book.currentChapterIndex ?? 0) > 0 ? 'Continue reading' : 'Start reading'} <ArrowRight size={20} /></a>
+            }}><Bookmark size={18} aria-hidden="true" />{book.shelfStatus === 'trying' ? 'Move to regular library' : 'Add to Trying out'}</button>
+            <a href={readHref} className="details-start" onClick={event => openNovelInCurrentTab(event, onRead)}>{book.progress > 0 || !!book.lastCfi || (book.currentChapterNumber ?? 0) > 1 || (book.currentChapterIndex ?? 0) > 0 ? 'Continue reading' : 'Start reading'} <ArrowRight size={18} aria-hidden="true" /></a>
             <button type="button" className="details-download" disabled={downloading} onClick={() => {
               setDownloading(true); setFeedback(null);
               void onDownloadEpub().catch(reason => setFeedback(`Download failed: ${String(reason)}`)).finally(() => setDownloading(false));
-            }}><Download size={17} /> {downloading ? 'Preparing…' : 'Download EPUB'}</button>
+            }}><Download size={18} aria-hidden="true" /> {downloading ? 'Preparing…' : 'Download EPUB'}</button>
             <button ref={collectionTriggerRef} type="button" className="details-add-collection" onClick={() => setShowCollectionPicker(true)}>
-              <Plus size={16} aria-hidden="true" /> Add to collection
+              <Plus size={18} aria-hidden="true" /> Add to collection
             </button>
           </div>
         </div>
@@ -322,11 +322,11 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
                   onClick={() => addTagValue(candidate)}>{candidate}{alreadyAdded ? ' ✓' : ''}</button>;
               })}</div>
             </div>}
-            <div className="tag-draft-actions">
-              <span>{tagsChanged ? 'Unsaved tag changes' : book.pendingReviewSync ? 'Saved locally; cloud sync pending' : 'Your tags are saved'}</span>
+            {(tagsChanged || book.pendingReviewSync) && <div className="tag-draft-actions">
+              <span>{tagsChanged ? 'Unsaved tag changes' : 'Saved locally; cloud sync pending'}</span>
               {tagsChanged && <><button type="button" className="secondary-button" onClick={() => { setTagDraft(book.personalTags || []); setFeedback(null); }}>Discard changes</button>
                 <button type="button" className="primary-button" disabled={saving} onClick={() => void saveTags()}>Review & save tags</button></>}
-            </div>
+            </div>}
           </section>
           <section className="details-card details-review-card" aria-labelledby="detail-review-heading">
             <div className="details-section-header"><div><span className="details-label">YOUR PERSONAL IMPRESSIONS</span><h2 id="detail-review-heading">Comments & reading notes</h2></div><Star size={20} className="details-section-icon" /></div>
@@ -334,7 +334,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
             <form className="personal-review-form" onSubmit={(event) => void saveReview(event)}>
               <label htmlFor="personal-review">My comments / reading notes</label>
               <textarea id="personal-review" rows={5} maxLength={10000} value={reviewDraft} onChange={event => setReviewDraft(event.target.value)} placeholder="Memorable characters, plot points, or your thoughts..." />
-              <div className="personal-review-actions"><span>{cloudConnected && book.cloud ? 'Stored in your private cloud library' : 'Saved locally until cloud is connected'}</span><button type="submit" className="primary-button" disabled={saving}><Check size={16} /> Save comments</button></div>
+              <div className="personal-review-actions">{(book.pendingReviewSync || !cloudConnected || !book.cloud) && <span>{book.pendingReviewSync ? 'Saved locally; cloud sync pending' : 'Saved locally until cloud is connected'}</span>}<button type="submit" className="primary-button" disabled={saving}><Check size={16} /> Save comments</button></div>
             </form>
           </section>
 

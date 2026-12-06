@@ -1026,6 +1026,8 @@ try {
     if (new URL(page.url()).pathname !== '/') throw new Error('Home hyperlink did not navigate to /');
     await page.goBack({ waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Sample Library Book' }).waitFor();
+    const heroActions=await page.locator('.details-hero-actions').evaluate(el=>Array.from(el.querySelectorAll(':scope > a, :scope > button')).map(button=>{const css=getComputedStyle(button),icon=button.querySelector('svg');return {font:css.fontSize,weight:css.fontWeight,height:Math.round(button.getBoundingClientRect().height),icon:icon?getComputedStyle(icon).width:null};}));
+    if(heroActions.length!==4||new Set(heroActions.map(a=>a.font)).size!==1||new Set(heroActions.map(a=>a.weight)).size!==1||heroActions.some(a=>a.icon!=='18px'))throw Error('Hero actions not normalised: '+JSON.stringify(heroActions));
     const novelMasterUrl = new URL(page.url()).pathname;
     await page.getByRole('button', { name:'Novel master controls', exact:true }).click();
     const novelMaster = page.getByRole('dialog', { name:'Novel master controls' });
@@ -1250,7 +1252,8 @@ try {
     await page.getByRole('button', { name: 'Review & save tags' }).click();
     await page.getByRole('dialog', { name: 'Save tag additions?' })
       .getByRole('button', { name: 'Save tags' }).click();
-    await page.getByText('Your tags are saved').waitFor();
+    await page.getByRole('button', { name: 'Review & save tags' }).waitFor({state:'detached'});
+    if(await page.getByText('Your tags are saved',{exact:true}).count())throw Error('Redundant saved tag message visible');
     const afterSave = await assertAlphabeticalTags('after saving');
     await verifyTagsAreBrowseOnly('after saving');
     if (JSON.stringify(afterSave) !== JSON.stringify(beforeSave)) {

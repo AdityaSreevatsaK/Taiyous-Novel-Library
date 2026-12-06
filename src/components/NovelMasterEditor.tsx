@@ -12,7 +12,7 @@ export interface NovelMasterActions {
   onCorrectMetadata: (id: string, title: string, author: string) => Promise<void>;
   onCorrectPublicationStatus: (id: string, status: PublicationStatus) => Promise<void>;
   onMarkCompleted: (id: string) => Promise<void>;
-  onResetProgress: (id: string) => Promise<void>;
+  onResetProgress: (id: string, undoCompletion?: boolean) => Promise<void>;
   onSaveTags: (id: string, tags: string[]) => Promise<void>;
   onSaveSummary: (id: string, summary: string) => Promise<void>;
   onSaveReview: (id: string, rating: number | undefined, notes: string) => Promise<void>;
@@ -173,6 +173,10 @@ export default function NovelMasterEditor({ book, onCorrectMetadata, onCorrectPu
             void confirm({ title: 'Mark as completed?', message: '“' + book.title + '”', confirmLabel: 'Mark completed' })
               .then(ok => { if (ok) void run(() => onMarkCompleted(book.id), 'Marked as completed'); });
           }}>Mark as completed</button>
+        {isFinished(book) && <button type="button" disabled={busy} onClick={() => {
+          void confirm({title:'Undo completion?',message:'Remove this novel from Finished? Your saved reading position, notes and publication status stay unchanged.',confirmLabel:'Undo completion'})
+            .then(ok=>{if(ok)void run(()=>onResetProgress(book.id,true),'Completion undone');});
+        }}>Undo completion</button>}
         <button type="button" className="master-danger-outline" disabled={busy || (book.progress === 0 && !book.lastCfi && !book.currentChapter)}
           onClick={() => {
             void (async () => {

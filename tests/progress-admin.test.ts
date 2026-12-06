@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resetReadingProgress } from '../src/lib/progress-admin';
+import { resetReadingProgress, undoReadingCompletion } from '../src/lib/progress-admin';
+import { isFinished, withUpdatedReadingPosition } from '../src/lib/reading-status';
 import type { LibraryBook } from '../src/types';
 
 const book: LibraryBook = {
@@ -38,5 +39,17 @@ describe('Owner reading-progress reset', () => {
     expect(local.pendingProgressSync).toBe(false);
     expect(local.id).toBe(book.id);
     expect(local.size).toBe(book.size);
+  });
+});
+
+describe('Undo completion without losing position',()=>{
+  it('preserves the exact cursor and overrides legacy 100% inference',()=>{
+    const finished={...book,status:'Completed',progress:100,completedAt:430};
+    const undone=undoReadingCompletion(finished,499);
+    expect(undone).toEqual({...finished,completedAt:0,progressUpdatedAt:501,pendingProgressSync:true});
+    expect(isFinished(undone)).toBe(false);
+    expect(isFinished(withUpdatedReadingPosition(undone,{progress:100},600))).toBe(false);
+    expect(isFinished({...undone,completedAt:601})).toBe(true);
+    expect(resetReadingProgress(undone,700).completedAt).toBeUndefined();
   });
 });
