@@ -44,4 +44,11 @@ describe('public API hardening',()=>{
     expect(await response.json()).toEqual({signedOut:true,revocationConfirmed:false});
     expect(response.headers.get('Set-Cookie')).toContain('Max-Age=0');
   });
+  it('does not follow provider redirects or accept them as revocation',async()=>{
+    const fetcher=vi.fn(async (_input:unknown,_init:RequestInit)=>new Response(null,{status:307,headers:{Location:'https://untrusted.example/'}}));
+    vi.stubGlobal('fetch',fetcher);
+    expect(await revokeSession(session)).toBe(false);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0][1].redirect).toBe('manual');
+  });
 });

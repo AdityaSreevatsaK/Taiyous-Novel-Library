@@ -165,7 +165,9 @@ export async function revokeSession(session: OAuthSession): Promise<boolean> {
   try {
     const credentials = [...new Set([session.access, session.refresh].filter((value): value is string => typeof value === 'string' && !!value))];
     const response = await fetch(AUTH_BASE + '/api/credentials/revoke', {
-      method: 'POST', redirect: 'error', cache: 'no-store',
+      // Workers compatibility date predates fetch_redirect_error. Manual mode
+      // still prevents forwarding credentials; only HTTP 202 is accepted.
+      method: 'POST', redirect: 'manual', cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ credentials }), signal: AbortSignal.timeout(10000),
     });
