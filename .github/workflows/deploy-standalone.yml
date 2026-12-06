@@ -74,8 +74,6 @@ jobs:
     environment: standalone-staging
     timeout-minutes: 15
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,15 +90,20 @@ jobs:
         with:
           name: standalone-pwa-${{ github.sha }}
           path: dist
-      - name: Require configured account, token and project
-        run: |
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'Missing CF_ACCOUNT_ID'; exit 1; }
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Missing CF_API_TOKEN'; exit 1; }
-          test -n "$CF_PAGES_PROJECT" || { echo 'Missing CF_PAGES_PROJECT'; exit 1; }
+      - name: Install fixed deployment CLI without Cloudflare credentials
+        run: npm install --prefix "$RUNNER_TEMP/taiyou-wrangler" --no-fund --no-audit --save-exact wrangler@4.170.0
+      - name: Require configured project
+        run: test "$CF_PAGES_PROJECT" = 'taiyous-personal-library'
       - name: Compile private Pages Function before deployment
-        run: npx --yes wrangler@4 pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat
+        run: '"$RUNNER_TEMP/taiyou-wrangler/node_modules/.bin/wrangler" pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat'
       - name: Deploy master app and private API to Cloudflare Pages
-        run: npx --yes wrangler@4 pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch master --commit-hash "${{ github.sha }}"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          "$RUNNER_TEMP/taiyou-wrangler/node_modules/.bin/wrangler" pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch master --commit-hash "${{ github.sha }}"
 
       # HF servers must fetch the client metadata without a Cloudflare Access
       # session. A successful upload alone cannot prove public OAuth is usable.
@@ -143,3 +146,6 @@ jobs:
           console.error('::error::OAuth public metadata verification failed: ' + last);
           process.exit(1);
           JS
+
+      - name: Verify deployed private APIs reject anonymous access
+        run: node scripts/public_api_security_probe.mjs
