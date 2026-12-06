@@ -47,7 +47,7 @@ for(const name of names){
         });
         await page.locator('.reader-loading').waitFor({state:'detached'});
         await page.getByLabel('THIS NOVEL').selectOption('default');
-        await page.waitForFunction(()=>!!document.querySelector('.reader-page iframe')?.contentDocument?.querySelector('[data-taiyou-dialogue="quote"]'));
+        await page.waitForFunction(()=>!!document.querySelector('.reader-page iframe')?.contentDocument?.querySelector('[data-taiyou-dialogue=""]'));
         await page.locator('.reader-loading').waitFor({state:'detached'});
         if(errors.length||unexpected.length)throw Error(JSON.stringify({errors,unexpected}));
         console.log('SMART_READER_PREVIEW '+JSON.stringify({engine:name,viewport,mode:'smart',privateRequests:unexpected.length}));

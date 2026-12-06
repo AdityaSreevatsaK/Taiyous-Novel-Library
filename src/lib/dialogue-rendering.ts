@@ -1,6 +1,6 @@
 import { EpubCFI } from 'epubjs';
 import { detectSpeech, type Evidence } from './smart-dialogue';
-import { dialogueRanges } from './dialogue';
+import { decorateDialogue as decorateProductionQuotes, installDialogueLocations as installProductionQuotes } from './dialogue-quote-rendering';
 import type { DialogueDetection, DialogueSensitivity } from '../types';
 
 type Segment = { node: Text; start: number; end: number };
@@ -21,6 +21,7 @@ const inspected = new WeakSet<Document>();
  * The detached source clone is never inserted into a document or persisted. */
 export function decorateDialogue(doc: Document, mode: DialogueDetection = 'quotes', sensitivity: DialogueSensitivity = 'balanced'): DialogueLocations | undefined {
   if (mode === 'off') return;
+  if (mode === 'quotes') return decorateProductionQuotes(doc);
   if (inspected.has(doc)) return installed.get(doc);
   inspected.add(doc);
   if (!doc.body) return;
@@ -36,11 +37,10 @@ export function decorateDialogue(doc: Document, mode: DialogueDetection = 'quote
     for (let node = walker.nextNode(); node; node = walker.nextNode())
       if (!(node.parentElement?.closest(EXCLUDED))) nodes.push(node as Text);
     const text = nodes.map(node => node.data).join('');
-    return mode === 'quotes' ? { nodes, text } : { nodes, text, explicitSpeech: block.matches('.dialogue, .direct-speech, [data-dialogue="true"]'), listItem: !!block.closest('li') };
+    return { nodes, text, explicitSpeech: block.matches('.dialogue, .direct-speech, [data-dialogue="true"]'), listItem: !!block.closest('li') };
   });
   if (entries.reduce((sum, item) => sum + item.text.length, 0) > 300000) return;
-  // Quote-only follows the production scan and never invokes contextual rules.
-  const ranges = mode === 'quotes' ? dialogueRanges(entries.map(entry=>entry.text)).map(spans=>spans.map(span=>({...span,evidence:'quote' as const}))) : detectSpeech(entries, mode, sensitivity);
+  const ranges = detectSpeech(entries, mode, sensitivity);
   if (!ranges.some(spans => spans.length)) return;
 
   // Prepare all replacement nodes before changing anything in the live DOM.
@@ -156,6 +156,7 @@ export function decorateDialogue(doc: Document, mode: DialogueDetection = 'quote
  * before EPUB.js stores them (including its resize/resume behaviour). */
 export function installDialogueLocations(renderer: any, mode: DialogueDetection = 'quotes', sensitivity: DialogueSensitivity = 'balanced'): void {
   if (mode === 'off') return;
+  if (mode === 'quotes') return installProductionQuotes(renderer);
   if (typeof renderer.located !== 'function') return;
   const locations = new WeakMap<object, DialogueLocations>();
   const originalLocated = renderer.located.bind(renderer);

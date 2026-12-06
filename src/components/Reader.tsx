@@ -60,7 +60,8 @@ function applyAppearance(rendition: any, settings: ReaderSettings) {
   const enabled = visibleEvidence(settings.dialogueDetection ?? 'quotes', settings.dialogueSensitivity ?? 'balanced');
   const speechRules = Object.fromEntries(EVIDENCE_ORDER.map(evidence => {
     const style = enabled.includes(evidence) ? dialogue : 'original';
-    return ['body span[data-taiyou-dialogue="' + evidence + '"]', {
+    const selector = 'body span[data-taiyou-dialogue="' + evidence + '"]' + (evidence === 'quote' ? ', body span[data-taiyou-dialogue=""]' : '');
+    return [selector, {
       all: 'unset !important', display: 'inline !important',
       color: style === 'colour' || style === 'both' ? `${DIALOGUE_COLOURS[current.id]} !important` : 'inherit !important',
       'font-style': style === 'italic' || style === 'both' ? 'italic !important' : 'inherit !important',

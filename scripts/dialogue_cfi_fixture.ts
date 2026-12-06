@@ -1,4 +1,5 @@
 import { EpubCFI } from 'epubjs';
+import { decorateDialogue as productionQuotes } from '../src/lib/dialogue-quote-rendering';
 import { decorateDialogue, installDialogueLocations } from '../src/lib/dialogue-rendering';
 
 function assert(ok: unknown, message: string): asserts ok {
@@ -64,8 +65,16 @@ export function runDialogueCfiChecks() {
   }
 
   const quoteDoc = new DOMParser().parseFromString(markup,'application/xhtml+xml');
-  decorateDialogue(quoteDoc,'quotes');
-  assert(!quoteDoc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue="quote"])'),'Quote mode decorated inactive spans');
+  const productionDoc = new DOMParser().parseFromString(markup,'application/xhtml+xml');
+  const quoteAdapter = decorateDialogue(quoteDoc,'quotes');
+  const productionAdapter = productionQuotes(productionDoc);
+  assert(quoteAdapter && productionAdapter, 'Quote-only adapter missing');
+  assert(quoteDoc.documentElement.outerHTML === productionDoc.documentElement.outerHTML, 'Default quote-only markup differs from production');
+  assert(!quoteDoc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue=""])'),'Quote mode decorated inactive spans');
+  const quoteSource = new DOMParser().parseFromString(markup,'application/xhtml+xml');
+  const quoteCfi = pointCfi(quoteSource, quoteSource.getElementById('mixed')!.firstChild!, 12);
+  assert(quoteAdapter.toRendered(quoteCfi) === productionAdapter.toRendered(quoteCfi), 'Quote-only rendered CFI differs from production');
+  assert(quoteAdapter.toSource(quoteAdapter.toRendered(quoteCfi)) === quoteCfi, 'Quote-only CFI round trip changed');
   const offDoc = new DOMParser().parseFromString(markup,'application/xhtml+xml');
   assert(!decorateDialogue(offDoc,'off')&&!offDoc.querySelector('[data-taiyou-dialogue]'),'Disabled mode mutated the document');
 

@@ -1840,7 +1840,7 @@ try {
         const doc=document.querySelector('.reader-page iframe')?.contentDocument;
         if(!doc?.getElementById(id))return false;
         const node=doc.querySelector('#'+id+' [data-taiyou-dialogue]');
-        return evidence?node?.getAttribute('data-taiyou-dialogue')===evidence:!node;
+        return evidence ? !!node && (node.getAttribute('data-taiyou-dialogue') === evidence || (evidence === 'quote' && node.getAttribute('data-taiyou-dialogue') === '')) : !node;
       },{evidence,id});
       await page.locator('.reader-loading').waitFor({state:'detached'});
     };
