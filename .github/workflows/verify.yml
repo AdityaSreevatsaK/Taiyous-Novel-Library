@@ -122,6 +122,21 @@ jobs:
           node scripts/browser_smoke.mjs
           node scripts/large_library_offline_acceptance.mjs
           node scripts/large_library_benchmark.mjs
+      - name: Compare exact production and optimised dialogue latency
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/smart-reader-formatting'
+        env:
+          GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin c3ca6d1ace4fa58a0a9feba8fb2e4f471463834e
+          node scripts/dialogue_performance_benchmark.mjs
+      - name: Publish dialogue benchmark samples
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/smart-reader-formatting'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dialogue-performance
+          path: artifacts/dialogue-performance.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Test cross-device conflicts in two isolated simulated browsers
         run: |
           node scripts/browser_sync_smoke.mjs
@@ -199,3 +214,46 @@ jobs:
           # Unexpected HIGH/CRITICAL findings still make CI red.
           npm audit --audit-level=low --json > /tmp/taiyou-audit.json || true
           node scripts/check_dev_audit.cjs /tmp/taiyou-audit.json
+  smart-reader-preview:
+    # This experimental matrix runs only on the named feature PR. Normal
+    # production release and security gates are unchanged.
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/smart-reader-formatting' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            browser: chromium
+          - os: windows-latest
+            browser: chromium
+          - os: windows-latest
+            browser: firefox
+          - os: macos-latest
+            browser: webkit
+    name: Reader preview (${{ matrix.os }}, ${{ matrix.browser }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      VITE_READER_PREVIEW: 'true'
+      PREVIEW_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build actual isolated preview
+        run: |
+          npm ci --no-fund --no-audit
+          npm run build
+      - name: Install browser harness without touching application lockfile
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/taiyou-preview-tools" --no-fund --no-audit --save-exact playwright
+          node "$RUNNER_TEMP/taiyou-preview-tools/node_modules/playwright/cli.js" install "$PREVIEW_BROWSERS"
+          git diff --exit-code -- package.json package-lock.json
+      - name: Test compiled preview in desktop and mobile viewports
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/taiyou-preview-tools/node_modules/playwright/index.mjs
+        run: node scripts/run_smart_reader_preview_acceptance.mjs
