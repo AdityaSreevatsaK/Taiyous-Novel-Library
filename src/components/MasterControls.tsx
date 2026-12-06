@@ -19,7 +19,7 @@ interface Props {
   onCorrectMetadata: (id: string, title: string, author: string) => Promise<void>;
   onCorrectPublicationStatus: (id: string, status: PublicationStatus) => Promise<void>;
   onMarkCompleted: (id: string) => Promise<void>;
-  onResetProgress: (id: string) => Promise<void>;
+  onResetProgress: (id: string, undoCompletion?: boolean) => Promise<void>;
   onSaveTags: (id: string, tags: string[]) => Promise<void>;
   onSaveSummary: (id: string, summary: string) => Promise<void>;
   onSaveReview: (id: string, rating: number | undefined, notes: string) => Promise<void>;

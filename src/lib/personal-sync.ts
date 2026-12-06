@@ -10,7 +10,7 @@ import { tagKey } from './tags';
 import { REVIEW_DOMAINS, reviewDomainSnapshots, type DomainPatch, type ReviewDomain } from './review-domains';
 
 function hasLocalReading(book: LibraryBook): boolean {
-  return book.progress > 0 || !!book.completedAt || !!book.lastCfi || !!book.currentChapter ||
+  return book.progress > 0 || book.completedAt !== undefined || !!book.lastCfi || !!book.currentChapter ||
     book.currentChapterIndex !== undefined || book.currentChapterNumber !== undefined;
 }
 function sameReading(book: LibraryBook, remote: CloudReadingProgress): boolean {

@@ -43,3 +43,10 @@ describe('private reading progress sync', () => {
     expect(validateReadingProgress({ ...remote, currentChapter: null, lastCfi: null, currentChapterIndex: null }, bookId).lastCfi).toBeNull();
   });
 });
+
+it('preserves explicit not-finished across remote adoption even at 100 percent',()=>{
+  const explicit=validateReadingProgress({...remote,completedAt:0,progress:100,updatedAt:400},bookId);
+  expect(applyCloudReadingProgress({...book,completedAt:200},explicit).completedAt).toBe(0);
+  expect(applyCloudReadingProgress({...book,completedAt:0}, {...remote,progress:100}).completedAt).toBe(0);
+  expect(applyCloudReadingProgress({...book,completedAt:0}, {...remote,completedAt:300}).completedAt).toBe(300);
+});

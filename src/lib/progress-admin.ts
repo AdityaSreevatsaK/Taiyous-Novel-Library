@@ -10,7 +10,7 @@ export function resetReadingProgress(book: LibraryBook, now = Date.now()): Libra
   return {
     ...book,
     progress: 0,
-    // An explicit reset is the only action which clears a Finished marker.
+    // Reset also clears any explicit completion override.
     completedAt: undefined,
     currentChapter: undefined,
     currentChapterIndex: undefined,
@@ -21,4 +21,11 @@ export function resetReadingProgress(book: LibraryBook, now = Date.now()): Libra
     progressUpdatedAt: updatedAt,
     pendingProgressSync: !!book.cloud,
   };
+}
+
+/** Zero is an explicit not-finished override; undefined remains legacy automatic detection. */
+export function undoReadingCompletion(book: LibraryBook, now = Date.now()): LibraryBook {
+  return { ...book, completedAt: 0,
+    progressUpdatedAt: Math.max(now, (book.progressUpdatedAt || 0) + 1),
+    pendingProgressSync: !!book.cloud };
 }

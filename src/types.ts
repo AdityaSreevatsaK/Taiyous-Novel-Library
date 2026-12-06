@@ -74,7 +74,7 @@ export interface NovelReadingProgress {
   /** Retain one previous verified edition's CFI for safe recovery. */
   previousEpubPosition?: import('./lib/epub-position').PreviousEpubPosition;
   progress: number;
-  /** Persisted Finished-shelf marker, independent of current reading position. */
+  /** Finished timestamp; zero is explicit not finished, undefined permits legacy automatic completion. */
   completedAt?: number;
   currentChapter?: string;
   currentChapterIndex?: number;
