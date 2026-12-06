@@ -1,49 +1,70 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cpus, totalmem } from 'node:os';
 import { build } from 'vite';
 import { chromium } from 'playwright';
 
-// Compile the exact historical production implementation, not a reimplementation.
-const baseline = 'c3ca6d1ace4fa58a0a9feba8fb2e4f471463834e';
+const revisions = {
+  production: '03e3c9d1d55f32582cef77f1723cc867b57054f7',
+  previous: 'b92cad7c01c4d115e1c00dce48bdf656c6928302',
+  latest: '50043c3ce8e2ddded7abc74d87c508a8657fb19b'
+};
 const head = process.env.GITHUB_HEAD_SHA || execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const deviceName = process.env.DIALOGUE_DEVICE || 'desktop';
+const repetition = Number(process.env.DIALOGUE_REPEAT || 1);
+const samples = Number(process.env.DIALOGUE_SAMPLES || 1000);
+if (!['desktop','mobile-simulated'].includes(deviceName) || ![1,2].includes(repetition) || !Number.isInteger(samples) || samples < 1 || samples > 2000) throw Error('Invalid benchmark configuration');
+const device = deviceName === 'desktop' ? {name:deviceName,width:1366,height:768,throttle:1} : {name:deviceName,width:390,height:844,throttle:4};
 const dir = await mkdtemp(join(process.cwd(),'scripts','.dialogue-bench-'));
-const samples = 200;
 try {
-  for (const name of ['dialogue.ts','dialogue-rendering.ts']) {
-    const source=execFileSync('git',['show',baseline+':src/lib/'+name],{encoding:'utf8'});
-    await writeFile(join(dir,name),source);
+  for (const [name,sha] of Object.entries(revisions)) {
+    await mkdir(join(dir,name));
+    for (const file of ['dialogue.ts','dialogue-rendering.ts',...(name==='production'?[]:['smart-dialogue.ts'])]) {
+      await writeFile(join(dir,name,file),execFileSync('git',['show',sha+':src/lib/'+file],{encoding:'utf8'}));
+    }
+  }
+  // Enforce exact production implementation, not an approximate fast path.
+  for (const [current,original] of [['dialogue-quote-rendering.ts','dialogue-rendering.ts'],['dialogue.ts','dialogue.ts']]) {
+    const bytes = await readFile(join(process.cwd(),'src/lib',current));
+    const expected = execFileSync('git',['show',revisions.production+':src/lib/'+original]);
+    if (!bytes.equals(expected)) throw Error('Production quote path changed: '+current);
   }
   await writeFile(join(dir,'entry.ts'),[
-    "import { decorateDialogue as before } from './dialogue-rendering';",
-    "import { decorateDialogue as after } from '../../src/lib/dialogue-rendering';",
-    "import { dialogueRanges } from './dialogue';",
-    "import { detectSpeech } from '../../src/lib/smart-dialogue';",
-    "export { before, after, dialogueRanges, detectSpeech };"
+    "import {decorateDialogue as production} from './production/dialogue-rendering';",
+    "import {decorateDialogue as previous} from './previous/dialogue-rendering';",
+    "import {decorateDialogue as latest} from './latest/dialogue-rendering';",
+    "import {decorateDialogue as candidate} from '../../src/lib/dialogue-rendering';",
+    "import {dialogueRanges} from './production/dialogue';",
+    "import {detectSpeech as previousClassify} from './previous/smart-dialogue';",
+    "import {detectSpeech as latestClassify} from './latest/smart-dialogue';",
+    "import {detectSpeech as candidateClassify} from '../../src/lib/smart-dialogue';",
+    "export {production,previous,latest,candidate,dialogueRanges,previousClassify,latestClassify,candidateClassify};"
   ].join('\n'));
   const output=await build({configFile:false,logLevel:'error',build:{write:false,minify:'esbuild',lib:{entry:join(dir,'entry.ts'),name:'DialogueBench',formats:['iife']}}});
   const chunk=(Array.isArray(output)?output:[output]).flatMap(item=>item.output).find(item=>item.type==='chunk');
   if(!chunk)throw Error('Missing benchmark bundle');
   const browser=await chromium.launch({headless:true});
-  const report={baseline,head,chromium:browser.version(),samples,metric:'formatter plus forced browser layout; no download, parsing or full navigation',results:[]};
+  const report={revisions,head,chromium:browser.version(),runner:{cpu:cpus()[0]?.model,cores:cpus().length,memory:totalmem()},device,repetition,samples,metric:'decoration including classification; subsequent forced layout; independent classifier; no full navigation',results:[]};
   try {
-    for(const device of [{name:'desktop',width:1366,height:768,throttle:1},{name:'mobile-simulated',width:390,height:844,throttle:4}]) {
+    for(const fixture of [{name:'short',count:40},{name:'representative',count:200},{name:'long',count:800},{name:'unquoted',count:200}]) {
       const context=await browser.newContext({viewport:{width:device.width,height:device.height}});
-      const page=await context.newPage();
-      await page.goto('about:blank');
-      await page.addScriptTag({content:chunk.code});
-      const cdp=await context.newCDPSession(page);
-      await cdp.send('Emulation.setCPUThrottlingRate',{rate:device.throttle});
-      for(const fixture of [{name:'short',count:40},{name:'representative',count:200},{name:'long',count:800},{name:'unquoted',count:200}]) {
-        const result=await page.evaluate(({fixture,samples,width})=>{
+      try {
+        const page=await context.newPage();
+        await page.goto('about:blank');
+        await page.addScriptTag({content:chunk.code});
+        const cdp=await context.newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate',{rate:device.throttle});
+        const result=await page.evaluate(({fixture,samples,width,repetition})=>{
           const b=window.DialogueBench;
           const narration=['The rain fell steadily as she walked towards the station.','He considered the long journey and watched the distant lights.','The empty room was quiet except for the clock on the wall.','I remembered the long road and looked towards the dark horizon.'];
           const mixed=['She said, “Wait here, please.” He turned towards the door.','– Are you ready to leave now?','– Yes, we should go before the rain returns.','Mira: We need to take the other path.','Jon: I agree with your plan.','Please wait here, she whispered.','Are you leaving already?','Yes, I have no other choice.'];
           const unquoted=mixed.slice(1);
           const lines=Array.from({length:fixture.count},(_,i)=>i%2===0?narration[(i/2|0)%narration.length]:(fixture.name==='unquoted'?unquoted:mixed)[(i/2|0)%(fixture.name==='unquoted'?unquoted.length:mixed.length)]);
           const markup='<html><head><style>body{font:18px/1.65 Georgia,serif;margin:12px}p{margin:1em 0}span[data-taiyou-dialogue]{display:inline;color:#795025;font-style:italic}</style></head><body>'+lines.map(line=>'<p>'+line+'</p>').join('')+'</body></html>';
-          const modes=['before','quotes','smart'];
-          const out=Object.fromEntries(modes.map(mode=>[mode,{layout:[],classification:[],spans:null}]));
+          const modes=['production','previous-quotes','previous-smart','latest-quotes','latest-smart','candidate-quotes','candidate-smart'];
+          const out=Object.fromEntries(modes.map(mode=>[mode,{total:[],decorate:[],layout:[],classification:[],spans:null}]));
+          const expected={};
           function measure(mode,save){
             const frame=document.createElement('iframe');
             frame.style.cssText='width:'+Math.min(width-20,850)+'px;height:500px;border:0;display:block';
@@ -51,40 +72,42 @@ try {
             try{
               const doc=frame.contentDocument;doc.open();doc.write(markup);doc.close();
               const initial=doc.body.textContent;
-              // Force equivalent baseline layout before timing decorator + relayout.
               void doc.body.offsetHeight;
               const start=performance.now();
-              if(mode==='before')b.before(doc);else b.after(doc,mode,'balanced');
+              if(mode==='production') b.production(doc);
+              else {const [version,policy]=mode.split('-');b[version](doc,policy,'balanced');}
+              const decorated=performance.now();
               void doc.body.offsetHeight;
-              const elapsed=performance.now()-start;
+              const end=performance.now();
               const count=doc.querySelectorAll('[data-taiyou-dialogue]').length;
               if(doc.body.textContent!==initial)throw Error('Benchmark altered chapter text');
-              const classifierStart=performance.now();
-              if(mode==='before'||mode==='quotes')b.dialogueRanges(lines);
-              else b.detectSpeech(lines.map(text=>({text})),mode,'balanced');
-              const classifier=performance.now()-classifierStart;
-              if(save){out[mode].layout.push(elapsed);out[mode].classification.push(classifier);out[mode].spans=count;}
+              if(!(mode in expected)) expected[mode]=doc.body.innerHTML;
+              if(save){out[mode].total.push(end-start);out[mode].decorate.push(decorated-start);out[mode].layout.push(end-decorated);out[mode].spans=count;}
             }finally{frame.remove();}
           }
-          // Interleave and rotate modes to avoid assigning warm-up or GC drift to one mode.
-          for(let i=0;i<10;i++)for(const mode of modes)measure(mode,false);
-          for(let i=0;i<samples;i++){
-            for(let j=0;j<modes.length;j++)measure(modes[(j+i)%modes.length],true);
+          function order(i){return Array.from({length:modes.length},(_,j)=>modes[(i+repetition+(i%2?modes.length-j:j))%modes.length]);}
+          for(let i=0;i<20;i++)for(const mode of order(i))measure(mode,false);
+          for(let i=0;i<samples;i++)for(const mode of order(i))measure(mode,true);
+          if(expected.production!==expected['candidate-quotes'])throw Error('Candidate quote markup differs from production');
+          for(const mode of modes.filter(m=>m.endsWith('-quotes')))if(out[mode].spans!==out.production.spans)throw Error('Quote span count differs: '+mode);
+          if(expected['latest-smart']!==expected['candidate-smart']||expected['previous-smart']!==expected['candidate-smart'])throw Error('Smart span markup differs across revisions');
+          // Separate classifier pass avoids introducing extra allocation
+          // between timed DOM trials. Do not subtract unrelated percentiles.
+          const blocks=lines.map(text=>({text}));
+          for(let i=0;i<samples;i++)for(const mode of order(i)){
+            const start=performance.now();
+            if(mode==='production'||mode.endsWith('-quotes'))b.dialogueRanges(lines);
+            else b[mode.split('-')[0]+'Classify'](blocks,'smart','balanced');
+            out[mode].classification.push(performance.now()-start);
           }
-          if(out.before.spans!==out.quotes.spans)throw Error('Quote-only span count differs from baseline');
-          function stats(values){
-            const sorted=values.slice().sort((a,b)=>a-b);
-            const q=p=>sorted[Math.ceil(p*sorted.length)-1];
-            return {p50:q(.5),p95:q(.95),p99:q(.99),max:sorted.at(-1)};
-          }
-          return {fixture:fixture.name,words:lines.join(' ').split(/\s+/).length,paragraphs:lines.length,modes:Object.fromEntries(modes.map(mode=>[mode,{...out[mode],layoutStats:stats(out[mode].layout),classificationStats:stats(out[mode].classification)}]))};
-        },{fixture,samples,width:device.width});
-        report.results.push({device,...result});
-        console.log('DIALOGUE_PERF '+JSON.stringify({device:device.name,fixture:result.fixture,words:result.words,modes:Object.fromEntries(Object.entries(result.modes).map(([mode,value])=>[mode,{layout:value.layoutStats,classification:value.classificationStats,spans:value.spans}]))}));
-      }
-      await context.close();
+          function stats(values){const sorted=values.slice().sort((a,b)=>a-b);const q=p=>sorted[Math.ceil(p*sorted.length)-1];return {p50:q(.5),p95:q(.95),p99:q(.99),max:sorted.at(-1)};}
+          return {fixture:fixture.name,words:lines.join(' ').split(/\s+/).length,paragraphs:lines.length,modes:Object.fromEntries(modes.map(mode=>[mode,{...out[mode],stats:Object.fromEntries(['total','decorate','layout','classification'].map(metric=>[metric,stats(out[mode][metric])])),pairedDelta:stats(out[mode].total.map((t,i)=>t-out.production.total[i]))}]))};
+        },{fixture,samples,width:device.width,repetition});
+        report.results.push(result);
+        console.log('DIALOGUE_PROFILE '+JSON.stringify({device:device.name,repetition,fixture:result.fixture,words:result.words,samples,modes:Object.fromEntries(Object.entries(result.modes).map(([mode,v])=>[mode,{...v.stats,pairedDelta:v.pairedDelta,spans:v.spans}]))}));
+      } finally {await context.close();}
     }
   }finally{await browser.close();}
   await mkdir('artifacts',{recursive:true});
-  await writeFile('artifacts/dialogue-performance.json',JSON.stringify(report,null,2));
+  await writeFile('artifacts/dialogue-performance-'+deviceName+'-'+repetition+'.json',JSON.stringify(report,null,2));
 }finally{await rm(dir,{recursive:true,force:true});}
