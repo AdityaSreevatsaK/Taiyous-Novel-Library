@@ -20,7 +20,7 @@ async function makeTestEpub() {
   zip.file('OEBPS/chapter-two.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 2</title></head><body>
 <p style="text-align:left">Chapter 2: The Next Step</p>
-<p>A new <em>chapter</em> for the reader navigation smoke test.</p><p id="dialogue-fixture">She said, “Wait <em>here</em>, please.” He didn't move. "All right."</p><p>Boundary marker alpha </p><p>beta marker.</p></body></html>`);
+<p>A new <em>chapter</em> for the reader navigation smoke test.</p><p id="dialogue-fixture">She said, “Wait <em>here</em>, please.” He didn't move. "All right."</p><p id="smart-question">Are you leaving already?</p><p id="smart-answer">Yes, I have no choice.</p><p id="smart-narration">I walked slowly towards the empty corridor.</p><p id="smart-dash">– Wait for me!</p><p>– Of course.</p><p>Boundary marker alpha </p><p>beta marker.</p></body></html>`);
   return Array.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
 }
 const epubBytes = await makeTestEpub();
@@ -1833,6 +1833,31 @@ try {
       await verifyDialogue(style);
       if (await dialogueFixture.textContent() !== expectedDialogueText) throw Error('Dialogue style changed source text');
     }
+    const detector = page.getByLabel('DIALOGUE DETECTION');
+    const smartFrame = page.frameLocator('.reader-page iframe');
+    const awaitPolicy = async (evidence, id) => {
+      await page.waitForFunction(({evidence,id})=>{
+        const doc=document.querySelector('.reader-page iframe')?.contentDocument;
+        if(!doc?.getElementById(id))return false;
+        const node=doc.querySelector('#'+id+' [data-taiyou-dialogue]');
+        return evidence?node?.getAttribute('data-taiyou-dialogue')===evidence:!node;
+      },{evidence,id});
+      await page.locator('.reader-loading').waitFor({state:'detached'});
+    };
+    await detector.selectOption('quotes');
+    await awaitPolicy(null,'smart-question'); await awaitPolicy(null,'smart-dash');
+    await detector.selectOption('structure');
+    await awaitPolicy('structure','smart-dash'); await awaitPolicy(null,'smart-question');
+    await detector.selectOption('smart');
+    await page.getByLabel('DETECTION SENSITIVITY').selectOption('balanced');
+    await awaitPolicy('conservative','smart-question');
+    if(await smartFrame.locator('#smart-narration [data-taiyou-dialogue]').count()) throw Error('First-person narration was misclassified');
+    await page.getByLabel('THIS NOVEL').selectOption('off');
+    await awaitPolicy(null,'dialogue-fixture'); await awaitPolicy(null,'smart-dash');
+    await page.getByLabel('THIS NOVEL').selectOption('default');
+    await detector.selectOption('quotes');
+    await awaitPolicy('quote','dialogue-fixture');
+    await page.getByText('Chapter 2 of 2').waitFor();
     await page.locator('.reader-panel .panel-header').getByRole('button', { name:'Close panel' }).click();
     // Layout regression for all six colour themes, especially Plum: the
     // title bar, chapter title band and actual EPUB paper must differ.
