@@ -65,6 +65,13 @@ async function startProvider() {
             'profile read-repos write-repos',
         });
       }
+      if (path === '/api/credentials/revoke' && req.method === 'POST') {
+        let body = ''; for await (const part of req) { body += part.toString(); assert(body.length <= 4096, 'Oversized revocation request'); }
+        const {credentials} = JSON.parse(body);
+        assert(Array.isArray(credentials) && credentials.length > 0, 'Missing revocation credentials');
+        for (const token of credentials) issued.delete(token);
+        return asJson(res, 202, {});
+      }
       if (path === '/api/whoami-v2' && req.method === 'GET') {
         const user = issued.get((req.headers.authorization || '').replace(/^Bearer /, ''));
         return user ? asJson(res, 200, { name: user.username }) :
@@ -333,11 +340,14 @@ async function scenario(mode, error) {
       })).status);
     assert(forged === 403 && (await read()).status === 200,
       'Forged logout invalidated a valid session');
-    await page.evaluate(async () => {
-      await fetch('/api/oauth/logout', {
+    const beforeLogout = issued.size;
+    const logout = await page.evaluate(async () => {
+      const response = await fetch('/api/oauth/logout', {
         method: 'POST', headers: { 'X-Taiyou-Request': 'logout' },
       });
+      return response.json();
     });
+    assert(logout.signedOut && logout.revocationConfirmed && issued.size === beforeLogout-1, 'OAuth credentials were not revoked');
     assert((await read()).status === 401, 'Sign-out did not revoke the session');
     assert(!(await context.cookies(origin)).some(c => c.name === '__Host-taiyou_session'),
       'Signed-out encrypted cookie was not deleted');

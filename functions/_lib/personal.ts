@@ -1,3 +1,4 @@
+import { boundedRequestText, RequestTooLarge } from './request-body';
 import { MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_PERSONAL_DOCUMENT_BYTES } from '../../src/lib/collection-limits';
 import { validEpubPosition, validPreviousEpubPosition } from '../../src/lib/epub-position';
 import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
@@ -245,9 +246,9 @@ export async function personalBulkRequest(
       return json({ error: 'Same-origin migration request required' }, 403);
     }
     if (Number(request.headers.get('Content-Length') || '0') > 128) return json({ error: 'Invalid migration request' }, 413);
-    const raw = await request.text();
     let data: unknown;
-    try { data = JSON.parse(raw); } catch { return json({ error: 'Invalid migration request' }, 400); }
+    try { data = JSON.parse(await boundedRequestText(request, 128)); }
+    catch (reason) { return json({ error: 'Invalid migration request' }, reason instanceof RequestTooLarge ? 413 : 400); }
     if (!data || typeof data !== 'object' || (data as Record<string, unknown>).operation !== 'bootstrap') {
       return json({ error: 'Unsupported personal-state operation' }, 400);
     }
@@ -312,18 +313,14 @@ export async function personalRequest(
     if (Number(request.headers.get('Content-Length') || 0) > MAX_DOCUMENT_BYTES) {
       return json({ error: 'Personal sync request too large' }, 413);
     }
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).length > MAX_DOCUMENT_BYTES) {
-      return json({ error: 'Personal sync request too large' }, 413);
-    }
     let body: Record<string, unknown>;
     try {
-      const parsed: unknown = JSON.parse(raw);
+      const parsed: unknown = JSON.parse(await boundedRequestText(request, MAX_DOCUMENT_BYTES));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return json({ error: 'Invalid personal sync request' }, 400);
       }
       body = parsed as Record<string, unknown>;
-    } catch { return json({ error: 'Invalid personal sync request' }, 400); }
+    } catch (reason) { return json({ error: 'Invalid personal sync request' }, reason instanceof RequestTooLarge ? 413 : 400); }
     path = body.path;
     expected = body.baseRevision;
     value = body.value;

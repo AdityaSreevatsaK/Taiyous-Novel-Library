@@ -552,10 +552,13 @@ export default function App() {
       void fetch('/api/oauth/logout', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: { 'X-Taiyou-Request': 'logout' },
-      }).then(response => {
+      }).then(async response => {
         if (!response.ok) throw new Error('Could not sign out');
+        const result = await response.json().catch(() => ({})) as { revocationConfirmed?: boolean };
         setCloudSession(null);
-        setCloudMessage('Signed out of Hugging Face. Offline EPUBs are still available.');
+        setCloudMessage(result.revocationConfirmed === false
+          ? 'Signed out on this device. Hugging Face credential revocation could not be confirmed; review your authorised apps in HF settings.'
+          : 'Signed out of Hugging Face. Offline EPUBs are still available.');
       }).catch(() => setCloudMessage('Unable to sign out. Please try again.'));
       return;
     }
