@@ -3,7 +3,7 @@
 **Current production process: reconciled 6 December 2026.** This document replaces the retired manual-only/HF Spaces release instructions. Read [`AGENTS.md`](AGENTS.md) and the [full testing and release runbook](docs/TESTING_RELEASE_RUNBOOK.md).
 
 ## Repository and production
-- GitHub: `AdityaSreevatsaK/Taiyous-Personal-Library`, source **public**, canonical `master`.
+- GitHub: `AdityaSreevatsaK/Taiyous-Novel-Library`, source **public**, canonical `master`.
 - Cloudflare Pages: `https://taiyous-personal-library.pages.dev`, project `taiyous-personal-library`.
 - Backend: protected same-origin Cloudflare Pages Functions.
 - Novel files: private HF Dataset `AdityaSreevatsaK/Taiyous-Novels`; no EPUB/ZIP or owner tokens in Git.

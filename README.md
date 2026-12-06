@@ -5,7 +5,7 @@
 A responsive, installable EPUB reader and personal novel library for desktop and mobile. The **application shell is public**, but the novels and selected synchronised personal data live in a **private Hugging Face Dataset**. EPUBs saved for offline reading stay in the browser's IndexedDB.
 
 **Application:** https://taiyous-personal-library.pages.dev  
-**Source:** [GitHub repository](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library)  
+**Source:** [GitHub repository](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library)  
 **Private storage:** `AdityaSreevatsaK/Taiyous-Novels` (not included in this repository)
 
 
@@ -32,7 +32,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 
 - **`master`** is the production source branch. Verified merges deploy **automatically** to Cloudflare after successful `master` Verify + CodeQL checks. The owner has granted standing approval for routine reviewed PR merges and releases (19 November 2026); see [AGENTS.md](AGENTS.md).
 - Short-lived feature/fix branches may open pull requests against `master`. The former long-lived `dev` branch was merged and deleted.
-- **[PR #110](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/110)** merged on 21 November 2026 (commit `d774b9121999c15d233b144e522fee5959305cd1`). It introduced bulk personal-state retrieval and revision-safe PATCH/conflict handling. See [Project State](docs/PROJECT_STATE.md) and [Architecture](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md).
+- **[PR #110](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/110)** merged on 21 November 2026 (commit `d774b9121999c15d233b144e522fee5959305cd1`). It introduced bulk personal-state retrieval and revision-safe PATCH/conflict handling. See [Project State](docs/PROJECT_STATE.md) and [Architecture](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md).
 - A package version or historical branch-archive tag is not a published product release. **Do not create a `v1.0` tag or GitHub Release without the owner's explicit approval and acceptance testing.**
 
 ## Features
@@ -96,9 +96,9 @@ Additional audit notes: [Evidence-based validation of the 17 November report](do
 
 ## Current release evidence and open gates
 
-See [Project State](docs/PROJECT_STATE.md), [Changelog](CHANGELOG.md), [security contract](docs/ECOSYSTEM_SECURITY.md) and [remediation register #128](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/128).
+See [Project State](docs/PROJECT_STATE.md), [Changelog](CHANGELOG.md), [security contract](docs/ECOSYSTEM_SECURITY.md) and [remediation register #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128).
 
-Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [Smart Reader validation](docs/SMART_READER_VALIDATION.md).
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [Smart Reader validation](docs/SMART_READER_VALIDATION.md).
 
 V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open.
 

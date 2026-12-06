@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   validate:
-    if: github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' && github.ref == 'refs/heads/master'
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Novel-Library' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -69,7 +69,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' && github.ref == 'refs/heads/master' && inputs.publish == true
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Novel-Library' && github.ref == 'refs/heads/master' && inputs.publish == true
     runs-on: ubuntu-24.04
     environment: standalone-staging
     timeout-minutes: 15

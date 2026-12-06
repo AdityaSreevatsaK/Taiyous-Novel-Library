@@ -18,7 +18,7 @@ If GitHub, local runtime, secrets, private HF data or Cloudflare telemetry canno
 
 ## Project identity and boundaries
 
-- Repository: https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library
+- Repository: https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library
 - Production: https://taiyous-personal-library.pages.dev
 - Production source branch: master.
 - App shell/source: public. Novel data: private HF Dataset AdityaSreevatsaK/Taiyous-Novels.
@@ -108,6 +108,6 @@ Standing authorisation excludes destructive production data operations, bulk ass
 
 ## Current release exceptions and documentation authority
 
-Read [Project State](docs/PROJECT_STATE.md), [Smart Reader validation](docs/SMART_READER_VALIDATION.md) and live issue #128. Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates.
+Read [Project State](docs/PROJECT_STATE.md), [Smart Reader validation](docs/SMART_READER_VALIDATION.md) and live issue #128. Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates.
 
 Preserve protected owner operations and explicit completion override (completedAt=0); ordinary personal edits and privileged catalogue operations have different server boundaries. Inspect actual publish/probe and provider execution steps. Update snapshot, changelog and relevant contracts in each substantial PR; preserve dated historical evidence. Inspect GitHub About separately from README. Never invent account settings or private acceptance evidence.
