@@ -26,3 +26,5 @@ Owner should verify at least one real offline phone and one desktop, including a
 
 ## Release status
 Documentation-only ecosystem changes should NOT trigger a novel deployment unless truly necessary. A green PR build does not mean the website has deployed.
+
+Current release evidence is in [Project State](PROJECT_STATE.md). Verify real disposable HF execution separately from synthetic CI; the post-deploy anonymous API probe is mandatory. Smart Reader remains preview-only until explicit owner latency review, see [benchmark](SMART_READER_VALIDATION.md). No production content or credentials in public artefacts.

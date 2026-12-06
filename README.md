@@ -21,6 +21,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 | [Testing and Release Runbook](docs/TESTING_RELEASE_RUNBOOK.md) | Commands, verification matrix, exact automatic Cloudflare deployment and release gates |
 | [Operations, Decisions and Backlog](docs/OPERATIONS_DECISIONS_AND_BACKLOG.md) | Recovery procedures, known incidents, decisions and current follow-up work |
 | [Product Vision and Evolution](docs/PRODUCT_VISION_AND_EVOLUTION.md) | Historical design decisions and maintainer reading order |
+| [Smart Reader validation](docs/SMART_READER_VALIDATION.md) | Experimental feature status, p95/p99 evidence and explicit merge gate |
 | [Project State Snapshot](docs/PROJECT_STATE.md) | Dated implementation status, release evidence and explicit unverified gaps |
 | [Comprehensive Repository Audit (20 November 2026)](docs/COMPREHENSIVE_REPOSITORY_AUDIT_2026-11-20.md) | Evidence-based security, performance and correctness findings, fixes, tests and remaining risks |
 | [Session Handover Prompt](docs/SESSION_HANDOVER_PROMPT.md) | Copyable brief to initialise a fresh assistant session |
@@ -76,7 +77,7 @@ npm run build
 npm run preview
 ```
 
-The [Verify novel reader](.github/workflows/verify.yml) workflow runs TypeScript/build checks, cloud gateway tests, dependency audits and Chromium desktop/mobile/offline smoke tests. Monthly Dependabot updates cover npm packages and pinned GitHub Actions. The browser suites are in `scripts/browser_smoke.mjs`, `scripts/csp_browser_smoke.mjs` and `scripts/epub_security_smoke.mjs`. The last specifically checks that crafted EPUB scripts and event handlers cannot execute. CI uses **synthetic EPUBs and simulated cloud data**, never the owner's real novel collection or private credentials. Passing CI does not replace real OAuth/Hugging Face integration testing.
+The [Verify novel reader](.github/workflows/verify.yml) workflow runs TypeScript/build checks, cloud gateway tests, dependency audits and Chromium desktop/mobile/offline smoke tests. Monthly Dependabot updates cover npm packages and pinned GitHub Actions. The browser suites are in `scripts/browser_smoke.mjs`, `scripts/csp_browser_smoke.mjs` and `scripts/epub_security_smoke.mjs`. The last specifically checks that crafted EPUB scripts and event handlers cannot execute. Ordinary CI uses **synthetic EPUBs and simulated cloud data**; the dedicated protected disposable HF workflow uses isolated test credentials and a uniquely named test dataset, never the owner's production novels or credentials. Passing CI does not replace real OAuth/Hugging Face integration testing.
 
 ## Production deployment
 
