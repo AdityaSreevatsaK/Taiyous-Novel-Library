@@ -16,7 +16,7 @@ Server-verify owner rights for full-novel deletion. Require exact-title confirma
 Reject dangerous EPUB/ZIP contents, path traversal, decompression bombs and malicious HTML/JS, and avoid public arbitrary fetch/proxy endpoints. Only user-authorised content; no paywall bypass or protected-site scraping. Covers must be genuine source media when represented as such.
 
 ## Operational risk
-Existing `verify.yml` and manually triggered `deploy-standalone.yml` check build, offline behaviour, CSP and production privacy. Preserve these checks. Development-dependency advisories are separately tracked; do not disable safeguards to hide issues.
+Existing `verify.yml` and verification-gated `deploy-standalone.yml` (automatic dispatcher plus manual recovery) check build, offline behaviour, CSP and production privacy. Preserve these checks. Development-dependency advisories are separately tracked; do not disable safeguards to hide issues.
 
 ## Incident response
 Stop writes, isolate the affected deployment, revoke/rotate secrets, inspect public build artifacts and git history, restore private data from verified backup, notify owner of exact scope and document postmortem. Do not force-rewrite production history without consent.
@@ -32,3 +32,5 @@ Deployment hardening: both publishing workflows install a fixed Wrangler release
 Hosted deletion now removes the selected novel's progress/review records from the active v1 materialised index in the same revision-bound commit as catalogue and sidecar deletion. Missing legacy index does not trigger migration; unreadable/malformed index blocks deletion. No historical data is rewritten and the staged read-only v2 preview is not the active authority. Tests use synthetic records only. Existing orphaned records and stale-device resurrection need a separate recovery policy.
 
 OAuth revocation uses manual redirect handling because the existing Workers compatibility date (2026-11-10) predates support for redirect:error. Only HTTP 202 is accepted; redirects are never followed. HTTP 202 acknowledges the provider request, not independent proof that a token existed or was invalidated. See https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch and https://huggingface.co/docs/hub/security-tokens.
+
+Verified 6 December 2026: production commit `3adc01687243f1fae5c8aa249602c7e9cd806d4e`, [Deploy Application 47667922947](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667922947), actual production publication and anonymous private-API denial probe passed. [Disposable HF 47667609147](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667609147) executed real isolated HF/two-browser acceptance. These checks do not constitute exhaustive penetration testing or real owner logout, account security configuration, historical credential scan or production backup acceptance. See [Project State](PROJECT_STATE.md).

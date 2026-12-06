@@ -24,7 +24,7 @@ Use latest `master` and short-lived feature branches. Review PR diff and securit
 1. Approve scope and test on a feature branch, open PR.
 2. Verify CI, mobile/desktop, EPUB read/resume, offline start, imports and protected owner operations.
 3. Merge to `master` only after passing required checks.
-4. Run the manual workflow from `master` with Publish enabled **only after owner approval**.
+4. After the authorised merge, exact-master Verify and CodeQL trigger automatic guarded deployment. Use manual dispatch only as a controlled recovery fallback.
 5. Verify live Cloudflare URL, actual stored offline reader path and private session on at least one mobile and one desktop browser.
 6. Record commit, deployment run URL, scope and rollback procedure.
 

@@ -18,7 +18,7 @@ Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pa
 1. Implement changes on a short-lived branch, review the PR and merge after required PR checks pass. The owner has authorised routine merges and production releases without repeat permission requests; agents should proceed by default.
 2. The `master` push starts **Verify novel reader** and **CodeQL**. When Verify finishes successfully, the permanent **Auto deploy verified master** workflow waits for the exact commit's successful CodeQL result, confirms the head of `master` remains unchanged, and dispatches **Deploy Application** with Publish enabled. It never deploys failed or superseded commits.
 3. The existing deployment workflow **revalidates** the app, production dependency audit, package privacy, offline EPUB reader, and build, then uses restricted GitHub environment secrets `CF_ACCOUNT_ID`, `CF_API_TOKEN` and variable `CF_PAGES_PROJECT`.
-4. The production deployment command is `npx wrangler@4 pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch master --commit-hash <sha>`. It publishes to the production hostname.
+4. Use the guarded Deploy Application workflow, which installs its fixed Wrangler CLI without Cloudflare credentials, compiles Functions and publishes to the exact master/project with credentials scoped to the publishing step. It then verifies public OAuth JSON and anonymous private API rejection.
 5. Confirm the deployment job succeeded and public OAuth JSON remains accessible. Check `https://taiyous-personal-library.pages.dev` on desktop and mobile, and verify offline startup/cached EPUB reading where possible.
 
 **Fallback:** GitHub Actions → [Deploy Application](../.github/workflows/deploy-standalone.yml) → `master` → Publish, for deliberate recovery/retries. The `standalone-staging` environment's approval/secrets protections remain intact. Do not create temporary one-shot deployment workflows.
@@ -40,6 +40,6 @@ Any person who can access an already-unlocked local browser profile may read its
 ## Remaining limitations
 
 - First-time private Dataset connection and novel downloads require internet access and Hugging Face sign-in, or the legacy manual dataset token.
-- Cloud sync of some personal metadata requires a connected session. Local-only tags, custom summaries and display preferences are not automatically synced across devices.
+- Cloud sync of some personal metadata requires a connected session. Personal tags and custom summaries sync for hosted novels through revisioned private notes; display preferences remain device-local.
 - Concurrent edits on different devices use timestamp reconciliation, not transactional conflict resolution.
 - Bulk offline caching currently lacks cancellation and robust storage quota handling.

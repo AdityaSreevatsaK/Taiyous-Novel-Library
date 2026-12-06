@@ -24,7 +24,7 @@ Do not copy this entire architecture into other media applications without separ
 - `src/lib/collections.ts`: nested collection memberships and optional cloud sync.
 - `src/lib/reading-status.ts`, `ratings.ts`, `tags.ts`, `storage.ts`, `offline.ts`: media-specific status and local data.
 - `functions/api`: authentication, owner and protected library API boundaries.
-- `scripts/` and `.github/workflows/`: manual validated deployment and extensive browser/offline checks.
+- `scripts/` and `.github/workflows/`: verification-gated automatic deployment and guarded manual fallback and extensive browser/offline checks.
 
 ## New ecosystem topology
 The owner chose five repositories:
