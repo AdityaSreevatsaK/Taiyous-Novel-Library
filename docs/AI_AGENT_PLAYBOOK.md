@@ -8,7 +8,7 @@
 
 ## 1. Project identity and purpose
 
-**Repository:** https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library  
+**Repository:** https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library  
 **Production:** https://taiyous-personal-library.pages.dev  
 **Source branch:** `master`  
 **Hosting:** Cloudflare Pages and Pages Functions  
@@ -179,6 +179,6 @@ Report in this structure:
 
 ## 12. Current feature boundaries
 
-Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [benchmark evidence](SMART_READER_VALIDATION.md).
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [benchmark evidence](SMART_READER_VALIDATION.md).
 
 NovelMasterDialog and NovelMasterEditor share per-record protected editing; progress-admin and reading-status distinguish completion reversal from reset. Dialogue spans preserve canonical source CFIs. Security #154 is deployed; read [security contract](ECOSYSTEM_SECURITY.md) and [project state](PROJECT_STATE.md) before changing auth or deployment. Do not claim all vulnerabilities are eliminated.

@@ -4,8 +4,8 @@
 Node.js 22+, npm, Git and Chromium for browser checks. From a trusted clone:
 
 ~~~powershell
-git clone https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library.git
-cd Taiyous-Personal-Library
+git clone https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library.git
+cd Taiyous-Novel-Library
 npm ci --no-fund
 npm run typecheck
 npm test

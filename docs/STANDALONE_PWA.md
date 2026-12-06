@@ -7,7 +7,7 @@ Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pa
 - **Permanent application URL:** https://taiyous-personal-library.pages.dev
 - **Cloudflare Pages project:** `taiyous-personal-library`
 - **Cloudflare production branch:** `master`. Updated from `main` through the Pages API; production build published successfully on 10 November 2026.
-- **GitHub source:** `AdityaSreevatsaK/Taiyous-Personal-Library`, single active branch `master`; former GitHub `dev` branch deleted.
+- **GitHub source:** `AdityaSreevatsaK/Taiyous-Novel-Library`, single active branch `master`; former GitHub `dev` branch deleted.
 - **Automatic deployment after merge:** [Auto deploy verified master](../.github/workflows/auto-deploy-verified-master.yml) runs when a push-based Verify workflow on `master` succeeds, checks the same commit's CodeQL result and that the commit is still current, then dispatches [Deploy Application](../.github/workflows/deploy-standalone.yml) with Publish enabled. Manual dispatch remains a fallback.
 - **GitHub environment:** `standalone-staging` is an inherited environment *name* retaining the Cloudflare secrets. It still deploys production from `master`.
 - **CI:** `.github/workflows/verify.yml` validates pushes to master; standalone publishing additionally verifies types, tests, dependency audit, package privacy and synthetic EPUB offline browser cold-start before uploading.
