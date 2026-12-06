@@ -45,10 +45,10 @@ PR #110 merged on 21 November 2026 at 16:43 UTC. Merge commit: d774b9121999c15d2
 Implemented: one authenticated bulk personal-state snapshot; first-use materialised private index at data/personal/state.json bootstrapped from existing v1 sidecars at immutable HF revisions; old sidecars retained; selective revision-checked PATCH and compare-and-set conflict responses; explicit conflict resolution, offline recovery and clock-skew regression coverage.
 
 Recorded passing evidence:
-- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301096)
-- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301039)
-- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44921602074)
-- [Two-browser Cloudflare + HF acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44924684751)
+- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301096)
+- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301039)
+- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44921602074)
+- [Two-browser Cloudflare + HF acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44924684751)
 
 The isolated acceptance used shipping Pages Functions locally, two distinct encrypted HttpOnly sessions, a uniquely disposable private HF dataset, offline edits, competing revisions, explicit conflict approval and second-browser recovery. The temporary dataset was deleted. It did not test interactive HF consent/PKCE redirect. These links are evidence for the tested commit, not future commits.
 
@@ -142,7 +142,7 @@ Before any destructive request, identify its exact scope: local cached EPUB, one
 1. Completed by owner report, 29 November: Incognito HF sign-in and private novel access. Repeat only if real-provider login regresses.
 2. High: owner-device acceptance for mobile layout, offline launch and real reading/storage behaviour; use [manual acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md).
 3. High: independently encrypt, capture and verify a real private HF production dataset backup, then perform the local restore drill. Synthetic CI and utility implementation are already delivered.
-4. Medium: synthetic large-library stress checks exercise up to 840 progress/review records and browser offline continuity; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md). Reassess local-only preference/metadata sync only if requested.
+4. Medium: historical synthetic checks exercised 840 progress/review records; later bounded catalogue and staged v2 tests exercise 5,000 books and browser offline continuity; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md). Reassess local-only preference/metadata sync only if requested.
 5. Low: continue reconciling stale historical documentation. Recheck open issues and current code before claiming an item remains open.
 
 ## Troubleshooting
@@ -160,3 +160,9 @@ The gateway distinguishes provider write permission, rate-limit, rejected reques
 ### Large personal JSON commits
 
 The shipping v1 gateway explicitly disables the Hub SDK Xet and web-worker paths for its bounded personal JSON documents, using the SDK's supported regular/basic/multipart upload transport with unchanged parent-commit semantics. This addresses a plausible edge runtime incompatibility, not a confirmed explanation for the owner's original failure. Failed SDK requests report only allowlisted phases and numeric statuses; no private response or request details. The protected disposable test now exercises a multi-MiB index through the actual Pages runtime and a second browser. No production data migration or access is involved.
+
+## 6 December reconciliation
+
+See [Project State](PROJECT_STATE.md) for exact deployed security #154 evidence, [Changelog](../CHANGELOG.md) for delivered features and [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128) for live closure criteria. Security backlog remains: durable rate limiting, replay registry, sensitive personal mutation policy, legacy token removal, historical secret scan and verified dashboard protections. Independent production backup and owner-device acceptance remain separate. On sign-out, cookies clear even if provider revocation is unconfirmed; cached EPUBs intentionally remain. Malformed personal-state index blocks hosted deletion. Do not test destructive operations against production.
+
+Smart Reader #150 is a draft, not production; long-chapter mobile-simulated p99 still exceeds budget. Follow [validation](SMART_READER_VALIDATION.md), reconcile master and obtain explicit owner post-benchmark approval before merge.

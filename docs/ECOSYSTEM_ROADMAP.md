@@ -1,7 +1,7 @@
 # Novel Library Ecosystem Adoption Roadmap
 
 ## Phase 0: protect production (now)
-- [x] Keep live Novel Library independent, on `master` with manually controlled Cloudflare deployments.
+- [x] Keep live Novel Library independent, on `master` with verification-gated automatic Cloudflare deployments and guarded manual recovery.
 - [x] Keep private HF dataset separate from public app shell/source.
 - [x] Add specialised agent instructions and ecosystem boundary documents.
 - [ ] Reconcile historical README notes with live branch/PR state where stale.

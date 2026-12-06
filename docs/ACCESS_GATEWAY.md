@@ -176,3 +176,7 @@ HF support for public OAuth metadata documents is relatively recent. Its officia
 Official references:
 - https://huggingface.co/docs/hub/oauth
 - https://huggingface.co/settings/connected-applications
+
+## Current sign-out and owner boundary
+
+PR #154 is deployed (see [project state](PROJECT_STATE.md)). Explicit same-origin logout requests revocation of the current sealed session's OAuth access/refresh credentials and clears session, flow and Owner cookies even if revocation is unconfirmed. HTTP 202 is provider acknowledgement, not independent invalidation proof; redirects are not followed. Offline cached EPUBs intentionally remain. Mock provider tests cover failure and success, real owner-account revocation is unverified. Fresh per-novel master popup reuses existing server checks; ordinary personal-note API writes are separately authorised by OAuth and revision checks, not universally by the Owner grant. Distributed rate limiting, session replay prevention and sensitive personal mutation policy remain open. See [security contract](ECOSYSTEM_SECURITY.md).

@@ -9,18 +9,18 @@ The catalogue's validated `epubPath` determines the storage directory;
 an existing readable folder does not change merely because metadata.title
 changes. Original ZIPs and JPG/JPEG/PNG/WebP covers must use that same folder.
 
-- Reader compatibility merged in [PR #4](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/4).
+- Reader compatibility merged in [PR #4](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/4).
 - Production Reader `master` SHA `45233f4854b657d146965cf71a38142289411b18`
-  completed [Deploy Application run #43404544333](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/43404544333).
+  completed [Deploy Application run #43404544333](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/43404544333).
   This verifies CI and a successful Cloudflare deployment, not a signed-in user journey.
 - Reader's verified production-baseline pipeline:
-  [run #43404530159](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/43404530159):
+  [run #43404530159](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/43404530159):
   113 tests, desktop/mobile offline smoke, Pages Function build and
   zero production dependency audit vulnerabilities.
 - Genuine isolated Hugging Face `apply_one()` migration passed:
   [Storage Controller run #43431262417](https://github.com/AdityaSreevatsaK/Taiyou-Novels-Storage-Controller/actions/runs/43431262417).
   This was **not** a live Cloudflare OAuth gateway test.
-- Reader [PR #6](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/6)
+- Reader [PR #6](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/6)
   adds migration-race resilience and tests against sequential batch states.
   A stale, now-404 EPUB, original ZIP or cover URL can trigger exactly one
   read-only catalogue refresh and same-immutable-ID retry. The fresh path

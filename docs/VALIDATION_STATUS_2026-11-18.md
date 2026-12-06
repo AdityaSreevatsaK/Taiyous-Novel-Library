@@ -7,7 +7,7 @@ All documentation and source changes are on branch `chore/ecosystem-foundation-2
 ## Automated checks: blocked before execution
 GitHub Actions marked the PR checks **failure** on 18 November 2026 and returned **zero executed job steps / no runner logs**. That means **no typecheck, test, build or security check ran**. It is misleading to call these code/test failures or passing checks. The underlying scheduling/permissions/billing cause has not been verified by this session.
 
-Example run: https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44256283632
+Example run: https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44256283632
 
 ## Required next verification
 1. In GitHub Actions inspect the failed job's annotations and repository/account Actions usage, runner and billing settings. Only the owner can view some account-level details.

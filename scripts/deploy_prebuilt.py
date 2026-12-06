@@ -7,7 +7,7 @@ No raw book archives, `.env` files, `node_modules`, or source code are uploaded.
 from pathlib import Path
 from huggingface_hub import HfApi, CommitOperationAdd
 
-SPACE = "AdityaSreevatsaK/Taiyous-Personal-Library-Staging"
+SPACE = "AdityaSreevatsaK/Taiyous-Novel-Library-Staging"
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 README = ROOT / "README.md"

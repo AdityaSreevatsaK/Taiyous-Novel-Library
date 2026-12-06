@@ -10,7 +10,7 @@
 
 **ADR-E05: Never weaken OAuth or Owner mode.** Accepted. No cross-origin cookie reuse, frontend token exposure or client-only delete authorisation.
 
-**ADR-E06: Preserve production release gate.** Accepted. Novel `master` and manual Cloudflare deployment remain independent of scaffold apps. No automatic tag.
+**ADR-E06: Preserve production release gate.** Accepted. Novel `master` and verification-gated automatic Cloudflare deployment (with guarded manual fallback) remain independent of other apps. No automatic tag.
 
 ## Open for explicit owner decision
 Should source Novel repo visibility change from public to private? Current source is public and private novel data is separately protected. Decide independently; do not change from docs-only work.

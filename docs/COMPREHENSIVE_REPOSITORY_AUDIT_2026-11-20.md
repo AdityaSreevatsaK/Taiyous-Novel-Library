@@ -1,6 +1,6 @@
 # Comprehensive Repository Audit and Remediation
 
-**Repository:** AdityaSreevatsaK/Taiyous-Personal-Library  
+**Repository:** AdityaSreevatsaK/Taiyous-Novel-Library  
 **Audit baseline:** `master` at `e640ef9929b2b97771d1fc0b5f19fd105cd64599`, 20 November 2026.  
 **Scope:** Production Novel Library application, same-origin Cloudflare Pages Functions, private Hugging Face gateway, local IndexedDB, EPUB/ZIP import, browser/offline behaviour, GitHub Actions, security rules, tests and operations.
 
@@ -45,7 +45,7 @@ This audit identified concrete, fixable gaps in **private personal-data write pr
 ### Reliability and data correctness
 - **Preserved:** Cloud catalogue is authoritative for hosted books; local cached EPUBs and archived records survive temporary remote missing catalogue; safe revision-conditional catalogue writes; no false Finished status from an ongoing novel; local offline deletion requires verified hosted replacement; progress still persisted during reading.
 - **Fixed:** Live progress/review edits surviving concurrent refresh; no cached fake hosted EPUB; PNG/WebP offline cover persistence.
-- **Known limitation:** Per-book progress/review/collections currently use timestamp merge and independent writes. Two devices can still race and lose later-but-stale edits. [Issue #34](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/34) requires revision-safe CAS and an isolated disposable private dataset plus **two actual authenticated browser sessions**. Do not merge a speculative sync change without that evidence.
+- **Known limitation:** Per-book progress/review/collections currently use timestamp merge and independent writes. Two devices can still race and lose later-but-stale edits. [Issue #34](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/34) requires revision-safe CAS and an isolated disposable private dataset plus **two actual authenticated browser sessions**. Do not merge a speculative sync change without that evidence.
 - **Recovery:** Keep independent backups before destructive operations. Existing permission for routine code PR merges is **not** permission to delete or rewrite the real HF dataset.
 
 ### Architecture and maintainability

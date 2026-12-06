@@ -6,13 +6,13 @@
 
 | Area | Behaviour |
 | --- | --- |
-| Library and search | Compact responsive bookshelf; All, Trying out, Reading, Unread and Finished; global search spanning all novels; scoped search within shelves, tags and collections; alphabetical tag/collection results |
+| Library and search | Compact responsive bookshelf; All, Trying out, Reading, Unread and Finished; 120-book catalogue pages with logical page restoration for ordinary unsearched title-sorted views; global search spanning all novels; scoped search within shelves, tags and collections; alphabetical tag/collection results |
 | Novel tags | Click imported or personal tags to open a list of novels with that tag; tags are not collections |
 | Named collections | Create, rename and delete collections; assign/remove novels without deleting books; series grouping such as *Harry Potter*; local state plus revision-checked private-dataset synchronisation when signed in with HF OAuth |
-| Details | Synopsis and metadata; reading progress; original source links; chapters; personal tags and summary; comments below information in left column. Synopsis saves prompt for confirmation; personal tags are batched as a draft and confirmed once. |
+| Details | Synopsis and metadata; reading progress; original source links; 25-chapter detail pages and full chapter search; personal tags and summary; comments below information in left column. Synopsis saves prompt for confirmation; personal tags are batched as a draft and confirmed once. |
 | Rating and comments | Personal 1–10 rating in the green novel header, and separate reading notes. Locally cached; when connected for a hosted book, written to separate private per-book JSON documents and reloaded from cloud |
 | Reading | EPUB.js vertical chapter scroll; chapter selection/search; local reading progress and resume; chapter navigation at bottom-left (**Previous**) and bottom-right (**Next**); keyboard arrow shortcuts; header navigation to novel details and library. Bookmarkable `/novels/<title-slug>` and `/novels/<title-slug>/read` routes support direct links and browser history; legacy `/book/<id>` links are resolved and rewritten to the name-based route. Duplicate titles receive a short ID suffix to prevent ambiguity. Internal storage and progress remain keyed by immutable ID. |
-| Appearance | Six saved theme IDs (Sepia, Paper, Charcoal, Midnight, Ocean and Plum), fonts, line height, font size and reading width |
+| Appearance | Eight themes (Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage), fonts, line height, font size and reading width |
 | Novel cover artwork | Real JPEG covers are loaded from the private Hugging Face Dataset when catalogue entries contain `coverPath: data/novels/<existing-id>/cover.jpg`. Images appear on the bookshelf, advanced search results and novel details, are cached in a new IndexedDB `covers` store for offline reuse, and fall back to generated covers when missing or unavailable. Existing EPUBs, ZIPs and novel IDs are unchanged. |
 | EPUB and ZIP download | **Download EPUB** saves a real `.epub` file through the browser. Uses a cached EPUB, or obtains one from the authorised private dataset if missing. **Original ZIP** is offered only when a hosted archive exists and requires a network fetch |
 | Book imports | Local EPUB/ZIP imports and IndexedDB caching. When connected, may publish EPUB, ZIP (when provided) and catalogue to the separate private dataset |
@@ -83,3 +83,16 @@ PR #110 delivered revision-safe cross-device progress/review/collection sync, wi
 - The historic Hugging Face Space staging deployment workflow is retired from `master`; the private Dataset is retained.
 - Validate cross-device collections/reviews and novel reading before major releases.
 - Never write real book files or the private dataset as part of CI smoke tests.
+
+## Current delivered additions
+
+- [#138](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/138): 5,000-member collections subject to byte limits; [#144](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/144): 25 chapters per details page.
+- [#145](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/145): extracted deterministic collection edits; [#146](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/146): separate catalogue/cloud/notes/progress type contracts, no storage migration.
+- [#147](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/147): 120-book catalogue pages, logical page restoration for ordinary title-sorted unsearched views on Back/reload.
+- [#148](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/148): five quoted-dialogue appearances, Colour + italic default, eight theme-specific colours and source-CFI preservation.
+- [#149](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/149): wait for authentication/catalogue bootstrap before opening hosted bookmarks.
+- [#152](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/152): selected-novel protected editor, shared with Master Controls; fresh passphrase every opening.
+- [#153](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/153): protected Undo completion without resetting cursor, consistent hero action typography/icons, remove routine saved captions.
+- [#154](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/154): bounded JSON, logout credential-revocation request and cookie clearing, private-response isolation, atomic personal-index deletion, deployment credential isolation and live anonymous probes.
+
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [validation](SMART_READER_VALIDATION.md). Reader preferences and usage analytics remain device-local. V2 is not the production authority.

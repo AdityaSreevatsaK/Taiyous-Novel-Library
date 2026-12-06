@@ -1,7 +1,7 @@
 # Contributing and AI Agent Collaboration
 
 ## Project scope
-This repository owns the production Novel Library application, its private-data gateway, CI/deployment integration, tests and documentation. Refer to `AGENTS.md` and all `docs/*.md` before editing. Other Taiyou repositories have independent owners and release processes.
+This repository owns the production Novel Library application, its private-data gateway, CI/deployment integration, tests and documentation. Refer to `AGENTS.md`, canonical working docs and relevant topic-specific docs before editing; dated audits are historical evidence. Other Taiyou repositories have independent owners and release processes.
 
 ## Canonical working documentation
 
@@ -30,3 +30,7 @@ Propose interfaces to the owning repo instead of editing sibling repos. Shared C
 
 ## Reporting
 Always distinguish scaffold from implemented product, unverified from tested, committed from merged, merged from deployed, and manual settings from programmatically applied settings. Include exact PR/workflow links and unaddressed issues.
+
+## Documentation and preview exceptions
+
+Read [Project State](docs/PROJECT_STATE.md), [Changelog](CHANGELOG.md) and [security contract](docs/ECOSYSTEM_SECURITY.md). Smart Reader #150 requires explicit owner post-benchmark approval; routine merge authority does not override it. Verify the deployed anonymous API probe and actual disposable HF execution step. Update relevant docs, not historical facts.

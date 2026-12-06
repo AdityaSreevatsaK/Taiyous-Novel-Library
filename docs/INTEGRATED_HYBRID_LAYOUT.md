@@ -1,6 +1,6 @@
 # Integrated Grand Library + Literary Journal
 
-Status: owner-approved design promoted through the guarded `release/full-width-blue-library-20261114` branch. Keep this document as the design and regression acceptance specification.
+Status: owner-approved design promoted through the guarded `release/full-width-blue-library-20261114` branch. Keep this document as historical design rationale; current acceptance is defined by [UX contract](UX_BEHAVIOUR_CONTRACT.md) and [Testing and Release Runbook](TESTING_RELEASE_RUNBOOK.md).
 
 ## Purpose
 
@@ -28,7 +28,7 @@ Combine the agreed **Grand Library** opening with the **Literary Journal** index
 ## Release verification checklist
 
 - [ ] Production build, TypeScript, unit tests and security audit pass.
-- [ ] Desktop and phone browser smoke covers the real dynamic (synthetic test) EPUB, hero, editorial index, title links, six themes, navigation, collections and Trying Out.
+- [ ] Desktop and phone browser smoke covers the real dynamic (synthetic test) EPUB, hero, editorial index, title links, eight themes, navigation, collections and Trying Out.
 - [ ] Offline cold launch, EPUB access, search, private OAuth and Owner-mode regression checks remain green.
 - [ ] Deploy through the existing gated Cloudflare Pages workflow only after full CI success.
 - [ ] Verify deployment reports success, and ask the owner to check the signed-in private catalogue and favourite novels on both devices.

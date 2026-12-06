@@ -44,10 +44,10 @@ PR #110 merged on 21 November 2026. It added bulk personal-state retrieval and r
 Opt-in workflow: .github/workflows/verify-hf-disposable.yml. It requires a dedicated HF_DISPOSABLE_TEST_TOKEN permitted to create/delete disposable private datasets. Never substitute the production dataset token. The helper creates a unique dataset and deletes only that dataset. Inspect the workflow and scripts before execution; a green run is not evidence if the token was absent or the integration step skipped.
 
 Evidence recorded for PR #110:
-- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301096)
-- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44919301039)
-- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44921602074)
-- [Two-browser acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/44924684751)
+- [Verify/browser suite](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301096)
+- [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44919301039)
+- [Disposable private HF integration](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44921602074)
+- [Two-browser acceptance](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/44924684751)
 
 The two-browser acceptance did not exercise Hugging Face interactive consent/PKCE redirect. It validates the authenticated-session boundary after two independent encrypted sessions were established. Keep this distinction explicit.
 
@@ -134,3 +134,7 @@ Ordinary title-sorted, unsearched catalogue views retain their selected logical 
 ### Allowlisted static feature previews
 
 The existing Deploy Design Preview workflow supports the design exploration and Smart Reader Formatter targets only. The reader source is feature/smart-reader-formatting, Cloudflare alias smart-reader-preview. Builds and browser checks run without deployment secrets; only static artifacts are passed to the trusted master publication job, which maps the two exact target names to non-production aliases and rejects all others. No functions directory, private HF API or production session is deployed. The reader preview supports fictional examples and local EPUBs, restricts external connections/assets, and does not sync progress. A preview success is not production approval. Keep the smart reader PR as a draft until validation gates are met; publish no private EPUB or text. The normal master deploy pipeline is unchanged.
+
+## Security release and experimental performance gates
+
+See [Project State](PROJECT_STATE.md) for exact master Verify, CodeQL, production publish and real disposable HF execution evidence. The public API probe (`scripts/public_api_security_probe.mjs`) uses no credentials, real novel IDs or valid mutation payloads. It checks anonymous denial, cache headers and public shell CSP after publishing. The deployment CLI is fixed and installed without publishing credentials; reject non-static preview artefacts. For Smart Reader, record p50/p95/p99, exact baseline/head, fixtures, raw samples and cross-platform matrix; [latest benchmark](SMART_READER_VALIDATION.md) does not clear the long mobile tail gate. A preview/benchmark pass is not owner merge approval.

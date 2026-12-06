@@ -18,7 +18,7 @@ If GitHub, local runtime, secrets, private HF data or Cloudflare telemetry canno
 
 ## Project identity and boundaries
 
-- Repository: https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library
+- Repository: https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library
 - Production: https://taiyous-personal-library.pages.dev
 - Production source branch: master.
 - App shell/source: public. Novel data: private HF Dataset AdityaSreevatsaK/Taiyous-Novels.
@@ -48,7 +48,7 @@ Main areas: src/App.tsx (orchestration); src/components/ (UI); src/lib/ (routing
 
 The app shell is public. OAuth tokens and owner credentials remain server-side. HF dataset access is authenticated and server-enforced. Owner authorisation is separate from ordinary sign-in.
 
-## Current personal-state implementation: PR #110
+## Personal-state foundation: PR #110 (historical milestone)
 
 PR #110, “Bulk personal state and revision-safe PATCH migration”, merged to master on 21 November 2026. Merge commit: d774b9121999c15d233b144e522fee5959305cd1. That SHA is historical; repeat the dynamic preflight for the current master and deployment.
 
@@ -105,3 +105,9 @@ Standing authorisation excludes destructive production data operations, bulk ass
 - Avoid duplicated long descriptions. Maintain one canonical explanation and link elsewhere.
 - Keep a current-state document with last-verified SHA/date and explicit implemented/partial/planned/deprecated/unverified labels.
 - Never claim private data, OAuth, mobile hardware or production behaviour was tested unless evidence covers it.
+
+## Current release exceptions and documentation authority
+
+Read [Project State](docs/PROJECT_STATE.md), [Smart Reader validation](docs/SMART_READER_VALIDATION.md) and live issue #128. Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates.
+
+Preserve protected owner operations and explicit completion override (completedAt=0); ordinary personal edits and privileged catalogue operations have different server boundaries. Inspect actual publish/probe and provider execution steps. Update snapshot, changelog and relevant contracts in each substantial PR; preserve dated historical evidence. Inspect GitHub About separately from README. Never invent account settings or private acceptance evidence.

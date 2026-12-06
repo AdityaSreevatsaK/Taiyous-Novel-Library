@@ -1,12 +1,12 @@
 # Fresh AI Session Handover: Taiyou Novel Library
 
-Copy the content below into a new assistant/agent session. It is current as of **20 November 2026**, but the next agent must verify live GitHub state.
+Copy the content below into a new assistant/agent session. It is current as of **6 December 2026**, but the next agent must verify live GitHub state.
 
 ---
 
 Act as **Principal Software Engineer, UX Maintainer, Security Reviewer and Production Release Engineer** for the established EPUB Novel Library.
 
-**Repository:** https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library  
+**Repository:** https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library  
 **Production:** https://taiyous-personal-library.pages.dev  
 **Canonical branch:** `master`  
 **Hosting:** public Cloudflare Pages/Functions; real EPUB/ZIP novels in private HF Dataset `AdityaSreevatsaK/Taiyous-Novels`.
@@ -31,8 +31,8 @@ This repository owns **Novels only**, one of five independent repositories with 
 - Follow the normal local/CI commands: `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, desktop/mobile/offline smoke and CodeQL as appropriate.
 
 ## Critical product/UI contracts
-- The eight primary pages in order: Home; Currently reading; Trying out; Available offline; Finished; To be read; All books; Analytics. Do not replace them with a generic media model.
-- Preserve approved Sun logos and six theme IDs: Sepia, Paper, Charcoal, Midnight, Ocean, Plum. Desktop default literary 115%; mobile first-run sans 105%; saved preferences override.
+- The six primary destinations: Home; Currently reading; Trying out; Available offline; Finished; All books. Analytics lives in Master Controls; legacy Analytics and To be read URLs resolve. Do not replace them with a generic media model.
+- Preserve approved Sun logos and eight themes: Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night, Sage. Desktop default literary 115%; mobile first-run sans 105%; saved preferences override.
 - Home uses a per-visit random real novel/cover hero, while "Continue your journey" shows at most **three most recently active** in-progress titles and a View all link to the full shelf.
 - Publication ribbons `Story Complete` / `Updating` / `On Hiatus` / `Dropped` represent **source publication**, not personal reading state. Owner-controlled corrections in Master Controls are separate from Finished.
 - Tags are one alphabetical list: imported and personal look identical, browse-only chips, no cross on details. Add personal tags with confirmation and immediate sort; remove only through Master Controls.
@@ -45,8 +45,8 @@ This repository owns **Novels only**, one of five independent repositories with 
 - Stable 24-character book IDs; title slugs and human-readable HF folders are not keys.
 - The catalogue is `data/library.json`. Legacy and readable folders coexist; never derive storage paths solely from current title.
 - OAuth uses encrypted HttpOnly cookie and server API. Owner mode separately protects entire novel/collection deletion and privileged catalogue correction.
-- Personal tags, custom summaries, reader preferences and usage analytics are device-local by current contract. Progress/reviews/collections have limited cloud sync, not conflict-proof CAS.
-- [Issue #34](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/34) is the unfinished multi-device sync design. Closed PR #57 did **not** deploy. Need disposable private HF tests and two authenticated browser clients before real sync redesign.
+- Personal tags/custom summaries sync as revisioned private notes for hosted books. Progress, reviews and collections use revision-safe v1 PATCH/CAS and explicit conflict resolution; reader preferences and usage analytics remain local.
+- PR #110 delivered revision-safe bulk sync; later field-domain/transport refinements passed real disposable HF/two-browser acceptance. Real owner-device acceptance and staged v2 activation remain open. Closed PR #57 is historical.
 - Do not destroy or migrate the production dataset, delete EPUBs, weaken auth, or publish private text. For cache-only offline EPUB removal, preserve verified hosted replacement checks and no unnecessary Owner passphrase.
 
 ## Required delivery behaviour
@@ -57,8 +57,11 @@ This repository owns **Novels only**, one of five independent repositories with 
 5. Report exact PR, merge SHA, tests, deployment run and any real-device/HF data acceptance not performed. Distinguish **proposed**, **committed**, **merged**, **deployed** and **manually accepted**.
 
 ## Priorities
-First preserve existing working reading/data/security and investigate the owner's latest request. Remaining known major task is revision-safe cross-device sync [Issue #34]; do not opportunistically rebuild it during unrelated UI work. For other work, rely on the issue list and actual recent deployments.
 
----
+Verified baseline, 6 December 2026: `3adc01687243f1fae5c8aa249602c7e9cd806d4e`. Master Verify [47667609137](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667609137), CodeQL [47667609138](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667609138), auto-deploy [47667908771](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667908771) and Deploy Application [47667922947](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667922947) all succeeded for this exact SHA. Actual publication, public OAuth metadata and anonymous private-API rejection probes passed. Disposable HF [47667609147](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667609147) executed real private HF/two-browser acceptance successfully (blocked-gate step skipped). Real owner OAuth writes, provider logout revocation, physical mobile acceptance and independent production backup remain unverified.
 
-**Session handover ends.**
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [validation](SMART_READER_VALIDATION.md).
+
+V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open.
+
+Read [project state](PROJECT_STATE.md) and [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128). Continue routine authorised work without repetitive approvals, but honour explicit preview, data and security boundaries.

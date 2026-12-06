@@ -23,7 +23,7 @@ concurrency:
 jobs:
   request-release:
     if: >-
-      github.repository == 'AdityaSreevatsaK/Taiyous-Personal-Library' &&
+      github.repository == 'AdityaSreevatsaK/Taiyous-Novel-Library' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'master' &&
       github.event.workflow_run.conclusion == 'success' &&

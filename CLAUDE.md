@@ -13,3 +13,5 @@ This repository is **Taiyou's production Novel Library**. Its source is public, 
 Always inspect current `master`, PRs and workflow status. Never use historical Hugging Face Spaces/dev deployment instructions as current policy. Never alter the private production Dataset for an ordinary UI or documentation task.
 
 Routine, verified PR merges and guarded automatic deployment are owner-approved; deleting/migrating production data, changing auth/security policy, exposing private material and creating GitHub version tags are **not**. Verify actual deployment before reporting success.
+
+Read [current state](docs/PROJECT_STATE.md) and [Smart Reader validation](docs/SMART_READER_VALIDATION.md). Do not merge draft #150 without explicit owner post-benchmark approval. Verify actual production publication and anonymous private-API probe before claiming release.

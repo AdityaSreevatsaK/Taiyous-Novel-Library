@@ -1,6 +1,6 @@
 # Product Vision and Evolution
 
-This is a historical decision record, not a live implementation inventory. Read [AGENTS.md](../AGENTS.md), the [UX contract](UX_BEHAVIOUR_CONTRACT.md), [architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md), [operations guide](OPERATIONS_DECISIONS_AND_BACKLOG.md), and [project state](PROJECT_STATE.md). The active remediation register is [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/128).
+This is a historical decision record, not a live implementation inventory. Read [AGENTS.md](../AGENTS.md), the [UX contract](UX_BEHAVIOUR_CONTRACT.md), [architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md), [operations guide](OPERATIONS_DECISIONS_AND_BACKLOG.md), and [project state](PROJECT_STATE.md). The active remediation register is [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128).
 
 ## Product intent
 
@@ -31,4 +31,4 @@ A personal, book-first EPUB library with dependable long-form reading, genuine c
 
 Start with AGENTS.md and the README's canonical document table. Use the UX contract for UI decisions, architecture for data boundaries, the testing/release runbook for verification, and operations for incident recovery. Use the live issue register for prioritisation; do not revive outdated draft PRs from historical notes.
 
-The original three-document draft dated 21 November 2026 is preserved at [commit a35b2dd1](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/tree/a35b2dd1b19a47fa84086e24c96887b0c7781e51/docs). Its status/roadmap predates the merge of PR #110 and is superseded, not an active instruction. The design exploration branch is a separate preview, not a production replacement.
+The original three-document draft dated 21 November 2026 is preserved at [commit a35b2dd1](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/tree/a35b2dd1b19a47fa84086e24c96887b0c7781e51/docs). Its status/roadmap predates the merge of PR #110 and is superseded, not an active instruction. The design exploration branch is a separate preview, not a production replacement.
