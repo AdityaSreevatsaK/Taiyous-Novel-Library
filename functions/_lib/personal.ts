@@ -2,7 +2,7 @@ import { boundedRequestText, RequestTooLarge } from './request-body';
 import { MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_PERSONAL_DOCUMENT_BYTES } from '../../src/lib/collection-limits';
 import { validEpubPosition, validPreviousEpubPosition } from '../../src/lib/epub-position';
 import { applyReviewDomainPatch, type DomainPatch } from './personal-review-domains';
-import { commit } from '@huggingface/hub';
+import { commit, type CommitOperation } from '@huggingface/hub';
 
 // Personal JSON writes can include a large materialised index. Avoid the SDK's
 // default Xet WASM upload path inside Pages Functions; use the supported
@@ -224,6 +224,23 @@ function stateBody(data: PersonalState): string {
   const content = JSON.stringify(data) + '\n';
   if (encoder.encode(content).byteLength > INDEX_LIMIT) throw new Error('Private index exceeds limit');
   return content;
+}
+
+/** Delete only the selected novel's index entries at the same pinned revision.
+ * An absent legacy index needs no rewrite. A malformed index blocks deletion. */
+export async function removeNovelFromPersonalIndex(repo:string, token:string, sha:string, id:string):Promise<CommitOperation[]> {
+  if (!VALID_ID.test(id)) throw Error('Invalid novel ID');
+  const response = await pinnedFile(repo, token, sha, INDEX_PATH);
+  if (response.status === 404) return [];
+  if (!response.ok || Number(response.headers.get('Content-Length') || 0) > INDEX_LIMIT) throw Error('Cannot verify personal index');
+  const raw = await response.text();
+  if (encoder.encode(raw).byteLength > INDEX_LIMIT) throw Error('Oversized personal index');
+  const data = validateState(JSON.parse(raw));
+  const records = {...data.records};
+  const keys = ['data/personal/reviews/'+id+'.json','data/personal/progress/'+id+'.json'];
+  if (!keys.some(key=>Object.hasOwn(records,key))) return [];
+  for (const key of keys) delete records[key];
+  return [{operation:'addOrUpdate',path:INDEX_PATH,content:new Blob([stateBody({version:1,records})],{type:'application/json'})}];
 }
 
 function atPath(data: PersonalState, path: string): Snapshot {

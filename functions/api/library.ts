@@ -1,7 +1,7 @@
 import { boundedRequestText, RequestTooLarge } from '../_lib/request-body';
 import { commit, uploadFiles, type CommitOperation } from '@huggingface/hub';
 import { hasOwnerGrant } from './owner';
-import { personalRequest, personalBulkRequest } from '../_lib/personal';
+import { personalRequest, personalBulkRequest, removeNovelFromPersonalIndex } from '../_lib/personal';
 import { personalV2PreviewRequest } from '../_lib/personal-v2-gateway';
 import { parseNovelFilePath, verifiedNovelFolder } from '../../src/lib/novel-paths';
 import {
@@ -284,12 +284,16 @@ async function deleteHostedNovel(request: Request, token: string, env: PagesCont
   if (existence.some(response => response.status !== 404 && !response.ok)) {
     return reject(502, 'Unable to verify private notes; nothing deleted');
   }
+  let indexOperations: CommitOperation[];
+  try { indexOperations = await removeNovelFromPersonalIndex(DATASET_REPO, token, revision, id); }
+  catch { return reject(502, 'Cannot safely verify the personal-state index; nothing deleted'); }
   const operations: CommitOperation[] = [
     { operation: 'addOrUpdate', path: 'data/library.json', content: new Blob([
       JSON.stringify({ ...catalog, books: books.filter(entry => entry.id !== id) }, null, 2) + '\n',
     ], { type: 'application/json' }) },
     { operation: 'delete', path: folder },
     ...personalPaths.filter((_, i) => existence[i].ok).map(path => ({ operation: 'delete' as const, path })),
+    ...indexOperations,
   ];
   try {
     await commit({
