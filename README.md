@@ -32,13 +32,13 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 - **`master`** is the production source branch. Verified merges deploy **automatically** to Cloudflare after successful `master` Verify + CodeQL checks. The owner has granted standing approval for routine reviewed PR merges and releases (19 November 2026); see [AGENTS.md](AGENTS.md).
 - Short-lived feature/fix branches may open pull requests against `master`. The former long-lived `dev` branch was merged and deleted.
 - **[PR #110](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/110)** merged on 21 November 2026 (commit `d774b9121999c15d233b144e522fee5959305cd1`). It introduced bulk personal-state retrieval and revision-safe PATCH/conflict handling. See [Project State](docs/PROJECT_STATE.md) and [Architecture](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md).
-- There is **no published GitHub Release or version tag**. A package version is not a release announcement. **Do not create a `v1.0` tag or GitHub Release without the owner's explicit approval and acceptance testing.**
+- A package version or historical branch-archive tag is not a published product release. **Do not create a `v1.0` tag or GitHub Release without the owner's explicit approval and acceptance testing.**
 
 ## Features
 
-- **Library:** responsive bookshelf, alphabetic browsing, global/advanced search, imported and personal tags, independent named collections, and a **Trying out** shelf.
-- **Novel details:** synopsis, chapter list and jump-to-chapter, progress, optional private-dataset covers, 1–10 ratings, comments and source metadata. Personal synopsis and tag edits require confirmation.
-- **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, eight themes (Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage), typography and reading-width controls. Font stacks use locally installed or system fonts without third-party font requests.
+- **Library:** responsive bookshelf, alphabetic browsing, global/advanced search, imported and personal tags, independent named collections, and a **Trying out** shelf. Large catalogue grids use 120-book pages; ordinary title-sorted unsearched views restore their logical page on Back/reload.
+- **Novel details:** synopsis, 25-chapter pages, full chapter search and jump-to-chapter, progress, optional private-dataset covers, 1–10 ratings, comments and source metadata. Personal synopsis and tag edits require confirmation.
+- **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, eight themes (Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage), typography and reading-width controls. Five quoted-dialogue appearances (Colour + italic default), edition-aware resume and local in-book search. Font stacks use locally installed or system fonts without third-party font requests.
 - **Files:** import EPUB or supported novel ZIP files; download EPUBs and original ZIPs where available.
 - **Offline:** installable PWA, local bookshelf management and **Save all offline**. A downloaded EPUB can be removed with ordinary confirmation only after the hosted replacement is verified.
 - **Private cloud:** Hugging Face OAuth for novel imports, covers, reading progress, personal reviews and collections. Personal tags and custom summaries use the same revision-safe private notes sync; reader settings remain device-local.
@@ -56,7 +56,7 @@ For complete behaviour, see [Capabilities and offline behaviour](docs/CAPABILITI
 
 **Sign-in:** Hugging Face OAuth establishes an encrypted, Secure, HttpOnly server-side session; the HF token is not exposed to React. A fine-grained token entered manually is an **in-memory legacy fallback**. Verify its current permissions and write behaviour in the implementation before changing or documenting it.
 
-**Owner mode:** Deleting an *entire novel* or named collection requires a fresh owner session, separate Owner passphrase and exact-title confirmation. Removing just a locally downloaded EPUB **does not** require Owner mode. Full deletion remains disabled without the Owner secret.
+**Owner mode:** A fresh-passphrase selected-novel Master Controls popup supports protected editing and Undo completion without resetting reading position. Deleting an *entire novel* or named collection requires a fresh owner session, separate Owner passphrase and exact-title confirmation. Removing just a locally downloaded EPUB **does not** require Owner mode. Full deletion remains disabled without the Owner secret.
 
 **Novel catalogue integrity:** The production code already guards imports with revision-checked commits and refuses unsafe catalogue overwrites. The web upload limit is about **70 MiB per file / 75 MiB per request**; use the separate Storage Controller for larger archives.
 
@@ -82,7 +82,7 @@ The [Verify novel reader](.github/workflows/verify.yml) workflow runs TypeScript
 
 1. Agents implement on feature branches, open and review PRs, and **merge routine changes without asking again** once the required PR checks pass, unless the owner explicitly opts out.
 2. After a successful `master` push-based [Verify novel reader](.github/workflows/verify.yml) run, [Auto deploy verified master](.github/workflows/auto-deploy-verified-master.yml) checks the exact current commit and successful CodeQL result, then dispatches [Deploy Application](.github/workflows/deploy-standalone.yml) with **Publish** enabled.
-3. The existing guarded deployment workflow independently rechecks TypeScript, tests, production audit, build privacy and offline reader, deploys the static PWA **and** private Cloudflare Pages Functions, and verifies publicly accessible OAuth client metadata.
+3. The existing guarded deployment workflow independently rechecks TypeScript, tests, production audit, build privacy and offline reader, deploys the static PWA **and** private Cloudflare Pages Functions, and verifies publicly accessible OAuth client metadata and anonymous private-API rejection.
 4. Check the **completed deployment job**, then verify OAuth sign-in, desktop/mobile reading and offline PWA startup at https://taiyous-personal-library.pages.dev. A green PR or merge alone is not proof of publishing.
 
 A manual `master` deploy with Publish enabled remains available as a **recovery fallback**, not the normal release process. Destructive dataset changes, owner/auth/permission changes, public-data exposure, and version tags/releases still require separate explicit owner approval.
@@ -93,7 +93,12 @@ Further reading: [Cloudflare operations](docs/STANDALONE_PWA.md) · [OAuth and O
 
 Additional audit notes: [Evidence-based validation of the 17 November report](docs/AUDIT_VALIDATION_2026-11-17.md).
 
-## Remaining manual security gates
+## Current release evidence and open gates
 
-- **Protect `master`:** in GitHub repository **Settings → Rules → Rulesets**, create an active branch ruleset targeting `master`, require pull requests and successful `verify` and `CodeQL JavaScript and TypeScript` checks before merging, and restrict bypass permissions. The repository's `CODEOWNERS` file names the owner, but does **not** enforce reviews until branch protection is configured.
-- **Disposable sync acceptance:** configure `HF_DISPOSABLE_TEST_TOKEN` as a repository Actions secret using a short-lived, dedicated Hugging Face test account/token with **no access to production novels**. The [isolated test workflow](.github/workflows/verify-hf-disposable.yml) creates and deletes only a randomly named disposable private dataset. Its green status when the secret is missing is **not** a completed HF integration test. PR #110's isolated two-browser/disposable-HF integration passed, but its injected sessions did not test the provider's interactive consent, authorisation redirect or PKCE exchange. Validate that remaining sign-in journey separately in a safe isolated environment; closed PR #57 is historical, not a pending merge.
+See [Project State](docs/PROJECT_STATE.md), [Changelog](CHANGELOG.md), [security contract](docs/ECOSYSTEM_SECURITY.md) and [remediation register #128](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/128).
+
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [Smart Reader validation](docs/SMART_READER_VALIDATION.md).
+
+V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open.
+
+The dedicated disposable HF workflow has executed real isolated acceptance. A green run with a skipped-secret step is not provider evidence. Owner reported real Incognito HF sign-in on 29 November; current account-side security settings and physical devices remain unverified. See [repository settings](docs/REPOSITORY_SETTINGS.md). Do not change visibility or permissions in documentation work.

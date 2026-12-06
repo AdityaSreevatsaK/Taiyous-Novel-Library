@@ -1,12 +1,27 @@
 # Project State Snapshot
 
-**Verified baseline:** 2 December 2026  
+**Verified baseline:** 6 December 2026  
 **Repository:** AdityaSreevatsaK/Taiyous-Personal-Library  
 **Default/production branch:** master  
-**Audited base master SHA:** 818d022ade105c778edfd4a16a85530efe5d2c75  
+**Audited base master SHA:** 3adc01687243f1fae5c8aa249602c7e9cd806d4e  
 **Production URL:** https://taiyous-personal-library.pages.dev
 
 This is a dated evidence snapshot, not live telemetry. Future agents must repeat the dynamic preflight in AGENTS.md before relying on it.
+
+## Latest release evidence
+
+Verified baseline, 6 December 2026: `3adc01687243f1fae5c8aa249602c7e9cd806d4e`. Master Verify [47667609137](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667609137), CodeQL [47667609138](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667609138), auto-deploy [47667908771](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667908771) and Deploy Application [47667922947](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667922947) all succeeded for this exact SHA. Actual publication, public OAuth metadata and anonymous private-API rejection probes passed. Disposable HF [47667609147](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47667609147) executed real private HF/two-browser acceptance successfully (blocked-gate step skipped). Real owner OAuth writes, provider logout revocation, physical mobile acceptance and independent production backup remain unverified.
+
+- [#138](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/138): 5,000-member collections subject to byte limits; [#144](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/144): 25 chapters per details page.
+- [#145](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/145): extracted deterministic collection edits; [#146](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/146): separate catalogue/cloud/notes/progress type contracts, no storage migration.
+- [#147](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/147): 120-book catalogue pages, logical page restoration for ordinary title-sorted unsearched views on Back/reload.
+- [#148](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/148): five quoted-dialogue appearances, Colour + italic default, eight theme-specific colours and source-CFI preservation.
+- [#149](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/149): wait for authentication/catalogue bootstrap before opening hosted bookmarks.
+- [#152](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/152): selected-novel protected editor, shared with Master Controls; fresh passphrase every opening.
+- [#153](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/153): protected Undo completion without resetting cursor, consistent hero action typography/icons, remove routine saved captions.
+- [#154](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/154): bounded JSON, logout credential-revocation request and cookie clearing, private-response isolation, atomic personal-index deletion, deployment credential isolation and live anonymous probes.
+
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [benchmark evidence](SMART_READER_VALIDATION.md).
 
 ## Status classification
 
@@ -42,7 +57,7 @@ The two-browser test exercised real shipping Pages Functions locally over HTTPS,
 
 At the 2 December 2026 preflight, master was `818d022ade105c778edfd4a16a85530efe5d2c75`. GitHub recorded successful [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719305553), [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719305308), [auto-deploy](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719822029) and [Deploy Application](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/46719853881) runs for that exact SHA. This is workflow evidence, not a credentialed production or physical-device acceptance test.
 
-## Current priority
+## Historical 2 December priority (superseded by latest evidence)
 
 PR #112 and #113 have merged and deployed following Verify and CodeQL. On 29 November the owner reported real HF Incognito sign-in with private novel access. The remaining owner-dependent gates are a real physical-device mobile/offline check and an independently encrypted, verified production HF dataset backup. [Synthetic scale and recovery matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md) describes the new CI tests and their limits.
 
@@ -63,3 +78,7 @@ Verified base master: `942afddaad14caec1d17f7e463cbc6f5dd8bcdc2`.
 - Real disposable HF and two-browser acceptance [47298727479](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47298727479) executed successfully on predecessor `d0349df072a618651f94daceecae56ab2396c3a0`. The final npm dependency update does not have a matching disposable acceptance run in the inspected master history. Do not equate synthetic CI or predecessor acceptance with exact-SHA provider acceptance.
 - PRs #120, #121, #138 and #139 are merged. The current branch review preserves the isolated design preview; its experimental app changes are not production-ready. The historical documentation draft is reconciled rather than reintroducing its stale status claims.
 - Actual owner cloud-write/read-back, independent production backup/restore and the remaining [TNL remediation gates](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/128) remain open. No private dataset was inspected or changed during this documentation reconciliation.
+
+## Remaining acceptance and remediation
+
+V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open. Use [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/issues/128) as the live closure register. No private production dataset inspected or modified during this reconciliation.

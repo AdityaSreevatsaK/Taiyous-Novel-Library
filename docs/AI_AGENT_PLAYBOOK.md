@@ -1,6 +1,6 @@
 # AI Agent Playbook: Taiyou's Personal Library
 
-**Status:** Maintainer guide; state last reconciled 21 November 2026. Follow the dynamic preflight in root AGENTS.md before acting. **Applies to the existing production Novel Library**, not the other Taiyou applications.
+**Status:** Maintainer guide; state reconciled 6 December 2026. Follow the dynamic preflight in root AGENTS.md before acting. **Applies to the existing production Novel Library**, not the other Taiyou applications.
 
 **Start here:** [Root AGENTS rules](../AGENTS.md) | [README](../README.md) | [UX contract](UX_BEHAVIOUR_CONTRACT.md) | [Architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md) | [Testing and release](TESTING_RELEASE_RUNBOOK.md) | [Operations and decisions](OPERATIONS_DECISIONS_AND_BACKLOG.md).
 
@@ -88,7 +88,7 @@ Always inspect the imports and newest code before asserting a component's owners
 ## 5. Rules for user-facing changes
 
 - Follow [UX behaviour contract](UX_BEHAVIOUR_CONTRACT.md). It records approved layouts and exact prior regressions.
-- Preserve the eight navigation destinations, the approved Sun brand, eight themes, theme-specific contrast, mobile defaults, reader right-hand controls, and the bottom Previous / chapter picker / Next navigation.
+- Preserve the six primary destinations and Analytics inside Master Controls, the approved Sun brand, eight themes, theme-specific contrast, mobile defaults, reader right-hand controls, and the bottom Previous / chapter picker / Next navigation.
 - Make functionality visible. A selected collection must have a real **Remove** action, not an ambiguous **Added** button.
 - Prefer small themed app-owned dialogs and stacked toasts over browser-native confirmation boxes and giant overlays.
 - Existing imported genres and personal tags appear identically, alphabetically; the novel page is **add-only** for personal tags. Removal is in Master Controls, not via an accidental cross.
@@ -104,10 +104,10 @@ Read [Architecture and data lifecycle](ARCHITECTURE_AND_DATA_LIFECYCLE.md) befor
 
 - Cloud catalogue and EPUB/ZIP/cover assets: private HF Dataset.
 - Per-book reading progress, notes/reviews and collections: selected synced private documents, also locally available/cached.
-- Personal tags, custom synopsis, reader settings and local usage analytics: **device-local** according to the current contract.
+- Personal tags and custom synopsis sync for hosted books through revisioned private notes; reader settings and usage analytics remain device-local.
 - PR #110 merged on 21 November 2026 (commit d774b9121999c15d233b144e522fee5959305cd1) and implements bulk progress/review/collection retrieval, revision-bound sidecar bootstrap, selective PATCH and conflict handling. See Architecture, Testing/Release and Project State docs.
 - The disposable private-HF and two-browser Pages acceptance passed for PR #110. It did not exercise interactive Hugging Face consent/PKCE redirect; do not claim full sign-in E2E coverage.
-- Device-local tags, custom summaries and reader preferences are not automatically covered by PR #110. Inspect current persistence code before promising cross-device sync.
+- Later changes extend private notes sync to personal tags and custom summaries. Reader preferences remain local; inspect current persistence and conflicts before promising additional sync.
 
 ## 7. Engineering task matrix
 
@@ -176,3 +176,9 @@ Report in this structure:
 - [Fresh-session handover prompt](SESSION_HANDOVER_PROMPT.md)
 
 **Historical only:** `PROJECT_HANDOVER.md`, `STAGING.md`, `GITHUB_WORKFLOW.md` older revisions and old Hugging Face Spaces notes. They are not current production authority.
+
+## 12. Current feature boundaries
+
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Personal-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [benchmark evidence](SMART_READER_VALIDATION.md).
+
+NovelMasterDialog and NovelMasterEditor share per-record protected editing; progress-admin and reading-status distinguish completion reversal from reset. Dialogue spans preserve canonical source CFIs. Security #154 is deployed; read [security contract](ECOSYSTEM_SECURITY.md) and [project state](PROJECT_STATE.md) before changing auth or deployment. Do not claim all vulnerabilities are eliminated.

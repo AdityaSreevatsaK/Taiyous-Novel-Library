@@ -1,6 +1,6 @@
 # GitHub Workflow and Release Policy: Taiyou's Personal Library
 
-**Current production process: 20 November 2026.** This document replaces the retired manual-only/HF Spaces release instructions. Read [`AGENTS.md`](AGENTS.md) and the [full testing and release runbook](docs/TESTING_RELEASE_RUNBOOK.md).
+**Current production process: reconciled 6 December 2026.** This document replaces the retired manual-only/HF Spaces release instructions. Read [`AGENTS.md`](AGENTS.md) and the [full testing and release runbook](docs/TESTING_RELEASE_RUNBOOK.md).
 
 ## Repository and production
 - GitHub: `AdityaSreevatsaK/Taiyous-Personal-Library`, source **public**, canonical `master`.
@@ -21,7 +21,7 @@
 1. A `master` push starts [Verify novel reader](.github/workflows/verify.yml) and [CodeQL](.github/workflows/codeql.yml).
 2. [Auto deploy verified master](.github/workflows/auto-deploy-verified-master.yml) reacts only to a successful push Verify run for the **current** master SHA and requires matching successful CodeQL.
 3. It dispatches [Deploy Application](.github/workflows/deploy-standalone.yml) with Publish enabled.
-4. Deploy Application independently revalidates build, dependencies, package privacy and offline reading, compiles Functions, publishes to Cloudflare and verifies public OAuth JSON.
+4. Deploy Application independently revalidates build, dependencies, package privacy and offline reading, compiles Functions, publishes to Cloudflare and verifies public OAuth JSON and anonymous private-API rejection.
 5. A green dispatch is NOT proof of a successful deployment. Check the final deployment job and public site.
 6. A stale-commit refusal after a newer merge is an intended safety guard. Never bypass it to deploy an older SHA.
 
@@ -44,3 +44,7 @@ The owner's standing approval (19 November 2026) covers **routine, tested code/d
 Provide PR link, merged SHA, master Verify and CodeQL results, final Deploy Application success or failure, any manual acceptance remaining, and whether live private OAuth/data were actually tested.
 
 For full procedures, see [AI agent playbook](docs/AI_AGENT_PLAYBOOK.md), [testing/release](docs/TESTING_RELEASE_RUNBOOK.md), [operations](docs/OPERATIONS_DECISIONS_AND_BACKLOG.md) and [Standalone PWA](docs/STANDALONE_PWA.md).
+
+## Preview and release evidence
+
+See [verified baseline](docs/PROJECT_STATE.md). The static preview publisher permits only two fixed non-production aliases, validates artefacts, installs fixed Wrangler without Cloudflare secrets and scopes credentials to publishing. Smart Reader #150 remains draft pending explicit owner latency approval; a green matrix alone does not authorise merge.
