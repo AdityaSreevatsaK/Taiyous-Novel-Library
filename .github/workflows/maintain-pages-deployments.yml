@@ -1,0 +1,67 @@
+name: Maintain Cloudflare Pages deployments
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Dry-run plan, or apply a reviewed exact plan'
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+      fingerprint:
+        description: 'Exact SHA-256 fingerprint from the dry-run summary (apply only)'
+        type: string
+        required: false
+      paused:
+        description: 'I have paused deployments and will not deploy or roll back during cleanup'
+        type: boolean
+        default: false
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/maintain-pages-deployments.yml'
+      - 'scripts/pages_deployment_retention.py'
+  schedule:
+    - cron: '17 3 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: taiyou-pages-retention
+  cancel-in-progress: false
+jobs:
+  maintain:
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Novel-Library' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: standalone-staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify retention safety with synthetic data
+        run: python3 -m unittest discover -s tests -p 'test_pages_deployment_retention.py' -v
+      - name: Inventory or apply approved plan
+        env:
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          REQUESTED_MODE: ${{ inputs.mode || 'plan' }}
+          REVIEWED_FINGERPRINT: ${{ inputs.fingerprint }}
+          PAUSED: ${{ inputs.paused }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--mode plan)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REQUESTED_MODE" == apply ]]; then
+            args=(--mode apply --fingerprint "$REVIEWED_FINGERPRINT")
+            if [[ "$PAUSED" == true ]]; then args+=(--paused); fi
+          fi
+          python3 scripts/pages_deployment_retention.py "${args[@]}"
+      - name: Retention inventory and deletion audit (sanitised)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pages-retention-report
+          path: artifacts/pages-retention-*.json
+          if-no-files-found: ignore
+          retention-days: 14

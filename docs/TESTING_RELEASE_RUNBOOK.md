@@ -138,3 +138,7 @@ The existing Deploy Design Preview workflow supports the design exploration and 
 ## Security release and experimental performance gates
 
 See [Project State](PROJECT_STATE.md) for exact master Verify, CodeQL, production publish and real disposable HF execution evidence. The public API probe (`scripts/public_api_security_probe.mjs`) uses no credentials, real novel IDs or valid mutation payloads. It checks anonymous denial, cache headers and public shell CSP after publishing. The deployment CLI is fixed and installed without publishing credentials; reject non-static preview artefacts. For Smart Reader, record p50/p95/p99, exact baseline/head, fixtures, raw samples and cross-platform matrix; [latest benchmark](SMART_READER_VALIDATION.md) does not clear the long mobile tail gate. A preview/benchmark pass is not owner merge approval.
+
+## Cloudflare deployment retention
+
+Use the [retention runbook](PAGES_DEPLOYMENT_RETENTION.md). The maintenance workflow is separate from deployment and uses a reviewed exact inventory fingerprint; only manual apply can delete, without force. Do not deploy or roll back during apply.
