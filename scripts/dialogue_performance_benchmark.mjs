@@ -44,18 +44,36 @@ try {
   const output=await build({configFile:false,logLevel:'error',build:{write:false,minify:'esbuild',lib:{entry:join(dir,'entry.ts'),name:'DialogueBench',formats:['iife']}}});
   const chunk=(Array.isArray(output)?output:[output]).flatMap(item=>item.output).find(item=>item.type==='chunk');
   if(!chunk)throw Error('Missing benchmark bundle');
-  const browser=await chromium.launch({headless:true});
-  const report={revisions,head,chromium:browser.version(),runner:{cpu:cpus()[0]?.model,cores:cpus().length,memory:totalmem()},device,repetition,samples,metric:'decoration including classification; subsequent forced layout; independent classifier; no full navigation',results:[]};
+  // Bound the lifetime of each renderer heap and allow the browser event
+  // loop to process detached iframe cleanup between groups of trials.
+  // Never force GC, trim outliers, or silently reduce the requested samples.
+  const batchSize=100;
+  const report={revisions,head,chromium:null,runner:{cpu:cpus()[0]?.model,cores:cpus().length,memory:totalmem()},device,repetition,samples,batchSize,metric:'decoration including classification; subsequent forced layout; independent classifier; no full navigation',results:[],complete:false};
+  await mkdir('artifacts',{recursive:true});
+  const reportPath=join('artifacts','dialogue-performance-'+deviceName+'-'+repetition+'.json');
+  const persist=()=>writeFile(reportPath,JSON.stringify(report,null,2));
+  function stats(values){
+    const sorted=values.slice().sort((a,b)=>a-b);
+    const q=p=>sorted[Math.ceil(p*sorted.length)-1];
+    return {p50:q(.5),p95:q(.95),p99:q(.99),max:sorted.at(-1)};
+  }
+  await persist();
   try {
     for(const fixture of [{name:'short',count:40},{name:'representative',count:200},{name:'long',count:800},{name:'unquoted',count:200}]) {
-      const context=await browser.newContext({viewport:{width:device.width,height:device.height}});
+      const aggregate={fixture:fixture.name,words:0,paragraphs:fixture.count,modes:{},batches:[]};
+      report.results.push(aggregate);
+      for(let offset=0;offset<samples;offset+=batchSize){
+      const count=Math.min(batchSize,samples-offset);
+      const browser=await chromium.launch({headless:true});
+      report.chromium=browser.version();
       try {
+        const context=await browser.newContext({viewport:{width:device.width,height:device.height}});
         const page=await context.newPage();
         await page.goto('about:blank');
         await page.addScriptTag({content:chunk.code});
         const cdp=await context.newCDPSession(page);
         await cdp.send('Emulation.setCPUThrottlingRate',{rate:device.throttle});
-        const result=await page.evaluate(({fixture,samples,width,repetition})=>{
+        const result=await page.evaluate(async ({fixture,samples,width,repetition,offset})=>{
           const b=window.DialogueBench;
           const narration=['The rain fell steadily as she walked towards the station.','He considered the long journey and watched the distant lights.','The empty room was quiet except for the clock on the wall.','I remembered the long road and looked towards the dark horizon.'];
           const mixed=['She said, “Wait here, please.” He turned towards the door.','– Are you ready to leave now?','– Yes, we should go before the rain returns.','Mira: We need to take the other path.','Jon: I agree with your plan.','Please wait here, she whispered.','Are you leaving already?','Yes, I have no other choice.'];
@@ -86,28 +104,51 @@ try {
             }finally{frame.remove();}
           }
           function order(i){return Array.from({length:modes.length},(_,j)=>modes[(i+repetition+(i%2?modes.length-j:j))%modes.length]);}
-          for(let i=0;i<20;i++)for(const mode of order(i))measure(mode,false);
-          for(let i=0;i<samples;i++)for(const mode of order(i))measure(mode,true);
+          const yieldBrowser=()=>new Promise(resolve=>setTimeout(resolve,0));
+          for(let i=0;i<10;i++){
+            for(const mode of order(i+offset))measure(mode,false);
+            await yieldBrowser();
+          }
+          for(let i=0;i<samples;i++){
+            for(const mode of order(i+offset))measure(mode,true);
+            await yieldBrowser();
+          }
           if(expected.production!==expected['candidate-quotes'])throw Error('Candidate quote markup differs from production');
           for(const mode of modes.filter(m=>m.endsWith('-quotes')))if(out[mode].spans!==out.production.spans)throw Error('Quote span count differs: '+mode);
           if(expected['latest-smart']!==expected['candidate-smart']||expected['previous-smart']!==expected['candidate-smart'])throw Error('Smart span markup differs across revisions');
           // Separate classifier pass avoids introducing extra allocation
           // between timed DOM trials. Do not subtract unrelated percentiles.
           const blocks=lines.map(text=>({text}));
-          for(let i=0;i<samples;i++)for(const mode of order(i)){
-            const start=performance.now();
-            if(mode==='production'||mode.endsWith('-quotes'))b.dialogueRanges(lines);
-            else b[mode.split('-')[0]+'Classify'](blocks,'smart','balanced');
-            out[mode].classification.push(performance.now()-start);
+          for(let i=0;i<samples;i++){
+            for(const mode of order(i+offset)){
+              const start=performance.now();
+              if(mode==='production'||mode.endsWith('-quotes'))b.dialogueRanges(lines);
+              else b[mode.split('-')[0]+'Classify'](blocks,'smart','balanced');
+              out[mode].classification.push(performance.now()-start);
+            }
+            await yieldBrowser();
           }
           function stats(values){const sorted=values.slice().sort((a,b)=>a-b);const q=p=>sorted[Math.ceil(p*sorted.length)-1];return {p50:q(.5),p95:q(.95),p99:q(.99),max:sorted.at(-1)};}
           return {fixture:fixture.name,words:lines.join(' ').split(/\s+/).length,paragraphs:lines.length,modes:Object.fromEntries(modes.map(mode=>[mode,{...out[mode],stats:Object.fromEntries(['total','decorate','layout','classification'].map(metric=>[metric,stats(out[mode][metric])])),pairedDelta:stats(out[mode].total.map((t,i)=>t-out.production.total[i]))}]))};
-        },{fixture,samples,width:device.width,repetition});
-        report.results.push(result);
-        console.log('DIALOGUE_PROFILE '+JSON.stringify({device:device.name,repetition,fixture:result.fixture,words:result.words,samples,modes:Object.fromEntries(Object.entries(result.modes).map(([mode,v])=>[mode,{...v.stats,pairedDelta:v.pairedDelta,spans:v.spans}]))}));
-      } finally {await context.close();}
+        },{fixture,samples:count,width:device.width,repetition,offset});
+        aggregate.words=result.words;
+        aggregate.batches.push({offset,samples:count,stats:Object.fromEntries(Object.entries(result.modes).map(([mode,v])=>[mode,v.stats]))});
+        for(const [mode,values] of Object.entries(result.modes)){
+          const target=aggregate.modes[mode] ||= {total:[],decorate:[],layout:[],classification:[],spans:values.spans};
+          if(target.spans!==values.spans)throw Error('Span count changed between batches');
+          for(const key of ['total','decorate','layout','classification'])target[key].push(...values[key]);
+        }
+        for(const value of Object.values(aggregate.modes)){
+          value.stats=Object.fromEntries(['total','decorate','layout','classification'].map(key=>[key,stats(value[key])]));
+          value.pairedDelta=stats(value.total.map((t,i)=>t-aggregate.modes.production.total[i]));
+        }
+        await persist();
+        console.log('DIALOGUE_BATCH '+JSON.stringify({device:device.name,repetition,fixture:fixture.name,offset,samples:count,completed:offset+count}));
+      } finally {await browser.close();}
+      }
+      if(Object.values(aggregate.modes).some(v=>v.total.length!==samples||v.classification.length!==samples))throw Error('Incomplete benchmark sample count');
+      console.log('DIALOGUE_PROFILE '+JSON.stringify({device:device.name,repetition,fixture:aggregate.fixture,words:aggregate.words,samples,modes:Object.fromEntries(Object.entries(aggregate.modes).map(([mode,v])=>[mode,{...v.stats,pairedDelta:v.pairedDelta,spans:v.spans}]))}));
     }
-  }finally{await browser.close();}
-  await mkdir('artifacts',{recursive:true});
-  await writeFile('artifacts/dialogue-performance-'+deviceName+'-'+repetition+'.json',JSON.stringify(report,null,2));
+    report.complete=true;
+  }finally{await persist();}
 }finally{await rm(dir,{recursive:true,force:true});}

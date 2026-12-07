@@ -46,8 +46,19 @@ for(const name of names){
           return !!doc?.body?.textContent?.includes('The train is leaving.')&&!doc.querySelector('[data-taiyou-dialogue]');
         });
         await page.locator('.reader-loading').waitFor({state:'detached'});
+        // "Use global setting" restores smart, not quote-only. Prove both
+        // override inheritance and explicit switching to production quotes.
         await page.getByLabel('THIS NOVEL').selectOption('default');
-        await page.waitForFunction(()=>!!document.querySelector('.reader-page iframe')?.contentDocument?.querySelector('[data-taiyou-dialogue=""]'));
+        await page.waitForFunction(()=>{
+          const doc=document.querySelector('.reader-page iframe')?.contentDocument;
+          return !!doc && Array.from(doc.querySelectorAll('[data-taiyou-dialogue]')).some(s=>s.textContent==='Are you leaving already?'&&s.getAttribute('data-taiyou-dialogue')!=='quote');
+        });
+        await page.locator('.reader-loading').waitFor({state:'detached'});
+        await detector.selectOption('quotes');
+        await page.waitForFunction(()=>{
+          const doc=document.querySelector('.reader-page iframe')?.contentDocument;
+          return !!doc?.querySelector('[data-taiyou-dialogue=""]')&&!doc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue=""])');
+        });
         await page.locator('.reader-loading').waitFor({state:'detached'});
         if(errors.length||unexpected.length)throw Error(JSON.stringify({errors,unexpected}));
         console.log('SMART_READER_PREVIEW '+JSON.stringify({engine:name,viewport,mode:'smart',privateRequests:unexpected.length}));
