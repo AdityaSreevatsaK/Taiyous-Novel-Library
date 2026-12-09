@@ -18,7 +18,7 @@ button, input, select { -webkit-tap-highlight-color: transparent; }
 .brand-line { display: block; white-space: nowrap; font-size: 18px; margin-top: 3px; }
 .brand-dot { color: #c8be84; }
 .brand small { display: block; color: #99ad9f; font-size: 8px; letter-spacing: 1.25px; font-weight: 700; margin-top: 7px; white-space: nowrap; }
-.sidebar-scroll { flex: 1; overflow: auto; min-height: 0; padding: 0 14px; scrollbar-width: thin; scrollbar-color: #4c4f61 transparent; }
+.sidebar-scroll { flex: 1; overflow: auto; min-height: 0; padding: 0 14px; scrollbar-width: thin; }
 .side-caption { color: #839a8b; font-size: 10px; letter-spacing: 1.8px; margin: 14px 15px 18px; font-weight: 800; }
 .side-links { display: flex; flex-direction: column; gap: 5px; }
 .side-link { color: #b6b9c7; background: transparent; border: 0; width: 100%; display: flex; align-items: center; text-align: left; gap: 13px; padding: 13px 14px; border-radius: 10px; font-size: 13px; transition: .15s; }
@@ -185,7 +185,7 @@ button, input, select { -webkit-tap-highlight-color: transparent; }
 .reader-shell .reader-head-center small { color: var(--text); opacity: .92; }
 .reader-page iframe { border: none !important; }
 /* EPUB.js handles vertical scrolling within the current chapter. */
-.reader-page .epub-container { overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: #8a9c8b transparent; }
+.reader-page .epub-container { overscroll-behavior-y: contain; scrollbar-width: thin; }
 .reader-loading, .reader-error { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: var(--reader-paper); text-align: center; padding: 25px; }
 .loader-icon { color: #5f6688; animation: float 2s ease-in-out infinite; }
 .reader-loading strong, .reader-error strong { font: 500 23px Georgia, serif; }
@@ -1583,63 +1583,6 @@ a.details-top-title:focus-visible { outline: 2px solid #8088ac; outline-offset: 
 }
 .owner-dialog .owner-backup-step .owner-backup-ready {
   font-weight:700;color:var(--text);margin:12px 0 0;
-}
-
-/* Native, themed scrollbars retain browser scrolling, keyboard navigation and
-   touch inertia. These tokens also style the nested chapter controls. */
-html {
-  --library-scroll-track: #f4ebdd;
-  --library-scroll-thumb: #a88f70;
-  --library-scroll-hover: #80694d;
-  scrollbar-color: var(--library-scroll-thumb) var(--library-scroll-track);
-  /* The main page scrollbar is deliberately wide enough to grab on desktop.
-     Keep compact scrollbars inside chapter lists and dropdowns. */
-  scrollbar-width: auto;
-}
-html:has(.theme-light) {
-  --library-scroll-track: #f5f3f0;
-  --library-scroll-thumb: #a4a7a5;
-  --library-scroll-hover: #676e6b;
-}
-html:has(.theme-sepia) {
-  --library-scroll-track: #f4ebdd;
-  --library-scroll-thumb: #b29a77;
-  --library-scroll-hover: #8a7050;
-}
-html:has(.theme-dark),
-html:has(.theme-midnight),
-html:has(.theme-plum) {
-  --library-scroll-track: #26283a;
-  --library-scroll-thumb: #797a98;
-  --library-scroll-hover: #a4a2c0;
-}
-html:has(.theme-ocean) {
-  --library-scroll-track: #e7f0f3;
-  --library-scroll-thumb: #88abbc;
-  --library-scroll-hover: #56829b;
-}
-html::-webkit-scrollbar { width: 18px; height: 11px; }
-html::-webkit-scrollbar-track { background: var(--library-scroll-track); }
-html::-webkit-scrollbar-thumb {
-  border: 2px solid var(--library-scroll-track);
-  border-radius: 999px;
-  background: var(--library-scroll-thumb);
-}
-html::-webkit-scrollbar-thumb:hover { background: var(--library-scroll-hover); }
-.app-shell :is(.top-nav-links, .top-nav-dropdown, .advanced-tag-options),
-.reader-shell :is(.toc-list, .reader-chapter-picker-list, .settings-content),
-.details-shell :is(.details-chapter-list) {
-  scrollbar-color: var(--library-scroll-thumb) transparent;
-  scrollbar-width: thin;
-}
-.app-shell :is(.top-nav-links, .top-nav-dropdown)::-webkit-scrollbar,
-.reader-shell :is(.toc-list, .reader-chapter-picker-list, .settings-content)::-webkit-scrollbar {
-  width: 9px; height: 9px;
-}
-.app-shell :is(.top-nav-links, .top-nav-dropdown)::-webkit-scrollbar-thumb,
-.reader-shell :is(.toc-list, .reader-chapter-picker-list, .settings-content)::-webkit-scrollbar-thumb {
-  border: 2px solid transparent; border-radius: 999px;
-  background: var(--library-scroll-thumb); background-clip: padding-box;
 }
 
 /* Covers remain unobscured on hover. Full titles appear only for a

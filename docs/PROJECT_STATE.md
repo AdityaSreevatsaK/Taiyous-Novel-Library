@@ -23,6 +23,10 @@ Verified baseline, 6 December 2026: `3adc01687243f1fae5c8aa249602c7e9cd806d4e`. 
 
 Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [benchmark evidence](SMART_READER_VALIDATION.md).
 
+## Pending visual refinement (9 December 2026)
+
+Theme-aware native glowing scroll spine: CSS-only library and EPUB scrollbar styling, eight distinct palettes, standard-colour fallback and forced-colour handling. Desktop/mobile Chromium smoke assertions added. Deployment and physical-device visual acceptance remain unverified until the exact feature commit passes release gates. Preflight master `a74bb29cfe5844c87261d84c4b1e97028beb3ad7` passed Verify and CodeQL, but [deployment 47843810220](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47843810220) failed because the configured Pages project could not be found. No production URL or credentials changed by this refinement.
+
 ## Status classification
 
 | Capability | State | Evidence / qualification |

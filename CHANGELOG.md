@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Theme-aware glowing native scroll spine for the library, EPUB reader and nested controls; eight palettes, static gradient, standard browser fallback and system high-contrast behaviour. No reading-position or data changes. Added desktop/mobile browser regression assertions.
+
 ## 6 December 2026 - verified master delivery (not a tagged release)
 
 Verified baseline, 6 December 2026: `3adc01687243f1fae5c8aa249602c7e9cd806d4e`. Master Verify [47667609137](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667609137), CodeQL [47667609138](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667609138), auto-deploy [47667908771](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667908771) and Deploy Application [47667922947](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667922947) all succeeded for this exact SHA. Actual publication, public OAuth metadata and anonymous private-API rejection probes passed. Disposable HF [47667609147](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47667609147) executed real private HF/two-browser acceptance successfully (blocked-gate step skipped). Real owner OAuth writes, provider logout revocation, physical mobile acceptance and independent production backup remain unverified.

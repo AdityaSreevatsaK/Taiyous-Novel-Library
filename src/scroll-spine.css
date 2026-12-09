@@ -1,0 +1,58 @@
+/* A native scrollbar dressed as a book spine: no overlay, listeners, animation
+   or change to EPUB locations. The actual scroller is the outer epub-container. */
+html {
+  --library-scroll-track: #f1e9db; --library-scroll-thumb: #94703e; --library-scroll-hover: #765221; --library-scroll-glow: #d6ac69;
+  scrollbar-width: auto;
+  scrollbar-color: var(--library-scroll-thumb) var(--library-scroll-track);
+}
+html:has(.theme-sepia) { --library-scroll-track: #f1e9db; --library-scroll-thumb: #94703e; --library-scroll-hover: #765221; --library-scroll-glow: #d6ac69; }
+html:has(.theme-light) { --library-scroll-track: #f6f8fc; --library-scroll-thumb: #687b95; --library-scroll-hover: #475d7a; --library-scroll-glow: #a9c0df; }
+html:has(.theme-dark) { --library-scroll-track: #191d26; --library-scroll-thumb: #8997b7; --library-scroll-hover: #b4c2e0; --library-scroll-glow: #c4d2f4; }
+html:has(.theme-midnight) { --library-scroll-track: #0c1527; --library-scroll-thumb: #638fd9; --library-scroll-hover: #a4c6ff; --library-scroll-glow: #99c2ff; }
+html:has(.theme-ocean) { --library-scroll-track: #e9f2fa; --library-scroll-thumb: #387ca0; --library-scroll-hover: #245f80; --library-scroll-glow: #84c7e9; }
+html:has(.theme-plum) { --library-scroll-track: #211b2a; --library-scroll-thumb: #b480b6; --library-scroll-hover: #e2b3df; --library-scroll-glow: #f1bdf0; }
+html:has(.theme-night) { --library-scroll-track: #000000; --library-scroll-thumb: #929292; --library-scroll-hover: #c7c7c7; --library-scroll-glow: #e5e5e5; }
+html:has(.theme-sage) { --library-scroll-track: #dce7d7; --library-scroll-thumb: #527958; --library-scroll-hover: #345c3d; --library-scroll-glow: #a0c99b; }
+
+:is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--library-scroll-thumb) var(--library-scroll-track);
+}
+
+/* Standard scrollbar-color/width override WebKit pseudo-elements when non-auto.
+   Use the richer native thumb in supporting engines; Firefox retains the
+   standard coloured scrollbar. Keep system controls in forced-colour mode. */
+@media (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container)) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    html::-webkit-scrollbar { width: 18px; height: 11px; }
+    :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container)::-webkit-scrollbar { width: 10px; height: 10px; }
+    .reader-shell .reader-page .epub-container::-webkit-scrollbar { width: 12px; }
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-track {
+      background: var(--library-scroll-track);
+    }
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-thumb {
+      border: 2px solid var(--library-scroll-track);
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--library-scroll-thumb), var(--library-scroll-hover) 50%, var(--library-scroll-thumb));
+      background-clip: padding-box;
+      /* The luminous edge stays within the native scrollbar painting area. */
+      box-shadow: inset 0 0 4px 1px var(--library-scroll-glow);
+    }
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-thumb:horizontal {
+      background-image: linear-gradient(0deg, var(--library-scroll-thumb), var(--library-scroll-hover) 50%, var(--library-scroll-thumb));
+    }
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-thumb:hover,
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-thumb:active {
+      /* Keep the spine gradient in every pointer state; only intensify its glow. */
+      box-shadow: inset 0 0 5px 2px var(--library-scroll-glow);
+    }
+    :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-corner { background: var(--library-scroll-track); }
+  }
+}
+@media (forced-colors: active) {
+  :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container)) { scrollbar-width: auto; scrollbar-color: auto; }
+}

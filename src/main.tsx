@@ -5,6 +5,7 @@ import { AppDialogProvider } from './components/AppDialogs';
 import './styles.css';
 import './theme-palettes.css';
 import './components/interface-refinements.css';
+import './scroll-spine.css';
 import { registerOfflineApp } from './lib/offline';
 
 registerOfflineApp();
