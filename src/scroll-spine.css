@@ -47,8 +47,7 @@ html:has(.theme-sage) { --library-scroll-track: #dce7d7; --library-scroll-thumb:
     }
     :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-thumb:hover,
     :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-thumb:active {
-      background-color: var(--library-scroll-hover);
-      background-image: none;
+      /* Keep the spine gradient in every pointer state; only intensify its glow. */
       box-shadow: inset 0 0 5px 2px var(--library-scroll-glow);
     }
     :is(html, :is(.app-shell, .reader-shell, .details-shell) :is(.sidebar-scroll, .top-nav-links, .top-nav-dropdown, .advanced-tag-options, .editorial-continue-rail, .toc-list, .reader-chapter-picker-list, .settings-content, .details-chapter-list, .details-synopsis, .epub-container))::-webkit-scrollbar-corner { background: var(--library-scroll-track); }
