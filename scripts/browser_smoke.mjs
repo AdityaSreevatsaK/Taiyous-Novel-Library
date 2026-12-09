@@ -123,11 +123,11 @@ try {
     const scrollbarStyles = await page.evaluate(() => ({
       pageWidth: getComputedStyle(document.documentElement).scrollbarWidth,
       webkitTrackWidth: getComputedStyle(document.documentElement, '::-webkit-scrollbar').width,
-      nestedWidth: getComputedStyle(document.querySelector('.top-nav-links')).scrollbarWidth,
+      nestedWidth: getComputedStyle(document.querySelector('.top-nav-links'), '::-webkit-scrollbar').width,
     }));
     if (scrollbarStyles.pageWidth !== 'auto' ||
         scrollbarStyles.webkitTrackWidth !== '18px' ||
-        scrollbarStyles.nestedWidth !== 'thin') {
+        scrollbarStyles.nestedWidth !== '10px') {
       throw new Error('Main scrollbar must be wider than nested controls: ' +
         JSON.stringify(scrollbarStyles));
     }
@@ -146,6 +146,24 @@ try {
     if (!(await page.locator('link#taiyou-favicon').getAttribute('href'))?.includes('favicon-transparent-light.svg')) {
       throw new Error('Favicon does not match current light reading theme');
     }
+    // The root and the native EPUB scroller must use distinct, visible theme spines.
+    const spineColours = {"sepia":"#94703e","light":"#687b95","dark":"#8997b7","midnight":"#638fd9","ocean":"#387ca0","plum":"#b480b6","night":"#929292","sage":"#527958"};
+    const verifyScrollSpine = async (id, reader = false) => {
+      const result = await page.evaluate(({reader}) => {
+        const el = reader ? document.querySelector('.reader-page .epub-container') : document.documentElement;
+        if (!el) return null;
+        const style = getComputedStyle(el);
+        const thumb = getComputedStyle(el, '::-webkit-scrollbar-thumb');
+        return { colour: style.getPropertyValue('--library-scroll-thumb').trim(),
+          native: style.scrollbarColor === 'auto', width: getComputedStyle(el, '::-webkit-scrollbar').width,
+          gradient: thumb.backgroundImage, glow: thumb.boxShadow };
+      }, {reader});
+      if (!result || result.colour !== spineColours[id] || !result.native ||
+          result.width !== (reader ? '12px' : '18px') ||
+          !result.gradient.includes('linear-gradient') || result.glow === 'none') {
+        throw Error('Theme scroll spine failed for ' + id + ': ' + JSON.stringify(result));
+      }
+    };
     // Eight palette swatches change the entire app in ONE click, and persist.
     const palettes = ['Sepia', 'Paper', 'Charcoal', 'Midnight', 'Ocean', 'Plum', 'Night', 'Sage'];
     for (const name of palettes) {
@@ -153,6 +171,7 @@ try {
       const id = { Sepia: 'sepia', Paper: 'light', Charcoal: 'dark',
         Midnight: 'midnight', Ocean: 'ocean', Plum: 'plum', Night: 'night', Sage: 'sage' }[name];
       await page.locator('.app-shell.theme-' + id).waitFor({ state: 'visible' });
+      await verifyScrollSpine(id);
       // One cloud icon. Simulate the alternate state without a cloud login.
       const iconState = await page.evaluate(() => {
         const toggle = document.querySelector('.topbar .cloud-status-toggle');
@@ -201,6 +220,11 @@ try {
     await page.locator('.app-shell.theme-sage').waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Use Sepia theme' }).click();
     await page.locator('.app-shell.theme-sepia').waitFor({ state: 'visible' });
+    await page.emulateMedia({ forcedColors: 'active' });
+    if (await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor !== 'auto')) {
+      throw Error('Forced colours must preserve system scrollbars');
+    }
+    await page.emulateMedia({ forcedColors: 'none' });
     // Local private analytics must be usable and switchable without a server.
     const nav = page.getByRole('navigation', { name: 'Library sections' });
     const navLinks = await nav.locator('.top-nav-links > a[href]').count();
@@ -1908,6 +1932,7 @@ try {
         return !!heading && iframe.contentWindow.getComputedStyle(heading).borderBottomColor === ink;
       }, expected);
       await verifyChapterSeparators(themeId);
+      await verifyScrollSpine(themeId, true);
       await verifyDialogue('both');
       if (themeId === 'night') {
         const paper = await page.locator('.reader-page iframe').evaluate(frame => frame.contentWindow.getComputedStyle(frame.contentDocument.body).backgroundColor);
