@@ -1,4 +1,5 @@
 import { EpubCFI } from 'epubjs';
+import { decorateDialogue as productionQuotes } from '../src/lib/dialogue-quote-rendering';
 import { decorateDialogue, installDialogueLocations } from '../src/lib/dialogue-rendering';
 
 function assert(ok: unknown, message: string): asserts ok {
@@ -22,6 +23,7 @@ export function runDialogueCfiChecks() {
     '<h2>Chapter 1</h2><p id="mixed">She said, “Wait <em>here</em>, please.” He didn’t move. "All right."</p>' +
     '<p>“Another paragraph,</p><p>“continues here.” Then she left.</p>' +
     '<p>‘Hello,’ he said. <strong>Unchanged</strong> after the quote.</p>' +
+    '<p>Are you leaving?</p><p>Yes, I have to.</p><p>– Stay here.</p><p>– I cannot.</p>' +
     '<pre>“Not prose”</pre><p>Unmatched “quote</p></body></html>';
   for (const mime of ['application/xhtml+xml', 'text/html'] as const) {
     const doc = new DOMParser().parseFromString(markup, mime);
@@ -29,9 +31,9 @@ export function runDialogueCfiChecks() {
     const anchors = textNodes(doc).flatMap(node =>
       Array.from({ length: node.length + 1 }, (_, offset) =>
         ({ cfi: pointCfi(doc, node, offset), expected: node.data.slice(offset) })));
-    const adapter = decorateDialogue(doc);
+    const adapter = decorateDialogue(doc,'smart','aggressive');
     assert(adapter, 'Dialogue decoration was not installed');
-    assert(decorateDialogue(doc) === adapter, 'Repeated decoration changed adapter');
+    assert(decorateDialogue(doc,'smart','aggressive') === adapter, 'Repeated decoration changed adapter');
     assert(doc.body.textContent === original.body.textContent, 'Original text changed');
     assert(doc.querySelector('em')?.textContent === 'here', 'Inline emphasis changed');
     assert(!doc.querySelector('pre [data-taiyou-dialogue]'), 'Code was decorated');
@@ -62,6 +64,20 @@ export function runDialogueCfiChecks() {
     assert(adapter.toSource(adapter.toRendered(cfi)) === cfi, 'Range CFI round trip changed');
   }
 
+  const quoteDoc = new DOMParser().parseFromString(markup,'application/xhtml+xml');
+  const productionDoc = new DOMParser().parseFromString(markup,'application/xhtml+xml');
+  const quoteAdapter = decorateDialogue(quoteDoc,'quotes');
+  const productionAdapter = productionQuotes(productionDoc);
+  assert(quoteAdapter && productionAdapter, 'Quote-only adapter missing');
+  assert(quoteDoc.documentElement.outerHTML === productionDoc.documentElement.outerHTML, 'Default quote-only markup differs from production');
+  assert(!quoteDoc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue=""])'),'Quote mode decorated inactive spans');
+  const quoteSource = new DOMParser().parseFromString(markup,'application/xhtml+xml');
+  const quoteCfi = pointCfi(quoteSource, quoteSource.getElementById('mixed')!.firstChild!, 12);
+  assert(quoteAdapter.toRendered(quoteCfi) === productionAdapter.toRendered(quoteCfi), 'Quote-only rendered CFI differs from production');
+  assert(quoteAdapter.toSource(quoteAdapter.toRendered(quoteCfi)) === quoteCfi, 'Quote-only CFI round trip changed');
+  const offDoc = new DOMParser().parseFromString(markup,'application/xhtml+xml');
+  assert(!decorateDialogue(offDoc,'off')&&!offDoc.querySelector('[data-taiyou-dialogue]'),'Disabled mode mutated the document');
+
   // Characterise the actual rendition adapter contract independently of layout.
   const doc = new DOMParser().parseFromString(markup, 'application/xhtml+xml');
   const rawCfi = pointCfi(doc, doc.getElementById('mixed')!.firstChild!, 12);
@@ -73,7 +89,7 @@ export function runDialogueCfiChecks() {
     getContents: () => [contents],
     located: (items: unknown[]) => items,
   };
-  installDialogueLocations(renderer);
+  installDialogueLocations(renderer,'smart','aggressive');
   assert(hook, 'Render hook not registered');
   hook({ contents });
   contents.locationOf(rawCfi);

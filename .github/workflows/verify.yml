@@ -201,3 +201,88 @@ jobs:
           # Unexpected HIGH/CRITICAL findings still make CI red.
           npm audit --audit-level=low --json > /tmp/taiyou-audit.json || true
           node scripts/check_dev_audit.cjs /tmp/taiyou-audit.json
+  smart-reader-preview:
+    # This experimental matrix runs only on the named feature PR. Normal
+    # production release and security gates are unchanged.
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/smart-reader-formatting' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            browser: chromium
+          - os: windows-latest
+            browser: chromium
+          - os: windows-latest
+            browser: firefox
+          - os: macos-latest
+            browser: webkit
+    name: Reader preview (${{ matrix.os }}, ${{ matrix.browser }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      VITE_READER_PREVIEW: 'true'
+      PREVIEW_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build actual isolated preview
+        run: |
+          npm ci --no-fund --no-audit
+          npm run build
+      - name: Install browser harness without touching application lockfile
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/taiyou-preview-tools" --no-fund --no-audit --save-exact playwright
+          node "$RUNNER_TEMP/taiyou-preview-tools/node_modules/playwright/cli.js" install "$PREVIEW_BROWSERS"
+          git diff --exit-code -- package.json package-lock.json
+      - name: Test compiled preview in desktop and mobile viewports
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/taiyou-preview-tools/node_modules/playwright/index.mjs
+        run: node scripts/run_smart_reader_preview_acceptance.mjs
+
+  smart-reader-performance:
+    # Independent repetitions on separate runners, never on production push.
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/smart-reader-formatting' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Dialogue latency (${{ matrix.device }}, repeat ${{ matrix.repeat }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, mobile-simulated]
+        repeat: [1, 2]
+    env:
+      GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      DIALOGUE_DEVICE: ${{ matrix.device }}
+      DIALOGUE_REPEAT: ${{ matrix.repeat }}
+      DIALOGUE_SAMPLES: 1000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install exact application and isolated browser tools
+        run: |
+          npm ci --no-fund --no-audit
+          bash scripts/install_browser_test_tools.sh
+          npx playwright install chromium
+      - name: Fetch exact production and prior experimental revisions
+        run: |
+          git fetch --no-tags --depth=1 origin 03e3c9d1d55f32582cef77f1723cc867b57054f7 b92cad7c01c4d115e1c00dce48bdf656c6928302 50043c3ce8e2ddded7abc74d87c508a8657fb19b
+      - name: Profile decoration, forced layout and isolated classifier
+        run: node scripts/dialogue_performance_benchmark.mjs
+      - name: Publish per-run raw dialogue timings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dialogue-performance-${{ matrix.device }}-${{ matrix.repeat }}
+          path: artifacts/dialogue-performance-*.json
+          if-no-files-found: error
+          retention-days: 14
