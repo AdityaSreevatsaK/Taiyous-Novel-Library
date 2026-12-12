@@ -219,8 +219,8 @@ jobs:
         shell: bash
         run: |
           case "$PREVIEW_TARGET" in
-            design) url='https://design-preview.taiyous-novel-library.pages.dev/' ;;
-            smart-reader) url='https://smart-reader-preview.taiyous-novel-library.pages.dev/' ;;
+            design) url='https://design-preview.taiyous-personal-library.pages.dev/' ;;
+            smart-reader) url='https://smart-reader-preview.taiyous-personal-library.pages.dev/' ;;
             *) exit 1 ;;
           esac
           echo "Static preview (not production): $url" >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,5 @@
 /** Server-only Hugging Face OAuth session helpers. No bearer token reaches React. */
-export const PUBLIC_ORIGIN = 'https://taiyous-novel-library.pages.dev';
+export const PUBLIC_ORIGIN = 'https://taiyous-personal-library.pages.dev';
 export const DATASET_REPO = 'AdityaSreevatsaK/Taiyous-Novels';
 export const CLIENT_ID = PUBLIC_ORIGIN + '/oauth-client.json';
 export const REDIRECT_URI = PUBLIC_ORIGIN + '/api/oauth/callback';

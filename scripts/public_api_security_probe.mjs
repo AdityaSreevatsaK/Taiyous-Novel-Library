@@ -1,6 +1,6 @@
 // Read-only public boundary probe. No credentials, no real novel IDs, no valid
 // mutation payloads. Never print private response contents.
-const origin='https://taiyous-novel-library.pages.dev';
+const origin='https://taiyous-personal-library.pages.dev';
 const cases=[
   ...['session','info','file','exists','personal','personal-bulk','personal-v2-preview'].map(action=>({path:'/api/library?action='+action,method:'GET'})),
   {path:'/api/library?action=file&path=data%2Flibrary.json',method:'GET'},

@@ -8,6 +8,7 @@ import urllib.request
 
 CURRENT = "taiyous-novel-library"
 LEGACY = "taiyous-personal-library"
+PUBLIC_HOST = "taiyous-personal-library.pages.dev"
 PROJECTS = (CURRENT, LEGACY)
 MAX_BYTES = 4 * 1024 * 1024
 REQUIRED_SECRETS = ("HF_OAUTH_SESSION_KEY", "TAIYOU_OWNER_PASSPHRASE")
@@ -27,7 +28,7 @@ def summarise(project, payload):
     mismatches = []
     if result.get("name") != project:
         mismatches.append("name")
-    if result.get("subdomain") != project + ".pages.dev":
+    if result.get("subdomain") != PUBLIC_HOST:
         mismatches.append("subdomain")
     if result.get("production_branch") != "master":
         mismatches.append("production-branch")
@@ -77,7 +78,8 @@ def main():
     states = {project: inspect(account, token, project, opener) for project in PROJECTS}
     for project, state in states.items():
         print(f"Pages identity: {project}: {state}")
-    # Never fall back to the former origin or create a project here.
+    # Project name and public hostname are distinct after the dashboard rename.
+    # Never fall back to the former project name or create a project here.
     if target != CURRENT or states[CURRENT] != "verified":
         print("Configured production identity not verified; deployment stopped.")
         if target != CURRENT:

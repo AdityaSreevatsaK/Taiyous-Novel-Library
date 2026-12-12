@@ -31,7 +31,7 @@ jobs:
       - name: Check published OAuth client metadata
         run: |
           test -s dist/oauth-client.json
-          node -e "const fs=require('fs'); const m=JSON.parse(fs.readFileSync('dist/oauth-client.json')); if(m.client_id!=='https://taiyous-novel-library.pages.dev/oauth-client.json'||m.token_endpoint_auth_method!=='none') process.exit(1)"
+          node -e "const fs=require('fs'); const m=JSON.parse(fs.readFileSync('dist/oauth-client.json')); if(m.client_id!=='https://taiyous-personal-library.pages.dev/oauth-client.json'||m.token_endpoint_auth_method!=='none') process.exit(1)"
       - name: Verify security headers through Cloudflare Pages
         shell: bash
         run: |
@@ -85,8 +85,8 @@ jobs:
             throw new Error('Cloudflare Pages did not serve small JSON OAuth metadata: ' + headers);
           }
           const value = JSON.parse(body.toString('utf8'));
-          if (value.client_id !== 'https://taiyous-novel-library.pages.dev/oauth-client.json' ||
-              value.redirect_uris?.[0] !== 'https://taiyous-novel-library.pages.dev/api/oauth/callback') {
+          if (value.client_id !== 'https://taiyous-personal-library.pages.dev/oauth-client.json' ||
+              value.redirect_uris?.[0] !== 'https://taiyous-personal-library.pages.dev/api/oauth/callback') {
             throw new Error('OAuth Client ID or redirect does not match the public metadata URL');
           }
           JS
@@ -162,7 +162,7 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'JS'
-          const url = 'https://taiyous-novel-library.pages.dev/oauth-client.json';
+          const url = 'https://taiyous-personal-library.pages.dev/oauth-client.json';
           try {
             const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
             const type = response.headers.get('content-type') || '';

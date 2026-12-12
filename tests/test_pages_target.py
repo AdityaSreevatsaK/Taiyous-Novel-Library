@@ -13,17 +13,17 @@ import check_pages_target as target
 class PagesTargetTest(unittest.TestCase):
     def test_identity_is_exact(self):
         project = target.CURRENT
-        record = {"name": project, "subdomain": project + ".pages.dev", "production_branch": "master",
+        record = {"name": project, "subdomain": target.PUBLIC_HOST, "production_branch": "master",
                   "deployment_configs": {"production": {"env_vars": {
                       name: {"type": "secret_text"} for name in target.REQUIRED_SECRETS}}}}
         self.assertEqual(target.summarise(project, {"success": True, "result": record}), "verified")
-        for field, value in [("name", target.LEGACY), ("subdomain", "other.pages.dev"), ("production_branch", "dev")]:
+        for field, value in [("name", target.LEGACY), ("subdomain", "other.pages.dev"), ("subdomain", project + ".pages.dev"), ("production_branch", "dev")]:
             self.assertEqual(target.summarise(project, {"success": True, "result": dict(record, **{field: value})}), "identity-mismatch:" + field.replace("_", "-"))
         self.assertEqual(target.summarise(project, {"success": False}), "unconfirmed")
 
     def test_production_settings_must_be_encrypted(self):
         project = target.CURRENT
-        record = {"name": project, "subdomain": project + ".pages.dev", "production_branch": "master"}
+        record = {"name": project, "subdomain": target.PUBLIC_HOST, "production_branch": "master"}
         payload = {"success": True, "result": record}
         self.assertEqual(target.summarise(project, payload), "production-secret-metadata-unavailable")
         record["deployment_configs"] = {"production": {"env_vars": {

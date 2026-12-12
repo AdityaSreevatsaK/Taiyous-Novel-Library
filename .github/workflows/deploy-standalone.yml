@@ -116,7 +116,7 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'JS'
-          const url = 'https://taiyous-novel-library.pages.dev/oauth-client.json';
+          const url = 'https://taiyous-personal-library.pages.dev/oauth-client.json';
           let last = 'no response';
           for (let attempt = 1; attempt <= 12; attempt++) {
             try {
@@ -125,7 +125,7 @@ jobs:
               const next = response.headers.get('location') || '';
               if (response.status >= 300 && response.status < 400) {
                 if (/cloudflareaccess\.com|\/cdn-cgi\/access\//i.test(next)) {
-                  throw new Error('Cloudflare Access is intercepting the PUBLIC OAuth client metadata. In Cloudflare Zero Trust > Access > Applications, remove Access protection from taiyous-novel-library.pages.dev. Keep Access on previews if desired.');
+                  throw new Error('Cloudflare Access is intercepting the PUBLIC OAuth client metadata. In Cloudflare Zero Trust > Access > Applications, remove Access protection from taiyous-personal-library.pages.dev. Keep Access on previews if desired.');
                 }
                 last = 'HTTP redirect ' + response.status;
               } else {
