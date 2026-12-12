@@ -43,3 +43,7 @@ Any person who can access an already-unlocked local browser profile may read its
 - Cloud sync of some personal metadata requires a connected session. Personal tags and custom summaries sync for hosted novels through revisioned private notes; display preferences remain device-local.
 - Concurrent edits on different devices use timestamp reconciliation, not transactional conflict resolution.
 - Bulk offline caching currently lacks cancellation and robust storage quota handling.
+
+## Production target preflight and missing project recovery
+
+The deployment job uses an authenticated read-only GET for the two explicitly known Pages identities: `taiyous-personal-library` (current source configuration) and `taiyous-novel-library` (owner-proposed rename). Only sanitised HTTP/identity status is logged; no provider response, secret values or account ID. The old configured name, exact pages.dev subdomain and master branch must all match before publication. A verified proposed target is diagnostic only, never selected automatically. HTTP 403/404 or an identity mismatch require account/project verification; the workflow does not create or delete projects. Before a hostname cutover, verify the actual owner account/project, provision encrypted HF session/Owner settings in the new project, reconcile all hardcoded OAuth/API/preview/maintenance URLs and run public metadata, anonymous rejection and manual OAuth acceptance. Preserve old origin data; no cookie reuse across origins. No migration has been performed.

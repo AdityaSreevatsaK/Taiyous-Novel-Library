@@ -1375,6 +1375,36 @@ try {
     if (viewport.width > 900 && (!aside || !mainColumn || aside.x >= mainColumn.x)) {
       throw new Error('Progress and details must appear to the left of the synopsis on desktop');
     }
+    // Exercise actual split-screen breakpoints on the existing detail page.
+    // Keep phone and wide desktop assertions above; restore the original viewport.
+    if (viewport.width > 1100) {
+      try {
+        for (const width of [701, 768, 900, 960, 1024, 1100]) {
+          await page.setViewportSize({width,height:viewport.height});
+          const layout = await page.evaluate(() => {
+            const box = selector => document.querySelector(selector).getBoundingClientRect();
+            const p = box('.details-progress-card'), i = box('.details-info-card');
+            const s = box('.details-description'), c = box('.chapter-browser');
+            const t = box('.details-tags-card'), n = box('.details-review-card');
+            const m = box('.details-management-card'), grid = box('.details-columns');
+            const full = b => Math.abs(b.left-grid.left)<2 && Math.abs(b.right-grid.right)<2;
+            return {readingFirst: s.top >= Math.max(p.bottom,i.bottom) &&
+                Math.min(t.top,n.top) >= s.bottom &&
+                c.top >= Math.max(t.bottom,n.bottom) && m.top >= c.bottom,
+              pairs:Math.abs(p.top-i.top)<2 && p.right<i.left &&
+                Math.abs(t.top-n.top)<2 && t.right<n.left,
+              fullWidth:full(s)&&full(c)&&full(m),
+              noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+              rootSpine:getComputedStyle(document.documentElement,'::-webkit-scrollbar-thumb').backgroundImage,
+              ratingHidden:getComputedStyle(document.querySelector('.details-mobile-rating')).display==='none'};
+          });
+          if(!layout.readingFirst||!layout.pairs||!layout.fullWidth||!layout.noOverflow||
+             !layout.ratingHidden||!layout.rootSpine.includes('linear-gradient')) {
+            throw Error('Split-screen details layout failed at '+width+': '+JSON.stringify(layout));
+          }
+        }
+      } finally { await page.setViewportSize(viewport); }
+    }
     if (await page.locator('.details-review-card .rating-choices').count()) {
       throw new Error('Rating controls must live in title panel, not comments card');
     }
