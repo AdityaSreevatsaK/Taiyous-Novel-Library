@@ -6,7 +6,7 @@ Taiyou's Personal Library uses **Cloudflare Pages** for its React PWA and privat
 
 1. Click **Sign in with Hugging Face** in the library.
 2. Cloudflare Pages redirects to Hugging Face's official OAuth authorisation page with an OAuth 2.0 **PKCE** challenge.
-3. Hugging Face redirects back to `https://taiyous-personal-library.pages.dev/api/oauth/callback`. The backend verifies the encrypted state cookie, exchanges the code, checks the signed-in HF user is **AdityaSreevatsaK**, and confirms access to the **private** `AdityaSreevatsaK/Taiyous-Novels` dataset.
+3. Hugging Face redirects back to `https://taiyous-novel-library.pages.dev/api/oauth/callback`. The backend verifies the encrypted state cookie, exchanges the code, checks the signed-in HF user is **AdityaSreevatsaK**, and confirms access to the **private** `AdityaSreevatsaK/Taiyous-Novels` dataset.
 4. Cloudflare Pages encrypts the HF access token (and optional refresh token) into a **Secure, HttpOnly, SameSite=Lax** browser cookie. The cookie is not readable by frontend JavaScript.
 5. On subsequent launches, `GET /api/library?action=session` reads the cookie and reconnects automatically. No token is placed in localStorage or the public JavaScript bundle.
 6. A cookie is renewed on token refresh if the provider issues a refresh token. Otherwise the browser asks you to sign in with Hugging Face again when the access token expires. This avoids repeatedly pasting tokens, but is not a promise of permanent sessions.
@@ -17,7 +17,7 @@ All novel fetches, writes, EPUBs, personal reviews, progress and collections sta
 
 ### 1. Cloudflare encryption secret (required)
 
-Go to **Cloudflare → Workers & Pages → taiyous-personal-library → Settings → Variables and Secrets → Production**.
+Go to **Cloudflare → Workers & Pages → taiyous-novel-library → Settings → Variables and Secrets → Production**.
 
 Create one **encrypted Secret**:
 
@@ -39,8 +39,8 @@ HF now supports **Client ID Metadata Documents (CIMD)** for OAuth registration w
 
 The project includes a public metadata document:
 
-- **Client ID:** `https://taiyous-personal-library.pages.dev/oauth-client.json`
-- **Redirect URI:** `https://taiyous-personal-library.pages.dev/api/oauth/callback`
+- **Client ID:** `https://taiyous-novel-library.pages.dev/oauth-client.json`
+- **Redirect URI:** `https://taiyous-novel-library.pages.dev/api/oauth/callback`
 - **Permissions:** `profile read-repos write-repos`
 - **Client authentication:** `none` (public OAuth client using PKCE)
 
@@ -62,7 +62,7 @@ Reader access and Owner mode are deliberately separate. **Reading, importing, se
 ratings, local download removal and normal downloads do not require the Owner passphrase.** Removing an
 entire local or hosted novel, or deleting a collection does.
 
-Under **Cloudflare → Workers & Pages → taiyous-personal-library → Settings →
+Under **Cloudflare → Workers & Pages → taiyous-novel-library → Settings →
 Variables and Secrets → Production**, add a second encrypted **Secret**:
 
 | Name | Value | Type |
@@ -140,7 +140,7 @@ The production OAuth metadata request returned **HTTP 302** to
 `taiyous-personal-library-pages.cloudflareaccess.com/cdn-cgi/access/login/...`,
 even after the correct metadata file was deployed and verified locally.
 
-Hugging Face must fetch `https://taiyous-personal-library.pages.dev/oauth-client.json`
+Hugging Face must fetch `https://taiyous-novel-library.pages.dev/oauth-client.json`
 **without a browser session, Cloudflare OTP or Cloudflare Access cookie**.
 A GitHub Actions deploy success does not bypass Cloudflare Zero Trust.
 
@@ -159,7 +159,7 @@ files must remain private and are still protected by the HF OAuth owner check.
 If an additional public-shell privacy layer is desired, plan it separately.
 
 **Verification (incognito/private browser):** Open the exact URL
-`https://taiyous-personal-library.pages.dev/oauth-client.json`.
+`https://taiyous-novel-library.pages.dev/oauth-client.json`.
 It must return a short JSON document with `client_id` matching that URL,
 not a Cloudflare Access login screen, redirect or app HTML page.
 Then try Sign in with Hugging Face again. The standalone deploy workflow now

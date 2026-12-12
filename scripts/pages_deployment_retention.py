@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-PROJECT = "taiyous-personal-library"
+PROJECT = "taiyous-novel-library"
 HOST = PROJECT + ".pages.dev"
 REPOSITORY = "AdityaSreevatsaK/Taiyous-Novel-Library"
 ROLLBACKS = 5

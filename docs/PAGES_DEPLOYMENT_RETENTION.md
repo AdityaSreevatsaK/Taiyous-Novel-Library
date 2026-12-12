@@ -2,7 +2,7 @@
 
 Owner-approved policy, 7 December 2026. The screenshot showed 144 deployments. Cloudflare retains the 100 most recent and current production, plus younger versions under its 30-day policy. Historical deployment URLs and rollback capability disappear permanently when deleted.
 
-The **Maintain Cloudflare Pages deployments** workflow uses the existing protected `standalone-staging` environment, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, and `CF_PAGES_PROJECT`. Only the renamed repository's master branch and exact Pages project `taiyous-personal-library` are allowed. No Hugging Face access or app data changes. Cloudflare Pages Write permission is required for deletion; do not broaden permissions automatically.
+The **Maintain Cloudflare Pages deployments** workflow uses the existing protected `standalone-staging` environment, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, and `CF_PAGES_PROJECT`. Only the renamed repository's master branch and exact Pages project `taiyous-novel-library` are allowed. No Hugging Face access or app data changes. Cloudflare Pages Write permission is required for deletion; do not broaden permissions automatically.
 
 ## Procedure
 

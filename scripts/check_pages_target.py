@@ -6,10 +6,11 @@ import sys
 import urllib.error
 import urllib.request
 
-CURRENT = "taiyous-personal-library"
-PROPOSED = "taiyous-novel-library"
-PROJECTS = (CURRENT, PROPOSED)
+CURRENT = "taiyous-novel-library"
+LEGACY = "taiyous-personal-library"
+PROJECTS = (CURRENT, LEGACY)
 MAX_BYTES = 4 * 1024 * 1024
+REQUIRED_SECRETS = ("HF_OAUTH_SESSION_KEY", "TAIYOU_OWNER_PASSPHRASE")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -23,10 +24,26 @@ def summarise(project, payload):
     result = payload.get("result")
     if not isinstance(result, dict):
         return "unconfirmed"
-    if (result.get("name") != project
-            or result.get("subdomain") != project + ".pages.dev"
-            or result.get("production_branch") != "master"):
-        return "identity-mismatch"
+    mismatches = []
+    if result.get("name") != project:
+        mismatches.append("name")
+    if result.get("subdomain") != project + ".pages.dev":
+        mismatches.append("subdomain")
+    if result.get("production_branch") != "master":
+        mismatches.append("production-branch")
+    if mismatches:
+        return "identity-mismatch:" + ",".join(mismatches)
+    if project == CURRENT:
+        configs = result.get("deployment_configs")
+        production = configs.get("production") if isinstance(configs, dict) else None
+        variables = production.get("env_vars") if isinstance(production, dict) else None
+        if not isinstance(variables, dict):
+            return "production-secret-metadata-unavailable"
+        missing = [name for name in REQUIRED_SECRETS
+                   if not isinstance(variables.get(name), dict)
+                   or variables[name].get("type") != "secret_text"]
+        if missing:
+            return "missing-encrypted-settings:" + ",".join(missing)
     return "verified"
 
 
@@ -60,12 +77,13 @@ def main():
     states = {project: inspect(account, token, project, opener) for project in PROJECTS}
     for project, state in states.items():
         print(f"Pages identity: {project}: {state}")
-    # Do not silently select another project: host-specific OAuth, API and
-    # browser storage have not been migrated. Never create a project here.
+    # Never fall back to the former origin or create a project here.
     if target != CURRENT or states[CURRENT] != "verified":
         print("Configured production identity not verified; deployment stopped.")
-        if states[PROPOSED] == "verified":
-            print("Proposed project exists; reconcile hostname, OAuth and encrypted project settings before migration.")
+        if target != CURRENT:
+            print("Set CF_PAGES_PROJECT to the new canonical project in standalone-staging.")
+        if states[CURRENT].startswith("identity-mismatch"):
+            print("Check the named mismatch fields in Cloudflare; no upload attempted.")
         return 1
     print("Configured production project identity verified.")
     return 0

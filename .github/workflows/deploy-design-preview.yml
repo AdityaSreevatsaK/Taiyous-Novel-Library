@@ -170,7 +170,7 @@ jobs:
       - name: Assert destination cannot be production
         shell: bash
         run: |
-          test "$CF_PAGES_PROJECT" = 'taiyous-personal-library' || { echo '::error::Unexpected Pages project'; exit 1; }
+          test "$CF_PAGES_PROJECT" = 'taiyous-novel-library' || { echo '::error::Unexpected Pages project'; exit 1; }
           test "${{ github.ref }}" = 'refs/heads/master' || exit 1
           test -s preview-dist/index.html
           test -s preview-dist/_headers
@@ -219,8 +219,8 @@ jobs:
         shell: bash
         run: |
           case "$PREVIEW_TARGET" in
-            design) url='https://design-preview.taiyous-personal-library.pages.dev/' ;;
-            smart-reader) url='https://smart-reader-preview.taiyous-personal-library.pages.dev/' ;;
+            design) url='https://design-preview.taiyous-novel-library.pages.dev/' ;;
+            smart-reader) url='https://smart-reader-preview.taiyous-novel-library.pages.dev/' ;;
             *) exit 1 ;;
           esac
           echo "Static preview (not production): $url" >> "$GITHUB_STEP_SUMMARY"
