@@ -4,8 +4,8 @@ Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pa
 
 ## Current configuration (19 November 2026)
 
-- **Permanent application URL:** https://taiyous-personal-library.pages.dev
-- **Cloudflare Pages project:** `taiyous-personal-library`
+- **Permanent application URL:** https://taiyous-novel-library.pages.dev
+- **Cloudflare Pages project:** `taiyous-novel-library`
 - **Cloudflare production branch:** `master`. Updated from `main` through the Pages API; production build published successfully on 10 November 2026.
 - **GitHub source:** `AdityaSreevatsaK/Taiyous-Novel-Library`, single active branch `master`; former GitHub `dev` branch deleted.
 - **Automatic deployment after merge:** [Auto deploy verified master](../.github/workflows/auto-deploy-verified-master.yml) runs when a push-based Verify workflow on `master` succeeds, checks the same commit's CodeQL result and that the commit is still current, then dispatches [Deploy Application](../.github/workflows/deploy-standalone.yml) with Publish enabled. Manual dispatch remains a fallback.
@@ -19,7 +19,7 @@ Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pa
 2. The `master` push starts **Verify novel reader** and **CodeQL**. When Verify finishes successfully, the permanent **Auto deploy verified master** workflow waits for the exact commit's successful CodeQL result, confirms the head of `master` remains unchanged, and dispatches **Deploy Application** with Publish enabled. It never deploys failed or superseded commits.
 3. The existing deployment workflow **revalidates** the app, production dependency audit, package privacy, offline EPUB reader, and build, then uses restricted GitHub environment secrets `CF_ACCOUNT_ID`, `CF_API_TOKEN` and variable `CF_PAGES_PROJECT`.
 4. Use the guarded Deploy Application workflow, which installs its fixed Wrangler CLI without Cloudflare credentials, compiles Functions and publishes to the exact master/project with credentials scoped to the publishing step. It then verifies public OAuth JSON and anonymous private API rejection.
-5. Confirm the deployment job succeeded and public OAuth JSON remains accessible. Check `https://taiyous-personal-library.pages.dev` on desktop and mobile, and verify offline startup/cached EPUB reading where possible.
+5. Confirm the deployment job succeeded and public OAuth JSON remains accessible. Check `https://taiyous-novel-library.pages.dev` on desktop and mobile, and verify offline startup/cached EPUB reading where possible.
 
 **Fallback:** GitHub Actions → [Deploy Application](../.github/workflows/deploy-standalone.yml) → `master` → Publish, for deliberate recovery/retries. The `standalone-staging` environment's approval/secrets protections remain intact. Do not create temporary one-shot deployment workflows.
 
@@ -46,4 +46,4 @@ Any person who can access an already-unlocked local browser profile may read its
 
 ## Production target preflight and missing project recovery
 
-The deployment job uses an authenticated read-only GET for the two explicitly known Pages identities: `taiyous-personal-library` (current source configuration) and `taiyous-novel-library` (owner-proposed rename). Only sanitised HTTP/identity status is logged; no provider response, secret values or account ID. The old configured name, exact pages.dev subdomain and master branch must all match before publication. A verified proposed target is diagnostic only, never selected automatically. HTTP 403/404 or an identity mismatch require account/project verification; the workflow does not create or delete projects. Before a hostname cutover, verify the actual owner account/project, provision encrypted HF session/Owner settings in the new project, reconcile all hardcoded OAuth/API/preview/maintenance URLs and run public metadata, anonymous rejection and manual OAuth acceptance. Preserve old origin data; no cookie reuse across origins. No migration has been performed.
+The migration candidate targets `taiyous-novel-library` with exact hostname `taiyous-novel-library.pages.dev` and production branch `master`. Retry 49012199246 attempt 2 returned HTTP 404 for the old project and an identity mismatch for the new project. Before merge, confirm exact hostname and branch in Cloudflare and update GitHub environment `standalone-staging` variable `CF_PAGES_PROJECT` to `taiyous-novel-library`. Confirm encrypted `HF_OAUTH_SESSION_KEY` and `TAIYOU_OWNER_PASSPHRASE` are present in production settings without revealing values. Retain existing CF credentials. Preflight identifies mismatch fields and rejects unexpected identities without uploading. Keep GitHub Actions as guarded publisher; avoid independent Git-triggered releases bypassing CI. Verify OAuth metadata, anonymous API denial, real sign-in and device-local storage. Browser storage does not follow a hostname change; preserve old data.

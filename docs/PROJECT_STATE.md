@@ -100,3 +100,8 @@ Master `3fb3c9c3a03524816074f71cbc577df188095652` (#159) passed [Verify](https:/
 ## Split-screen details candidate (12 December 2026)
 
 Layout at 701–1100px: progress/details, synopsis, tags/comments, chapters, protected management last. Added browser geometry checks at six intermediate widths and a computed native scroll-spine assertion. Feature checks and physical-device acceptance pending. The [deployment of master 3fb3c9c](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010490832) failed: Cloudflare reported the configured project `taiyous-personal-library` does not exist in the credentialed account. This blocks publication of the scrollbar and Hub return link. Neither the old nor proposed new public URL could be independently verified; no deployment target or OAuth settings changed by this candidate.
+
+
+## Production hostname migration candidate (13 December 2026)
+
+[Deployment 49012199246](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49012199246) attempt 2 failed after GitHub reconnection: old project HTTP 404, new project identity mismatch. Application validation passed. Candidate aligns deployment, OAuth, preview and retention with the owner-requested `taiyous-novel-library.pages.dev`; no live cutover claimed. Exact target, branch, environment variable and encrypted settings must be confirmed before merge. Existing private HF dataset is unchanged.
