@@ -96,7 +96,7 @@ The precise responsive positions may evolve, but **the order and visibility of t
 
 ### Split-screen detail layout
 
-At 701–1100px, use two equal columns for Reading progress and Details, then full-width Synopsis and Chapters, paired Tags & genres and Comments, and full-width Manage this novel at the bottom. Keep the existing desktop layout above 1100px and compact reading-first phone layout at 700px and below. Preserve the existing card components, rating placement, protected Owner actions and chapter pagination. Geometry tests exercise the actual detail page at 701, 768, 900, 960, 1024 and 1100px, including document overflow and native scroll-spine styling. Visual order changes only; no data or authentication changes.
+At 701–1100px, use two equal columns for Reading progress and Details, then full-width Synopsis, paired Tags & genres and Comments, full-width Chapters, and full-width Manage this novel at the bottom. Keep the existing desktop layout above 1100px and compact reading-first phone layout at 700px and below. Preserve the existing card components, rating placement, protected Owner actions and chapter pagination. Geometry tests exercise the actual detail page at 701, 768, 900, 960, 1024 and 1100px, including document overflow and native scroll-spine styling. Visual order changes only; no data or authentication changes.
 
 ### Chapter list
 

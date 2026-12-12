@@ -92,6 +92,11 @@ jobs:
           path: dist
       - name: Install fixed deployment CLI without Cloudflare credentials
         run: npm install --prefix "$RUNNER_TEMP/taiyou-wrangler" --no-fund --no-audit --save-exact wrangler@4.170.0
+      - name: Verify Cloudflare production identity (read-only)
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: python3 scripts/check_pages_target.py
       - name: Require configured project
         run: test "$CF_PAGES_PROJECT" = 'taiyous-personal-library'
       - name: Compile private Pages Function before deployment

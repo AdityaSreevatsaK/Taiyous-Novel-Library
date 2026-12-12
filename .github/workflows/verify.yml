@@ -22,6 +22,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_dataset_backup.py' -v
       - name: Test deployment retention safeguards
         run: python3 -m unittest discover -s tests -p 'test_pages_deployment_retention.py' -v
+      - name: Test deployment target identity safeguards
+        run: python3 -m unittest discover -s tests -p 'test_pages_target.py' -v
       - name: Production build
         run: npm run build
       - name: Validate production package privacy and OAuth metadata

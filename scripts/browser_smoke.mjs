@@ -1389,8 +1389,8 @@ try {
             const m = box('.details-management-card'), grid = box('.details-columns');
             const full = b => Math.abs(b.left-grid.left)<2 && Math.abs(b.right-grid.right)<2;
             return {readingFirst: s.top >= Math.max(p.bottom,i.bottom) &&
-                c.top >= s.bottom && Math.min(t.top,n.top) >= c.bottom &&
-                m.top >= Math.max(t.bottom,n.bottom),
+                Math.min(t.top,n.top) >= s.bottom &&
+                c.top >= Math.max(t.bottom,n.bottom) && m.top >= c.bottom,
               pairs:Math.abs(p.top-i.top)<2 && p.right<i.left &&
                 Math.abs(t.top-n.top)<2 && t.right<n.left,
               fullWidth:full(s)&&full(c)&&full(m),

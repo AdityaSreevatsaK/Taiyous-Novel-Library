@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Reading-first split-screen novel details (701–1100px): synopsis and chapters before personal notes and bottom-aligned novel management; preserve phone and full-width desktop layouts. Add breakpoint geometry regression checks.
+- Reading-first split-screen novel details (701–1100px): synopsis, tags and comments before chapters, with bottom-aligned novel management; preserve phone and full-width desktop layouts. Add breakpoint geometry regression checks.
 
 - Separate mobile import and return-to-top floating controls; add a theme-aware, referrer-free Back to Taiyou Hub link to library/details footers, leaving the immersive reader unchanged.
 
