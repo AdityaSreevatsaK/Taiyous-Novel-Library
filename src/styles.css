@@ -1880,3 +1880,23 @@ a.details-top-title:focus-visible { outline: 2px solid #8088ac; outline-offset: 
 .catalogue-page-actions select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 6px; font: inherit; font-size: 12px; min-height: 36px; }
 .catalogue-page-actions button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 700px) { .catalogue-pagination { justify-content: center; } .catalogue-page-actions { justify-content: center; } .catalogue-page-actions button, .catalogue-page-actions select { min-height: 44px; } }
+
+
+/* Split-screen/tablet details: keep the reading journey ahead of administration.
+   Desktop side-by-side columns and the compact phone layout remain unchanged. */
+@media (min-width:701px) and (max-width:1100px) {
+  .details-shell .details-columns {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:18px;align-items:stretch;
+  }
+  .details-shell .details-aside,
+  .details-shell .details-main-column {display:contents}
+  .details-shell .details-progress-card {grid-area:1 / 1}
+  .details-shell .details-info-card {grid-area:1 / 2}
+  .details-shell .details-description {grid-area:2 / 1 / 3 / -1}
+  .details-shell .chapter-browser {grid-area:3 / 1 / 4 / -1}
+  .details-shell .details-tags-card {grid-area:4 / 1}
+  .details-shell .details-review-card {grid-area:4 / 2}
+  .details-shell .details-management-card {grid-area:5 / 1 / 6 / -1}
+  .details-shell .details-columns .details-card {min-width:0}
+}
