@@ -10,6 +10,7 @@ CURRENT = "taiyous-novel-library"
 LEGACY = "taiyous-personal-library"
 PROJECTS = (CURRENT, LEGACY)
 MAX_BYTES = 4 * 1024 * 1024
+REQUIRED_SECRETS = ("HF_OAUTH_SESSION_KEY", "TAIYOU_OWNER_PASSPHRASE")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -32,6 +33,17 @@ def summarise(project, payload):
         mismatches.append("production-branch")
     if mismatches:
         return "identity-mismatch:" + ",".join(mismatches)
+    if project == CURRENT:
+        configs = result.get("deployment_configs")
+        production = configs.get("production") if isinstance(configs, dict) else None
+        variables = production.get("env_vars") if isinstance(production, dict) else None
+        if not isinstance(variables, dict):
+            return "production-secret-metadata-unavailable"
+        missing = [name for name in REQUIRED_SECRETS
+                   if not isinstance(variables.get(name), dict)
+                   or variables[name].get("type") != "secret_text"]
+        if missing:
+            return "missing-encrypted-settings:" + ",".join(missing)
     return "verified"
 
 
