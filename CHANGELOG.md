@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate mobile import and return-to-top floating controls; add a theme-aware, referrer-free Back to Taiyou Hub link to library/details footers, leaving the immersive reader unchanged.
+
 - Theme-aware glowing native scroll spine for the library, EPUB reader and nested controls; eight palettes, static gradient, standard browser fallback and system high-contrast behaviour. No reading-position or data changes. Added desktop/mobile browser regression assertions.
 
 ## 6 December 2026 - verified master delivery (not a tagged release)
@@ -73,4 +75,4 @@ These entries describe historical candidates, not current Cloudflare production 
 
 ## Documentation audit, 12 December 2026
 
-Corrected the cross-repository visibility guidance and recorded the publication outcome for master `31b6715` in [Project State](docs/PROJECT_STATE.md).
+Corrected cross-repository visibility guidance and recorded exact-commit publication evidence in [Project State](docs/PROJECT_STATE.md).

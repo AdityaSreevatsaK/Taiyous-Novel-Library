@@ -9,7 +9,7 @@ import { ratingSummary, ratingToneClass } from '../lib/ratings';
 import './top-navigation.css';
 import { useCoverArt } from './useCoverArt';
 import { generatedCoverVariant } from '../lib/novel-hero';
-import './site-footer.css';
+import SiteFooter from './SiteFooter';
 import {
   BookOpen, CheckCircle2, ChevronDown, CloudOff, Download, WifiOff,
   Hash, Library, LockKeyhole, Pencil, Plus, Search, Settings2,
@@ -871,7 +871,7 @@ export default function LibraryDashboard({
           <button className="mobile-fab" onClick={onImportClick} aria-label="Add a novel"><Plus size={24} /></button>
           </>)}
         </div>
-        <footer className="site-credit-footer">© {new Date().getFullYear()} Taiyou's Novel Library <span aria-hidden="true">·</span> Created by Taiyou</footer>
+        <SiteFooter />
       </main>
     </div>
   );

@@ -27,6 +27,10 @@ Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pu
 
 Theme-aware native glowing scroll spine: CSS-only library and EPUB scrollbar styling, eight distinct palettes, standard-colour fallback and forced-colour handling. Desktop/mobile Chromium smoke assertions added. Deployment and physical-device visual acceptance remain unverified until the exact feature commit passes release gates. Preflight master `a74bb29cfe5844c87261d84c4b1e97028beb3ad7` passed Verify and CodeQL, but [deployment 47843810220](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47843810220) failed because the configured Pages project could not be found. No production URL or credentials changed by this refinement.
 
+## Mobile controls and Hub navigation (12 December 2026 candidate)
+
+Separated the mobile import and return-to-top buttons and added a shared footer link to the public Taiyou Hub. Browser regression assertions cover both floating controls at the bottom of Home, hit testing, safe placement and the exact destination on library/details without an immersive-reader link. Feature CI and physical-device acceptance remain pending for this candidate. Shared Core's README and 6 December status ledger document the Hub URL; a fresh direct endpoint probe was unavailable. Base master `31b6715cdb0fd85e6b674e459b70d2287d72027c` passed Verify and CodeQL but [deployment 48244934781](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244934781) failed; no publication claim.
+
 ## Status classification
 
 | Capability | State | Evidence / qualification |
@@ -89,4 +93,6 @@ V1 remains authoritative; v2 production activation and physical domain migration
 
 ## 12 December 2026 deployment evidence
 
-At master `31b6715cdb0fd85e6b674e459b70d2287d72027c`, [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244587195) and [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244587200) passed. The [deployment dispatcher](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244912369) completed, but the [publication workflow](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244934781) failed at the Cloudflare Pages deployment step. Production publication of this commit remains unverified. Consult the deployment workflow before assigning a live version to the scroll spine.
+At master `31b6715cdb0fd85e6b674e459b70d2287d72027c`, [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244587195) and [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244587200) passed. The [dispatcher](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244912369) completed but [publication](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244934781) failed at the Pages deployment step. Publication of the scroll spine is unverified.
+
+Master `3fb3c9c3a03524816074f71cbc577df188095652` (#159) passed [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010241178) and [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010241228); [dispatcher](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010479756) succeeded. [Deployment](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010490832) was in progress at reconciliation; no live publication claim. Mobile overlap and Hub navigation are merged and tested, not physically accepted.
