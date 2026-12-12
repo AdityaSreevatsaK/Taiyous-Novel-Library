@@ -98,7 +98,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: python3 scripts/check_pages_target.py
       - name: Require configured project
-        run: test "$CF_PAGES_PROJECT" = 'taiyous-personal-library'
+        run: test "$CF_PAGES_PROJECT" = 'taiyous-novel-library'
       - name: Compile private Pages Function before deployment
         run: '"$RUNNER_TEMP/taiyou-wrangler/node_modules/.bin/wrangler" pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat'
       - name: Deploy master app and private API to Cloudflare Pages
@@ -116,7 +116,7 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'JS'
-          const url = 'https://taiyous-personal-library.pages.dev/oauth-client.json';
+          const url = 'https://taiyous-novel-library.pages.dev/oauth-client.json';
           let last = 'no response';
           for (let attempt = 1; attempt <= 12; attempt++) {
             try {
@@ -125,7 +125,7 @@ jobs:
               const next = response.headers.get('location') || '';
               if (response.status >= 300 && response.status < 400) {
                 if (/cloudflareaccess\.com|\/cdn-cgi\/access\//i.test(next)) {
-                  throw new Error('Cloudflare Access is intercepting the PUBLIC OAuth client metadata. In Cloudflare Zero Trust > Access > Applications, remove Access protection from taiyous-personal-library.pages.dev. Keep Access on previews if desired.');
+                  throw new Error('Cloudflare Access is intercepting the PUBLIC OAuth client metadata. In Cloudflare Zero Trust > Access > Applications, remove Access protection from taiyous-novel-library.pages.dev. Keep Access on previews if desired.');
                 }
                 last = 'HTTP redirect ' + response.status;
               } else {

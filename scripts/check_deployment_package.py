@@ -8,7 +8,7 @@ DIST = ROOT / "dist"
 SAFE_SUFFIXES = {".html", ".js", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".map", ".json", ".webmanifest", ".txt"}
 BLOCKED_SUFFIXES = {".epub", ".zip", ".env", ".pem", ".key", ".p12", ".pfx", ".db", ".sqlite"}
 OAUTH_METADATA = Path("oauth-client.json")
-PUBLIC_ORIGIN = "https://taiyous-personal-library.pages.dev"
+PUBLIC_ORIGIN = "https://taiyous-novel-library.pages.dev"
 SECRETS = [
     re.compile(rb"hf_[A-Za-z0-9]{20,}"),
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),

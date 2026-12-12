@@ -90,7 +90,7 @@ export async function startIsolatedPages() {
   await symlink(join(root, 'node_modules'), join(staging, 'node_modules'), 'dir');
   const auth = join(staging, 'functions/_lib/oauth.ts');
   let source = await readFile(auth, 'utf8');
-  const publicConst = "export const PUBLIC_ORIGIN = 'https://taiyous-personal-library.pages.dev';";
+  const publicConst = "export const PUBLIC_ORIGIN = 'https://taiyous-novel-library.pages.dev';";
   const repoConst = "export const DATASET_REPO = 'AdityaSreevatsaK/Taiyous-Novels';";
   assert(source.includes(publicConst) && source.includes(repoConst),
     'Shipping OAuth constants changed: refuse test-only overlay');

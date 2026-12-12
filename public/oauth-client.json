@@ -1,9 +1,9 @@
 {
-  "client_id": "https://taiyous-personal-library.pages.dev/oauth-client.json",
+  "client_id": "https://taiyous-novel-library.pages.dev/oauth-client.json",
   "client_name": "Taiyou's Personal Library",
   "redirect_uris": [
-    "https://taiyous-personal-library.pages.dev/api/oauth/callback"
+    "https://taiyous-novel-library.pages.dev/api/oauth/callback"
   ],
   "token_endpoint_auth_method": "none",
-  "client_uri": "https://taiyous-personal-library.pages.dev"
+  "client_uri": "https://taiyous-novel-library.pages.dev"
 }

@@ -15,8 +15,8 @@ class PagesTargetTest(unittest.TestCase):
         project = target.CURRENT
         record = {"name": project, "subdomain": project + ".pages.dev", "production_branch": "master"}
         self.assertEqual(target.summarise(project, {"success": True, "result": record}), "verified")
-        for field, value in [("name", target.PROPOSED), ("subdomain", "other.pages.dev"), ("production_branch", "dev")]:
-            self.assertEqual(target.summarise(project, {"success": True, "result": dict(record, **{field: value})}), "identity-mismatch")
+        for field, value in [("name", target.LEGACY), ("subdomain", "other.pages.dev"), ("production_branch", "dev")]:
+            self.assertEqual(target.summarise(project, {"success": True, "result": dict(record, **{field: value})}), "identity-mismatch:" + field.replace("_", "-"))
         self.assertEqual(target.summarise(project, {"success": False}), "unconfirmed")
 
     def test_http_error_is_sanitised(self):
@@ -31,8 +31,13 @@ class PagesTargetTest(unittest.TestCase):
     def test_no_automatic_switch(self):
         with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "a"*32, "CLOUDFLARE_API_TOKEN": "token", "CF_PAGES_PROJECT": target.CURRENT}), patch.object(target, "inspect", side_effect=["http-404", "verified"]), patch("sys.stdout", new_callable=io.StringIO) as output:
             self.assertEqual(target.main(), 1)
-            self.assertIn("Proposed project exists", output.getvalue())
+            self.assertIn("Configured production identity not verified", output.getvalue())
             self.assertNotIn("token", output.getvalue())
+
+    def test_reject_legacy_variable_even_if_new_target_verified(self):
+        with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "a"*32, "CLOUDFLARE_API_TOKEN": "token", "CF_PAGES_PROJECT": target.LEGACY}), patch.object(target, "inspect", side_effect=["verified", "http-404"]), patch("sys.stdout", new_callable=io.StringIO) as output:
+            self.assertEqual(target.main(), 1)
+            self.assertIn("Set CF_PAGES_PROJECT", output.getvalue())
 
     def test_verified_current(self):
         with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "a"*32, "CLOUDFLARE_API_TOKEN": "token", "CF_PAGES_PROJECT": target.CURRENT}), patch.object(target, "inspect", side_effect=["verified", "http-404"]), patch("sys.stdout", new_callable=io.StringIO):
