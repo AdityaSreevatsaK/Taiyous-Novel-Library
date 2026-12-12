@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate mobile import and return-to-top floating controls; add a theme-aware, referrer-free Back to Taiyou Hub link to library/details footers, leaving the immersive reader unchanged.
+
 - Theme-aware glowing native scroll spine for the library, EPUB reader and nested controls; eight palettes, static gradient, standard browser fallback and system high-contrast behaviour. No reading-position or data changes. Added desktop/mobile browser regression assertions.
 
 ## 6 December 2026 - verified master delivery (not a tagged release)

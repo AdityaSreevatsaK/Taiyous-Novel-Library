@@ -5,7 +5,7 @@
 
 ## Permitted immediate integration
 - Hub tile labelled 'Novels' with verified URL, accessible link and no token-bearing parameters.
-- Optional later 'Back to Hub' link in Novel UI only after a real hub HTTPS URL exists, owner approves the UX and it is tested in reading/fullscreen/offline scenarios.
+- Owner-requested 12 December 2026: a direct, referrer-free 'Back to Taiyou Hub' anchor to `https://taiyous-shared-core.pages.dev/` in the library and novel-details footers, not in the immersive reader. The Hub URL is documented by Shared Core; there are no token parameters, shared auth, background requests, or runtime dependencies. Offline library use remains independent; following the external link needs a network connection. Browser regression checks cover the link and reader exclusion; physical acceptance remains separate.
 - Documentation and cross-team architecture proposals.
 
 ## Prohibited integration without an ADR

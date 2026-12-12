@@ -491,6 +491,31 @@ try {
     await page.waitForFunction(() => window.scrollY > 420, {timeout:10000});
     const backToTop = page.getByRole('button',{name:'Back to top'});
     await backToTop.waitFor({state:'visible'});
+    const hubLink = page.getByRole('link', {name:'Back to Taiyou Hub'});
+    if (await hubLink.getAttribute('href') !== 'https://taiyous-shared-core.pages.dev/' ||
+        await hubLink.getAttribute('rel') !== 'noreferrer') {
+      throw Error('Hub return link must be a direct public navigation without referrer');
+    }
+    // Exercise the actual bottom-of-home geometry, including hit testing,
+    // rather than checking that both floating controls merely exist.
+    if (viewport.width <= 700) {
+      const controls = await page.evaluate(() => {
+        const add = document.querySelector('.mobile-fab');
+        const top = document.querySelector('.page-top-button');
+        const hub = document.querySelector('.site-hub-link');
+        if (!add || !top || !hub) return null;
+        const a = add.getBoundingClientRect(), t = top.getBoundingClientRect();
+        const h = hub.getBoundingClientRect();
+        const hit = (el, rect) => el.contains(document.elementFromPoint(
+          rect.left + rect.width / 2, rect.top + rect.height / 2));
+        return { gap:a.top-t.bottom,
+          inViewport:[a,t,h].every(r => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight),
+          clickable:hit(add,a) && hit(top,t) && hit(hub,h) };
+      });
+      if (!controls || controls.gap < 8 || !controls.inViewport || !controls.clickable) {
+        throw Error('Mobile floating controls or Hub link overlap: ' + JSON.stringify(controls));
+      }
+    }
     await backToTop.click();
     await page.waitForFunction(() => window.scrollY < 10, {timeout:10000});
     if (await backToTop.count()) throw new Error('Back to top control did not disappear at page top');
@@ -709,6 +734,9 @@ try {
     await page.getByRole('heading', { name: 'Sample Library Book' }).waitFor();
     await page.waitForFunction(() => document.title === 'TNL - Sample Library Book');
     await page.locator('.site-credit-footer').getByText(/Created by Taiyou/).waitFor();
+    if (await page.getByRole('link', {name:'Back to Taiyou Hub'}).getAttribute('href') !== 'https://taiyous-shared-core.pages.dev/') {
+      throw Error('Novel details must offer the same public Hub return link');
+    }
     const readingPosition = await page.locator('.details-progress-card .details-location').innerText();
     if (/Under The Starry Night|Exploded\?|Chapter 1\s*-/i.test(readingPosition)) {
       throw new Error('Compact reading progress must not repeat full EPUB chapter titles');
@@ -1858,6 +1886,9 @@ try {
       if (await dialogueFixture.textContent() !== expectedDialogueText) throw Error('Dialogue style changed source text');
     }
     await page.locator('.reader-panel .panel-header').getByRole('button', { name:'Close panel' }).click();
+    if (await page.getByRole('link', {name:'Back to Taiyou Hub'}).count()) {
+      throw Error('Immersive reader must not contain the Hub return link');
+    }
     // Layout regression for all six colour themes, especially Plum: the
     // title bar, chapter title band and actual EPUB paper must differ.
     // The two horizontal rules must be opaque, true black/white and span

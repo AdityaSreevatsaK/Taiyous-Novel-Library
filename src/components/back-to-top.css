@@ -14,6 +14,12 @@
 @media(max-width:700px){
  .page-top-button{right:max(14px,env(safe-area-inset-right));
    bottom:max(14px,env(safe-area-inset-bottom));width:43px;height:43px}
+ /* The import FAB stays in its familiar bottom-right position. When both
+    actions exist, give the return-to-top control its own slot above it. */
+ html:has(.app-shell .mobile-fab) .page-top-button {
+   right:calc(max(20px,env(safe-area-inset-right,0px)) + 4.5px);
+   bottom:calc(max(22px,env(safe-area-inset-bottom,0px)) + 52px + 12px);
+ }
 }
 @media(prefers-reduced-motion:reduce){.page-top-button{transition:none}
  .page-top-button:hover{transform:none}}

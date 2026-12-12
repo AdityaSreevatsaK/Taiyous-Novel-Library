@@ -18,7 +18,7 @@ import DetailsScrollProgress from './DetailsScrollProgress';
 import NovelCollectionPicker from './NovelCollectionPicker';
 import { alphabeticalBookTags, normalisePersonalTags, suggestExistingTags, tagKey } from '../lib/tags';
 import { ratingLabel, ratingSummary, ratingToneClass } from '../lib/ratings';
-import './site-footer.css';
+import SiteFooter from './SiteFooter';
 import { isFinished, isOngoingNovel, readingProgressLabel } from '../lib/reading-status';
 import { publicationStatusDisplay, publicationStatusTone } from '../lib/publication-status';
 import { openInternalLinkInCurrentTab, openNovelInCurrentTab, revealClippedLinkTitle } from '../lib/novel-links';
@@ -392,6 +392,6 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
         </div>
       </div>
     </main>
-    <footer className="site-credit-footer">© {new Date().getFullYear()} Taiyou's Novel Library <span aria-hidden="true">·</span> Created by Taiyou</footer>
+    <SiteFooter />
   </div>;
 }
