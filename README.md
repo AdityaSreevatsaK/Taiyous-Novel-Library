@@ -103,3 +103,7 @@ Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pu
 V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open.
 
 The dedicated disposable HF workflow has executed real isolated acceptance. A green run with a skipped-secret step is not provider evidence. Owner reported real Incognito HF sign-in on 29 November; current account-side security settings and physical devices remain unverified. GitHub About description, topics and homepage are configured. Do not change visibility or permissions in documentation work.
+
+## Hosting maintenance
+
+See [Cloudflare Pages deployment retention](docs/PAGES_DEPLOYMENT_RETENTION.md) for safe dry-run inventory and reviewed deletion. Scheduled maintenance never deletes automatically.

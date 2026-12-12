@@ -150,5 +150,20 @@ try {
       console.log('DIALOGUE_PROFILE '+JSON.stringify({device:device.name,repetition,fixture:aggregate.fixture,words:aggregate.words,samples,modes:Object.fromEntries(Object.entries(aggregate.modes).map(([mode,v])=>[mode,{...v.stats,pairedDelta:v.pairedDelta,spans:v.spans}]))}));
     }
     report.complete=true;
+    // Existing release budgets, evaluated for every fixture and both modes.
+    // Preserve the completed raw report even if a performance gate fails.
+    const budget = deviceName === 'desktop' ? 50 : 100;
+    report.performanceGate = { budgetMs: budget, failures: [] };
+    for (const fixture of report.results) {
+      const baseline = fixture.modes.production.stats.total.p99;
+      for (const mode of ['candidate-quotes', 'candidate-smart']) {
+        const overhead = fixture.modes[mode].stats.total.p99 - baseline;
+        if (!Number.isFinite(overhead) || overhead > budget) {
+          report.performanceGate.failures.push({ fixture: fixture.fixture, mode, overhead });
+        }
+      }
+    }
+    console.log('DIALOGUE_GATE '+JSON.stringify(report.performanceGate));
+    if (report.performanceGate.failures.length) throw Error('Dialogue p99 budget exceeded');
   }finally{await persist();}
 }finally{await rm(dir,{recursive:true,force:true});}

@@ -42,6 +42,9 @@ The top-level navigation must be comprehensible without opening multiple menus. 
 - `TNL - Currently Reading`, `TNL - Collections` or the actual named collection, `TNL - Analytics`, etc.
 - Update document title on in-app navigation, Back/Forward and renamed metadata. Code: `src/lib/page-titles.ts` and `src/App.tsx`.
 
+- Keep the mobile Add a novel and Back to top floating actions in distinct bottom-right slots with at least 12px vertical separation at rest and safe-area clearance. The import button keeps its bottom slot; the return-to-top button moves above it only when both are present. Neither may obscure the footer Hub link.
+- Provide a theme-aware **Back to Taiyou Hub** link in the shared library/details footer, opening the public `https://taiyous-shared-core.pages.dev/` directly without a referrer. Preserve the existing library Home link and immersive reader. No shared auth, network prefetch or Hub dependency for offline reading.
+
 ## 3. Homepage, featured books and reading desk
 
 Source: `src/components/EditorialHome.tsx`, `src/lib/home-curation.ts`.
@@ -176,6 +179,8 @@ The app must preserve users' saved theme IDs, settings and existing preferences.
 Source of typography defaults: `src/types.ts`. Current standard defaults: Sepia, literary font, font-size 115%, line-height 1.65 and full available width (width setting 0). Current **mobile first-run/reset** defaults: sans font, size 105%; saved user settings override both defaults. The font controls must actually change EPUB content, including when offline (system fallbacks are needed). Reader and shell use local font stacks only; no external font stylesheet or font download is required. The five stored font preference IDs are unchanged; actual font availability depends on the device.
 
 **Dialogue appearance:** Original, Italic, Colour, Colour + italic (default), or Medium weight, saved on the device and available offline. Apply to balanced quoted prose (including straight/curly quotes, common East Asian quotes, inline markup and continued speech across paragraphs). Apostrophes within words and ambiguous unmatched marks are not treated as dialogue. Exclude headings and code; unusual EPUB layouts and ambiguous literary quotation conventions are best-effort. Theme-specific dialogue colours must meet AA contrast on the reading paper. The original archive is never rewritten. Presentation spans require a bidirectional original/rendered CFI translation because EPUB.js location mapping does not consistently honour ignoreClass; never save a presentation-specific CFI if translation fails. Test real text search, navigation and resume as well as visual styles.
+
+**Glowing scroll spine:** The main library, EPUB scroller and nested navigation/list scrollers use native browser scrolling with eight distinct theme-tinted thumbs. Chromium/WebKit get a restrained static gradient and luminous inset edge with a stronger hover/drag state; browsers without styled thumb support get the standard theme-coloured scrollbar. System scrollbars remain available in forced-colour mode; mobile OS overlay visibility is browser-controlled. No custom scroll tracking, animation, or reader position changes. Retain the 18px desktop main track and compact internal tracks. Browser smoke checks all eight themes in the library and reader and preserves existing chapter-end scrolling tests.
 
 Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contrast in **every** theme, including hover and focus states. Use existing theme palette variables in `src/theme-palettes.css`.
 

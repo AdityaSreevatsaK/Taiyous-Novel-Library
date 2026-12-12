@@ -13,3 +13,27 @@
     margin-top:14px;padding:17px 18px 30px;font-size:10px;
   }
 }
+
+/* A normal external link, not another floating control. Keep it separate
+   from the credits and clear of the fixed controls on narrow displays. */
+.site-credit-footer .site-hub-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;padding:8px 14px;border:1px solid var(--border);
+  border-radius:9px;background:var(--surface);color:var(--text);
+  text-decoration:none;font-size:12px;font-weight:650;
+}
+.site-credit-footer .site-hub-link:hover {
+  background:var(--pale);border-color:var(--accent);
+}
+.site-credit-footer .site-hub-link:focus-visible {
+  outline:2px solid var(--accent);outline-offset:3px;
+}
+.site-credit-footer .site-credit-text { flex:0 0 100%; }
+@media(max-width:700px) {
+  .app-shell .site-credit-footer,.details-shell .site-credit-footer {
+    padding-bottom:calc(max(22px,env(safe-area-inset-bottom,0px)) + 55px);
+  }
+  .app-shell:has(.mobile-fab) .site-credit-footer {
+    padding-bottom:calc(max(22px,env(safe-area-inset-bottom,0px)) + 119px);
+  }
+}

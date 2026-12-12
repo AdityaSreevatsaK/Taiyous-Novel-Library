@@ -30,3 +30,20 @@ The 50043c3c run [47686409425](https://github.com/AdityaSreevatsaK/Taiyous-Novel
 Representative desktop total p95/p99 (ms): repeat 1 production 2.2/27.5, quote candidate 2.2/22.6, smart candidate 3.0/34.6; repeat 2 production 2.3/22.9, quote candidate 2.2/23.0, smart candidate 2.9/33.8. Long desktop total p99 production 6297.9 and 6450.1 ms versus smart 6582.9 and 6599.6 ms; corresponding smart classifier p99 only 2.0 and 2.4 ms. Multi-second stalls in unchanged production and experimental paths indicate the continuous stress harness is not reliable for release assessment. This is not proof of a specific GC root cause. Partial mobile representative results: production 8.6/43.4 and 13.9/50.0; quote candidate 7.2/47.6 and 13.9/53.3; smart candidate 11.9/57.0 and 26.4/83.1. Long mobile results absent.
 
 Correct preview assertions to verify inherited smart mode and explicitly select global quotes before checking production markup. Split each 1,000-sample fixture into ten fresh Chromium processes of 100 samples, yield between interleaved rounds, retain all raw observations and aggregate exact sample counts. Save partial results after each batch and publish on failure where possible; incomplete reports are not acceptance. No forced GC or discarded outliers. Repeat all four device/repetition jobs, then inspect p95/p99 and per-batch consistency. Keep draft pending explicit owner approval.
+
+## 12 December review of completed 7 December benchmark
+
+Exact feature head `f021de1a627d6259e3cc3a649e579ecd6fcd25a1`, [Verify 47760921403](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47760921403): all four browser matrix jobs and four independent performance jobs passed, with 1,000 samples per mode/fixture/repeat. Read the DIALOGUE_PROFILE log summaries; raw artefacts remain available in that run. Values below are total decorator plus forced layout p95/p99 (ms), not full chapter navigation.
+
+| Device / repeat / fixture | Production | Candidate quotes | Candidate smart | Smart p99 overhead |
+| --- | --- | --- | --- | --- |
+| Desktop 1 representative | 3.0/5.1 | 3.0/4.1 | 4.4/6.5 | +1.4 |
+| Desktop 2 representative | 1.9/2.8 | 1.9/2.9 | 2.7/4.1 | +1.3 |
+| Desktop 1 long | 11.7/18.0 | 11.7/15.9 | 14.7/20.1 | +2.1 |
+| Desktop 2 long | 8.4/13.6 | 7.4/13.4 | 11.2/17.8 | +4.2 |
+| Simulated mobile 1 representative | 10.4/18.3 | 9.6/18.2 | 13.2/22.2 | +3.9 |
+| Simulated mobile 2 representative | 13.1/19.2 | 8.3/18.0 | 9.7/20.2 | +1.0 |
+| Simulated mobile 1 long | 38.0/52.1 | 36.9/50.6 | 52.7/63.0 | +10.9 |
+| Simulated mobile 2 long | 33.7/40.4 | 31.5/42.0 | 41.6/50.7 | +10.3 |
+
+All 16 device/repeat/fixture summaries for both candidate modes were within the previously stated +50 ms desktop / +100 ms simulated-mobile p99 overhead budgets. Long mobile paired-delta p99 was 38.9 and 30.1 ms. The previously reported multi-second stalls were not reproduced by the revised harness; this does not prove a GC root cause. No new classifier optimisation is justified by these results alone. Reconciled feature with master `3fb3c9c3a03524816074f71cbc577df188095652` (scroll spine, footer/Hub and deployment retention); rerun all gates for the new head. Enforce the existing p99 budgets in CI after preserving all raw samples. Keep draft; representative real-novel accuracy, physical device latency, exact preview publication and explicit owner approval remain distinct requirements.

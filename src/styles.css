@@ -18,7 +18,7 @@ button, input, select { -webkit-tap-highlight-color: transparent; }
 .brand-line { display: block; white-space: nowrap; font-size: 18px; margin-top: 3px; }
 .brand-dot { color: #c8be84; }
 .brand small { display: block; color: #99ad9f; font-size: 8px; letter-spacing: 1.25px; font-weight: 700; margin-top: 7px; white-space: nowrap; }
-.sidebar-scroll { flex: 1; overflow: auto; min-height: 0; padding: 0 14px; scrollbar-width: thin; scrollbar-color: #4c4f61 transparent; }
+.sidebar-scroll { flex: 1; overflow: auto; min-height: 0; padding: 0 14px; scrollbar-width: thin; }
 .side-caption { color: #839a8b; font-size: 10px; letter-spacing: 1.8px; margin: 14px 15px 18px; font-weight: 800; }
 .side-links { display: flex; flex-direction: column; gap: 5px; }
 .side-link { color: #b6b9c7; background: transparent; border: 0; width: 100%; display: flex; align-items: center; text-align: left; gap: 13px; padding: 13px 14px; border-radius: 10px; font-size: 13px; transition: .15s; }
@@ -185,7 +185,7 @@ button, input, select { -webkit-tap-highlight-color: transparent; }
 .reader-shell .reader-head-center small { color: var(--text); opacity: .92; }
 .reader-page iframe { border: none !important; }
 /* EPUB.js handles vertical scrolling within the current chapter. */
-.reader-page .epub-container { overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: #8a9c8b transparent; }
+.reader-page .epub-container { overscroll-behavior-y: contain; scrollbar-width: thin; }
 .reader-loading, .reader-error { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: var(--reader-paper); text-align: center; padding: 25px; }
 .loader-icon { color: #5f6688; animation: float 2s ease-in-out infinite; }
 .reader-loading strong, .reader-error strong { font: 500 23px Georgia, serif; }
@@ -239,7 +239,7 @@ button, input, select { -webkit-tap-highlight-color: transparent; }
 .reset-settings:hover { color: var(--text); background: var(--pale); }
 @media (max-width: 1120px) { .sidebar { width: 210px; flex-basis: 210px; } .brand { padding-left: 20px; } .page-content { padding-left: 30px; padding-right: 30px; } .topbar { padding: 0 30px; } .book-grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 29px 17px; } .feature-panel { padding: 28px 33px; } .featured-cover-wrap { margin-right: 17px; } .toolbar-right { flex-wrap: wrap; justify-content: flex-end; } .search-field { width: 180px; } }
 @media (max-width: 900px) { .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-105%); transition: transform .2s ease; z-index: 42; width: 244px; } .sidebar.sidebar-open { transform: translateX(0); } .mobile-shade { display: block; position: fixed; inset: 0; z-index: 41; background: rgba(4,21,14,.35); border: 0; } .mobile-menu { display: inline-grid; margin-right: 14px; } .topbar { justify-content: flex-start; } .top-actions { margin-left: auto; } .page-content { max-width: 920px; } }
-@media (max-width: 700px) { .topbar { height: 62px; padding: 0 18px; } .private-chip { display: none; } .page-content { padding: 30px 18px 90px; } .page-head { margin-bottom: 25px; } .page-head h1 { font-size: 39px; } .page-head p { max-width: 255px; line-height: 1.5; } .desktop-import { display: none; } .feature-panel { min-height: 230px; padding: 24px; gap: 9px; } .feature-copy h2 { font-size: clamp(24px, 5vw, 30px); } .feature-eyebrow { font-size: 8px; } .feature-stats { margin-top: 13px; font-size: 10px; } .feature-button { margin-top: 19px; padding: 12px 13px; } .featured-cover-wrap { margin-right: -20px; } .cover-feature { width: 102px; min-width: 102px; height: 148px; padding: 15px 10px 10px; } .cover-feature .cover-heading { font-size: 13px; } .cover-feature .cover-author { font-size: 9px; margin: 7px 0 auto; } .cover-feature .cover-bottom { font-size: 5px; } .cover-feature:before { inset: 6px; } .cover-feature .cover-ornament { font-size: 12px; } .cover-feature .cover-lilies { font-size: 45px; } .empty-feature { flex-wrap: wrap; padding: 27px; gap: 13px; } .empty-feature-icon { padding: 14px; } .empty-feature h2 { font-size: 22px; } .empty-feature .feature-button { margin-left: auto; } .library-section { margin-top: 35px; } .section-titlebar h2 { font-size: 25px; } .library-description { display: none; } .library-toolbar { align-items: stretch; flex-direction: column; gap: 14px; } .filter-tabs { justify-content: space-between; } .filter-tabs button { flex: 1; } .toolbar-right { justify-content: space-between; flex-wrap: nowrap; } .search-field { flex: 1; width: auto; } .sort-field { width: 115px; } .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 17px; } .cover-heading { font-size: clamp(14px,4vw,23px); } .tile-delete { opacity: 1; } .collection-footer { flex-direction: column; align-items: flex-start; } .mobile-fab { z-index: 7; display: grid; place-items: center; position: fixed; right: 20px; bottom: 22px; width: 52px; height: 52px; background: #353b5b; color: #fff; border: 0; border-radius: 16px; box-shadow: 0 7px 25px rgba(0,0,0,.25); } .reader-header { padding: 0 9px; flex-basis: 61px; } .reader-head-left, .reader-head-right { flex: 0 0 auto; min-width: 0; gap: 2px; } .reader-brand, .reader-divider { display: none; } .reader-head-center { flex: 1; padding: 0 7px; } .reader-head-center strong { font-size: 11px; } .reader-head-center small { font-size: 9px; } .reader-content { width: calc(100% - 25px); } .reader-footer { padding: 11px 14px 13px; flex-basis: 91px; } .reader-controls { margin-top: 8px; } .page-hint { display: none; } .reader-controls>div { width: 100%; justify-content: space-between; } .reader-page-btn { min-width: 127px; } }
+@media (max-width: 700px) { .topbar { height: 62px; padding: 0 18px; } .private-chip { display: none; } .page-content { padding: 30px 18px 90px; } .page-head { margin-bottom: 25px; } .page-head h1 { font-size: 39px; } .page-head p { max-width: 255px; line-height: 1.5; } .desktop-import { display: none; } .feature-panel { min-height: 230px; padding: 24px; gap: 9px; } .feature-copy h2 { font-size: clamp(24px, 5vw, 30px); } .feature-eyebrow { font-size: 8px; } .feature-stats { margin-top: 13px; font-size: 10px; } .feature-button { margin-top: 19px; padding: 12px 13px; } .featured-cover-wrap { margin-right: -20px; } .cover-feature { width: 102px; min-width: 102px; height: 148px; padding: 15px 10px 10px; } .cover-feature .cover-heading { font-size: 13px; } .cover-feature .cover-author { font-size: 9px; margin: 7px 0 auto; } .cover-feature .cover-bottom { font-size: 5px; } .cover-feature:before { inset: 6px; } .cover-feature .cover-ornament { font-size: 12px; } .cover-feature .cover-lilies { font-size: 45px; } .empty-feature { flex-wrap: wrap; padding: 27px; gap: 13px; } .empty-feature-icon { padding: 14px; } .empty-feature h2 { font-size: 22px; } .empty-feature .feature-button { margin-left: auto; } .library-section { margin-top: 35px; } .section-titlebar h2 { font-size: 25px; } .library-description { display: none; } .library-toolbar { align-items: stretch; flex-direction: column; gap: 14px; } .filter-tabs { justify-content: space-between; } .filter-tabs button { flex: 1; } .toolbar-right { justify-content: space-between; flex-wrap: nowrap; } .search-field { flex: 1; width: auto; } .sort-field { width: 115px; } .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 17px; } .cover-heading { font-size: clamp(14px,4vw,23px); } .tile-delete { opacity: 1; } .collection-footer { flex-direction: column; align-items: flex-start; } .mobile-fab { z-index: 7; display: grid; place-items: center; position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; background: #353b5b; color: #fff; border: 0; border-radius: 16px; box-shadow: 0 7px 25px rgba(0,0,0,.25); } .reader-header { padding: 0 9px; flex-basis: 61px; } .reader-head-left, .reader-head-right { flex: 0 0 auto; min-width: 0; gap: 2px; } .reader-brand, .reader-divider { display: none; } .reader-head-center { flex: 1; padding: 0 7px; } .reader-head-center strong { font-size: 11px; } .reader-head-center small { font-size: 9px; } .reader-content { width: calc(100% - 25px); } .reader-footer { padding: 11px 14px 13px; flex-basis: 91px; } .reader-controls { margin-top: 8px; } .page-hint { display: none; } .reader-controls>div { width: 100%; justify-content: space-between; } .reader-page-btn { min-width: 127px; } }
 @media (max-width: 390px) { .feature-panel { padding: 20px; } .feature-copy h2 { font-size: 22px; } .feature-stats .feature-stat-sep, .feature-stats span:last-child { display: none; } .cover-feature { width: 85px; min-width: 85px; height: 127px; } .cover-feature .cover-heading { font-size: 12px; } .filter-tabs button { padding: 9px 5px; } .book-grid { gap: 22px 12px; } .cover-author { font-size: 10px; } }
 @media (prefers-reduced-motion: reduce) { *,*:before,*:after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
 
@@ -1583,63 +1583,6 @@ a.details-top-title:focus-visible { outline: 2px solid #8088ac; outline-offset: 
 }
 .owner-dialog .owner-backup-step .owner-backup-ready {
   font-weight:700;color:var(--text);margin:12px 0 0;
-}
-
-/* Native, themed scrollbars retain browser scrolling, keyboard navigation and
-   touch inertia. These tokens also style the nested chapter controls. */
-html {
-  --library-scroll-track: #f4ebdd;
-  --library-scroll-thumb: #a88f70;
-  --library-scroll-hover: #80694d;
-  scrollbar-color: var(--library-scroll-thumb) var(--library-scroll-track);
-  /* The main page scrollbar is deliberately wide enough to grab on desktop.
-     Keep compact scrollbars inside chapter lists and dropdowns. */
-  scrollbar-width: auto;
-}
-html:has(.theme-light) {
-  --library-scroll-track: #f5f3f0;
-  --library-scroll-thumb: #a4a7a5;
-  --library-scroll-hover: #676e6b;
-}
-html:has(.theme-sepia) {
-  --library-scroll-track: #f4ebdd;
-  --library-scroll-thumb: #b29a77;
-  --library-scroll-hover: #8a7050;
-}
-html:has(.theme-dark),
-html:has(.theme-midnight),
-html:has(.theme-plum) {
-  --library-scroll-track: #26283a;
-  --library-scroll-thumb: #797a98;
-  --library-scroll-hover: #a4a2c0;
-}
-html:has(.theme-ocean) {
-  --library-scroll-track: #e7f0f3;
-  --library-scroll-thumb: #88abbc;
-  --library-scroll-hover: #56829b;
-}
-html::-webkit-scrollbar { width: 18px; height: 11px; }
-html::-webkit-scrollbar-track { background: var(--library-scroll-track); }
-html::-webkit-scrollbar-thumb {
-  border: 2px solid var(--library-scroll-track);
-  border-radius: 999px;
-  background: var(--library-scroll-thumb);
-}
-html::-webkit-scrollbar-thumb:hover { background: var(--library-scroll-hover); }
-.app-shell :is(.top-nav-links, .top-nav-dropdown, .advanced-tag-options),
-.reader-shell :is(.toc-list, .reader-chapter-picker-list, .settings-content),
-.details-shell :is(.details-chapter-list) {
-  scrollbar-color: var(--library-scroll-thumb) transparent;
-  scrollbar-width: thin;
-}
-.app-shell :is(.top-nav-links, .top-nav-dropdown)::-webkit-scrollbar,
-.reader-shell :is(.toc-list, .reader-chapter-picker-list, .settings-content)::-webkit-scrollbar {
-  width: 9px; height: 9px;
-}
-.app-shell :is(.top-nav-links, .top-nav-dropdown)::-webkit-scrollbar-thumb,
-.reader-shell :is(.toc-list, .reader-chapter-picker-list, .settings-content)::-webkit-scrollbar-thumb {
-  border: 2px solid transparent; border-radius: 999px;
-  background: var(--library-scroll-thumb); background-clip: padding-box;
 }
 
 /* Covers remain unobscured on hover. Full titles appear only for a
