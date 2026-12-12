@@ -42,6 +42,9 @@ The top-level navigation must be comprehensible without opening multiple menus. 
 - `TNL - Currently Reading`, `TNL - Collections` or the actual named collection, `TNL - Analytics`, etc.
 - Update document title on in-app navigation, Back/Forward and renamed metadata. Code: `src/lib/page-titles.ts` and `src/App.tsx`.
 
+- Keep the mobile Add a novel and Back to top floating actions in distinct bottom-right slots with at least 12px vertical separation at rest and safe-area clearance. The import button keeps its bottom slot; the return-to-top button moves above it only when both are present. Neither may obscure the footer Hub link.
+- Provide a theme-aware **Back to Taiyou Hub** link in the shared library/details footer, opening the public `https://taiyous-shared-core.pages.dev/` directly without a referrer. Preserve the existing library Home link and immersive reader. No shared auth, network prefetch or Hub dependency for offline reading.
+
 ## 3. Homepage, featured books and reading desk
 
 Source: `src/components/EditorialHome.tsx`, `src/lib/home-curation.ts`.
