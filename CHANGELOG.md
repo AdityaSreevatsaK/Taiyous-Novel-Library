@@ -72,3 +72,7 @@ These entries describe historical candidates, not current Cloudflare production 
 ## v0.7.0
 - Dedicated searchable novel chapter list and direct chapter jumping.
 - Previous reading-space, styling, metadata, genres, personal tags and empty-placeholder fixes retained.
+
+## Documentation audit, 12 December 2026
+
+Corrected cross-repository visibility guidance and recorded exact-commit publication evidence in [Project State](docs/PROJECT_STATE.md).

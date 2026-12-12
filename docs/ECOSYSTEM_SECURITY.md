@@ -1,7 +1,7 @@
 # Novel Library Security Boundaries in a Multi-App Ecosystem
 
 ## Public vs private
-The Novel Library source repository and Cloudflare app shell are currently PUBLIC. The uploaded HF dataset `AdityaSreevatsaK/Taiyous-Novels` is PRIVATE. Four new repo scaffolds are PRIVATE. Source privacy alone is not a data access control, and private source does not imply a private deployed site.
+The Novel Library source repository and Cloudflare app shell are currently PUBLIC. The uploaded HF dataset `AdityaSreevatsaK/Taiyous-Novels` is PRIVATE. Each sibling repository manages its own visibility. Source privacy alone is not a data access control, and private source does not imply a private deployed site.
 
 ## Protected data
 Private novels (EPUB/ZIP), verified covers, personal progress/reviews/collections, HF OAuth sessions, Owner mode, local offline copies and cached metadata. Do not place any of these in Shared Core or parent Hub. Never embed private tokens or signed URLs in a static build or `VITE_*` variable.
