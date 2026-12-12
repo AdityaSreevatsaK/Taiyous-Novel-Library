@@ -4,7 +4,7 @@
 
 A responsive, installable EPUB reader and personal novel library for desktop and mobile. The **application shell is public**, but the novels and selected synchronised personal data live in a **private Hugging Face Dataset**. EPUBs saved for offline reading stay in the browser's IndexedDB.
 
-**Intended production target (migration pending live verification):** https://taiyous-novel-library.pages.dev  
+**Application (latest publication pending):** https://taiyous-personal-library.pages.dev  
 **Source:** [GitHub repository](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library)  
 **Private storage:** `AdityaSreevatsaK/Taiyous-Novels` (not included in this repository)
 
@@ -84,7 +84,7 @@ The [Verify novel reader](.github/workflows/verify.yml) workflow runs TypeScript
 1. Agents implement on feature branches, open and review PRs, and **merge routine changes without asking again** once the required PR checks pass, unless the owner explicitly opts out.
 2. After a successful `master` push-based [Verify novel reader](.github/workflows/verify.yml) run, [Auto deploy verified master](.github/workflows/auto-deploy-verified-master.yml) checks the exact current commit and successful CodeQL result, then dispatches [Deploy Application](.github/workflows/deploy-standalone.yml) with **Publish** enabled.
 3. The existing guarded deployment workflow independently rechecks TypeScript, tests, production audit, build privacy and offline reader, deploys the static PWA **and** private Cloudflare Pages Functions, and verifies publicly accessible OAuth client metadata and anonymous private-API rejection.
-4. Check the **completed deployment job**, then verify OAuth sign-in, desktop/mobile reading and offline PWA startup at https://taiyous-novel-library.pages.dev. A green PR or merge alone is not proof of publishing.
+4. Check the **completed deployment job**, then verify OAuth sign-in, desktop/mobile reading and offline PWA startup at https://taiyous-personal-library.pages.dev. A green PR or merge alone is not proof of publishing.
 
 A manual `master` deploy with Publish enabled remains available as a **recovery fallback**, not the normal release process. Destructive dataset changes, owner/auth/permission changes, public-data exposure, and version tags/releases still require separate explicit owner approval.
 

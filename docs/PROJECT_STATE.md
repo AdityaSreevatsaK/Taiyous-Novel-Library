@@ -105,3 +105,8 @@ Layout at 701–1100px: progress/details, synopsis, tags/comments, chapters, pro
 ## Production hostname migration candidate (13 December 2026)
 
 [Deployment 49012199246](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49012199246) attempt 2 failed after GitHub reconnection: old project HTTP 404, new project identity mismatch. Application validation passed. Candidate aligns deployment, OAuth, preview and retention with the owner-requested `taiyous-novel-library.pages.dev`; no live cutover claimed. Owner confirmed updating the GitHub environment variable on 13 December. Guarded source merge may precede credentialed preflight; exact target, branch, environment variable and encrypted settings metadata must pass before upload. Secret contents and real sign-in remain unverified. Existing private HF dataset is unchanged.
+
+
+## Cloudflare project and public hostname correction (13 December 2026)
+
+Owner dashboard screenshot confirmed project `taiyous-novel-library`, existing public hostname `taiyous-personal-library.pages.dev`, branch `master`, last successful deployment `03e3c9d`. Supersedes the preceding hostname migration candidate: project rename only, no origin change. Preserve original OAuth client and callback, security origin, preview aliases and retention hostname guard; keep new project name in GitHub environment. This correction is not yet verified live. No private data or Cloudflare secrets changed.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Candidate production hostname migration: align explicit Pages identity, OAuth metadata, same-origin gateway, preview and maintenance guards; report specific identity mismatch fields without exposing credentials. Deployment pending verified project configuration.
+- Correct renamed Pages project identity while retaining the existing public hostname, OAuth origin and preview aliases; exact project/host validation and encrypted-setting checks remain enforced. Live publication pending.
 
 - Reading-first split-screen novel details (701–1100px): synopsis, tags and comments before chapters, with bottom-aligned novel management; preserve phone and full-width desktop layouts. Add breakpoint geometry regression checks.
 
