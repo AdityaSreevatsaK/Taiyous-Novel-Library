@@ -4,7 +4,7 @@
 
 A responsive, installable EPUB reader and personal novel library for desktop and mobile. The **application shell is public**, but the novels and selected synchronised personal data live in a **private Hugging Face Dataset**. EPUBs saved for offline reading stay in the browser's IndexedDB.
 
-**Intended production target (migration pending live verification):** https://taiyous-novel-library.pages.dev  
+**Production:** https://taiyous-novel-library.pages.dev  
 **Source:** [GitHub repository](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library)  
 **Private storage:** `AdityaSreevatsaK/Taiyous-Novels` (not included in this repository)
 
@@ -39,7 +39,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 
 - **Library:** responsive bookshelf, alphabetic browsing, global/advanced search, imported and personal tags, independent named collections, and a **Trying out** shelf. Large catalogue grids use 120-book pages; ordinary title-sorted unsearched views restore their logical page on Back/reload.
 - **Novel details:** synopsis, 25-chapter pages, full chapter search and jump-to-chapter, progress, optional private-dataset covers, 1–10 ratings, comments and source metadata. Personal synopsis and tag edits require confirmation.
-- **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, eight themes (Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage), typography and reading-width controls. Five quoted-dialogue appearances (Colour + italic default), edition-aware resume and local in-book search. Font stacks use locally installed or system fonts without third-party font requests.
+- **Reading:** EPUB.js vertical chapter scrolling, previous/next chapter controls, resume, eight themes (Sepia, Paper, Charcoal, Midnight, Ocean, Plum, Night and Sage) via a compact header selector, typography and reading-width controls. Five quoted-dialogue appearances (Colour + italic default), edition-aware resume and local in-book search. Font stacks use locally installed or system fonts without third-party font requests.
 - **Files:** import EPUB or supported novel ZIP files; download EPUBs and original ZIPs where available.
 - **Offline:** installable PWA, local bookshelf management and **Save all offline**. A downloaded EPUB can be removed with ordinary confirmation only after the hosted replacement is verified.
 - **Private cloud:** Hugging Face OAuth for novel imports, covers, reading progress, personal reviews and collections. Personal tags and custom summaries use the same revision-safe private notes sync; reader settings remain device-local.

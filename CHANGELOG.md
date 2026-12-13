@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compact shared theme selector on library, novel details and reader headers: current swatch/name, explicit two-step choice, focus restoration, outside dismissal and responsive palette grid. Preserve all eight IDs and device preferences. Browser regression coverage includes theme persistence and menu geometry.
+
 - Candidate production hostname migration: align explicit Pages identity, OAuth metadata, same-origin gateway, preview and maintenance guards; report specific identity mismatch fields without exposing credentials. Deployment pending verified project configuration.
 
 - Reading-first split-screen novel details (701–1100px): synopsis, tags and comments before chapters, with bottom-aligned novel management; preserve phone and full-width desktop layouts. Add breakpoint geometry regression checks.

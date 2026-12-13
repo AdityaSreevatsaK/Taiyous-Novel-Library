@@ -5,7 +5,7 @@ import { THEME_IDS, THEME_OPTIONS, isReaderTheme, nextReaderTheme, themeById } f
 import { readSettings, writeSettings } from '../src/lib/storage';
 import { DIALOGUE_STYLES, DIALOGUE_COLOURS } from '../src/lib/dialogue';
 
-describe('eight one-tap reader palettes', () => {
+describe('eight stable reader palettes', () => {
   it('has unique, valid, complete themes and EPUB paper/ink values', () => {
     expect(THEME_IDS).toEqual(['sepia', 'light', 'dark', 'midnight', 'ocean', 'plum', 'night', 'sage']);
     expect(new Set(THEME_IDS).size).toBe(8);

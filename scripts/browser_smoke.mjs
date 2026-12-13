@@ -164,10 +164,39 @@ try {
         throw Error('Theme scroll spine failed for ' + id + ': ' + JSON.stringify(result));
       }
     };
-    // Eight palette swatches change the entire app in ONE click, and persist.
+    // One compact disclosure; only explicit choice changes the app theme.
+    const themeTrigger = page.getByRole('button', {name:/Choose colour theme, currently/});
+    const themeGroup = page.getByRole('group', {name:'Choose reading colour theme'});
+    if (await themeTrigger.count() !== 1 || await themeGroup.count() !== 0 ||
+        await page.getByRole('button', {name:/^Use .* theme$/}).count() !== 0) {
+      throw Error('Header must start with a single collapsed theme selector');
+    }
+    const beforeTheme = await page.locator('.app-shell').getAttribute('class');
+    await themeTrigger.click();
+    await themeGroup.waitFor();
+    if (await page.locator('.app-shell').getAttribute('class') !== beforeTheme ||
+        await themeGroup.getByRole('button').count() !== 8 ||
+        await themeTrigger.getAttribute('aria-expanded') !== 'true') {
+      throw Error('Opening selector must display eight choices without applying one');
+    }
+    const menuBox = await themeGroup.boundingBox();
+    if (!menuBox || menuBox.x < 0 || menuBox.x + menuBox.width > viewport.width + 1) {
+      throw Error('Theme panel overflows viewport: ' + JSON.stringify(menuBox));
+    }
+    await page.keyboard.press('Escape');
+    if (await themeGroup.count() || !(await themeTrigger.evaluate(el => document.activeElement === el))) {
+      throw Error('Escape must dismiss theme options and restore focus');
+    }
+    await themeTrigger.click();
+    await page.getByRole('textbox', {name:'Search all novels'}).click();
+    if (await themeGroup.count()) throw Error('Outside click must dismiss theme options');
     const palettes = ['Sepia', 'Paper', 'Charcoal', 'Midnight', 'Ocean', 'Plum', 'Night', 'Sage'];
     for (const name of palettes) {
-      await page.getByRole('button', { name: 'Use ' + name + ' theme' }).click();
+      await themeTrigger.click();
+      await themeGroup.getByRole('button', {name:'Use ' + name + ' theme'}).click();
+      if (await themeGroup.count() || await themeTrigger.getAttribute('aria-expanded') !== 'false') {
+        throw Error('Selecting a theme must close the disclosure');
+      }
       const id = { Sepia: 'sepia', Paper: 'light', Charcoal: 'dark',
         Midnight: 'midnight', Ocean: 'ocean', Plum: 'plum', Night: 'night', Sage: 'sage' }[name];
       await page.locator('.app-shell.theme-' + id).waitFor({ state: 'visible' });
@@ -212,13 +241,19 @@ try {
       if (!(await page.locator('link#taiyou-favicon').getAttribute('href'))?.includes(expectedFavicon)) {
         throw new Error('Favicon did not update with selected theme: ' + name);
       }
-      if ((await page.getByRole('button', { name: 'Use ' + name + ' theme' }).getAttribute('aria-pressed')) !== 'true') {
+      if (!(await themeTrigger.getAttribute('aria-label'))?.endsWith(name)) {
+        throw Error('Trigger must announce the active theme');
+      }
+      await themeTrigger.click();
+      if ((await themeGroup.getByRole('button', { name: 'Use ' + name + ' theme' }).getAttribute('aria-pressed')) !== 'true') {
         throw new Error('Palette selection must be accessible: ' + name);
       }
+      await page.keyboard.press('Escape');
     }
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('.app-shell.theme-sage').waitFor({ state: 'visible' });
-    await page.getByRole('button', { name: 'Use Sepia theme' }).click();
+    await themeTrigger.click();
+    await themeGroup.getByRole('button', {name:'Use Sepia theme'}).click();
     await page.locator('.app-shell.theme-sepia').waitFor({ state: 'visible' });
     await page.emulateMedia({ forcedColors: 'active' });
     if (await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor !== 'auto')) {
@@ -1651,8 +1686,13 @@ try {
     if (await page.locator('.details-shell').getAttribute('class') !== previousTheme) {
       throw new Error('Opening colour options should not cycle theme');
     }
-    await page.getByRole('group', { name: 'Choose reading colour theme' })
-      .getByRole('button', { name: 'Use Plum theme' }).click();
+    const detailThemePanel = page.getByRole('group', { name: 'Choose reading colour theme' });
+    const detailThemeBox = await detailThemePanel.boundingBox();
+    if (!detailThemeBox || detailThemeBox.x < 0 || detailThemeBox.x + detailThemeBox.width > viewport.width + 1) {
+      throw Error('Details theme panel overflows viewport');
+    }
+    await detailThemePanel.getByRole('button', { name: 'Use Plum theme' }).click();
+    if (await detailThemePanel.count()) throw Error('Details theme panel did not dismiss');
     await page.locator('.details-shell.theme-plum').waitFor();
     if (viewport.width <= 700) await page.getByRole('link', { name: 'Start reading' }).hover();
     else await page.getByRole('link', { name: 'Begin this novel' }).hover();
@@ -1981,7 +2021,13 @@ try {
     for (const [themeName, themeId] of [['Plum', 'plum'], ['Paper', 'light'], ['Ocean', 'ocean'],
       ['Charcoal', 'dark'], ['Midnight', 'midnight'], ['Night','night'], ['Sage','sage'], ['Sepia', 'sepia']]) {
       await page.getByRole('button', { name:/Choose colour theme, currently/ }).click();
-      await page.getByRole('button', { name:'Use ' + themeName + ' theme' }).click();
+      const readerThemePanel = page.getByRole('group', {name:'Choose reading colour theme'});
+      const readerThemeBox = await readerThemePanel.boundingBox();
+      if (!readerThemeBox || readerThemeBox.x < 0 || readerThemeBox.x + readerThemeBox.width > viewport.width + 1) {
+        throw Error('Reader theme panel overflows viewport: ' + JSON.stringify(readerThemeBox));
+      }
+      await readerThemePanel.getByRole('button', { name:'Use ' + themeName + ' theme' }).click();
+      if (await readerThemePanel.count()) throw Error('Reader theme panel did not dismiss');
       await page.locator('.reader-shell.theme-' + themeId).waitFor();
       // Reader appearance propagates to the independently styled EPUB iframe
       // in a React effect; wait for the new ink rather than racing that effect.

@@ -19,7 +19,7 @@ If GitHub, local runtime, secrets, private HF data or Cloudflare telemetry canno
 ## Project identity and boundaries
 
 - Repository: https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library
-- Intended production origin: https://taiyous-novel-library.pages.dev (migration pending live verification).
+- Production origin: https://taiyous-novel-library.pages.dev (verified publication on 13 December 2026).
 - Production source branch: master.
 - App shell/source: public. Novel data: private HF Dataset AdityaSreevatsaK/Taiyous-Novels.
 - Hosting: Cloudflare Pages + Pages Functions. HF Spaces are historical, not production hosting.

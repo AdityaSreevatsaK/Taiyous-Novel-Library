@@ -105,3 +105,8 @@ Layout at 701–1100px: progress/details, synopsis, tags/comments, chapters, pro
 ## Production hostname migration candidate (13 December 2026)
 
 [Deployment 49012199246](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49012199246) attempt 2 failed after GitHub reconnection: old project HTTP 404, new project identity mismatch. Application validation passed. Candidate aligns deployment, OAuth, preview and retention with the owner-requested `taiyous-novel-library.pages.dev`; no live cutover claimed. Owner confirmed updating the GitHub environment variable on 13 December. Guarded source merge may precede credentialed preflight; exact target, branch, environment variable and encrypted settings metadata must pass before upload. Secret contents and real sign-in remain unverified. Existing private HF dataset is unchanged.
+
+
+## 13 December 2026: production hostname and compact theme selector
+
+Master `d16b058e24884978a8c673b53871413a7b90634a` published at https://taiyous-novel-library.pages.dev via [Deploy Application attempt 3](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49015779381): identity, encrypted settings, OAuth metadata and anonymous API rejection passed. Owner confirmed working application and deletion of 154 obsolete legacy deployments plus the legacy project. This supersedes earlier failed-publication notes; real physical-device acceptance remains separate. The compact theme selector candidate unifies all three headers without altering stored theme IDs or reader appearance preferences. New candidate CI/publication pending.

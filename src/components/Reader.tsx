@@ -495,7 +495,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           <QuickNavigation compact collections={collections} onNavigate={onBrowseLibrary} />
           <nav className="reader-head-right" aria-label="Reader controls">
             <button className={`icon-button reader-toc-toggle ${panel === 'toc' ? 'reader-active' : ''}`} onClick={() => setPanel(panel === 'toc' ? null : 'toc')} title="Table of contents" aria-label="Table of contents"><List size={20} /></button>
-            <ThemeSwitcher compact value={settings.theme} onChange={theme => change({ theme })} />
+            <ThemeSwitcher value={settings.theme} onChange={theme => change({ theme })} />
             <button className={`icon-button ${panel === 'settings' ? 'reader-active' : ''}`} onClick={() => setPanel(panel === 'settings' ? null : 'settings')} title="Reading preferences" aria-label="Reading preferences"><Settings2 size={19} /></button>
           </nav>
         </div>
