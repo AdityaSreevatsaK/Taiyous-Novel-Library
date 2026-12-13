@@ -178,6 +178,8 @@ All eight **stored IDs** and display names are part of the contract:
 | `night` | Night | True black |
 | `sage` | Sage | Muted green |
 
+All three headers use one compact theme selector: current swatch, name (hidden where space is constrained) and chevron. Opening displays the eight named colour choices in a two-column panel with the active choice checked; only explicit selection applies a theme and dismisses the panel. Escape restores trigger focus; outside clicks and focus leaving dismiss it. No automatic cycling, overlay covering the entire page, or new preference keys. Maintain viewport-contained choices, accessible button labels and keyboard focus. The reader appearance panel retains its explicit settings choices.
+
 The app must preserve users' saved theme IDs, settings and existing preferences. Avoid replacing `dark` with `jade` or similar migrations simply to rename a theme.
 
 Source of typography defaults: `src/types.ts`. Current standard defaults: Sepia, literary font, font-size 115%, line-height 1.65 and full available width (width setting 0). Current **mobile first-run/reset** defaults: sans font, size 105%; saved user settings override both defaults. The font controls must actually change EPUB content, including when offline (system fallbacks are needed). Reader and shell use local font stacks only; no external font stylesheet or font download is required. The five stored font preference IDs are unchanged; actual font availability depends on the device.

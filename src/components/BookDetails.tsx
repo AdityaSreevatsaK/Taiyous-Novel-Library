@@ -198,7 +198,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
         </span>
       </a>
       <QuickNavigation collections={collections} onNavigate={onBrowseLibrary} />
-      <div className="details-top-controls"><ThemeSwitcher compact value={theme} onChange={onThemeChange} /></div>
+      <div className="details-top-controls"><ThemeSwitcher value={theme} onChange={onThemeChange} /></div>
     </header>
     <main className="details-layout">
       <div className={'details-hero details-hero-photographic' + (membershipPaths.length ? ' has-member-collections' : '')} style={novelHeroStyle(book.id)}>
