@@ -115,6 +115,9 @@ export default function App() {
   const cloudEntries = useRef<Map<string, CloudEntry>>(new Map());
   const busyRef = useRef(false);
   const syncRef = useRef(false);
+  // Pause automatic full refreshes after a failure. A manual refresh or
+  // newly authenticated session can resume them; no focus-triggered loop.
+  const automaticRefreshPaused = useRef(false);
   // A successful cloud catalogue fetch enables safe hiding of stale listings.
   // Never delete local records or cached EPUBs as a side effect of syncing.
   const verifiedCloudCatalogue = useRef(false);
@@ -351,13 +354,13 @@ export default function App() {
       if (session.via !== 'oauth') {
         setCloudMessage('Hosted novels loaded read-only. Sign in with Hugging Face to synchronise reading positions, notes and collections.');
         setLastSyncError(null);
+        automaticRefreshPaused.current = false;
         return;
       }
 
       // One authenticated bulk GET contains only present progress/review/
       // collection documents. Missing IDs have no speculative GET/404.
-      // On first access the server non-destructively materialises existing
-      // sidecar files at a pinned HF revision.
+      // A validated legacy snapshot is readable without an index write.
       const personal = await fetchVersionedPersonalState(repo, session);
       let notesWarning = false;
       const synced = await mapWithConcurrency(merged, 5, async book => {
@@ -409,13 +412,15 @@ export default function App() {
         count + Number(!!book.progressSyncConflict) + Number(!!book.reviewSyncConflict), 0) +
         Number(!!readCollectionsConflict());
       setCloudMessage(`${catalog.books.length} hosted ${catalog.books.length === 1 ? 'novel' : 'novels'} in the current dataset.${hiddenStaleEntries ? ` Hidden ${hiddenStaleEntries} stale book entries without a current cloud listing or saved EPUB. Their browser metadata and progress were preserved.` : ''}${notesWarning ? ' Some personal notes could not be synced.' : ''}${progressWarning ? ' Some reading progress could not be synced.' : ''}${collectionsWarning ? ' Collections sync needs a retry.' : ''}${conflictCount ? ' ' + conflictCount + ' cross-device conflict(s) require a decision in Cloud Settings.' : ''}`);
+      automaticRefreshPaused.current = notesWarning || progressWarning || collectionsWarning;
       setLastSyncError(notesWarning || progressWarning || collectionsWarning
-        ? 'Some private changes could not be synchronised. Your local data is preserved; use Refresh cloud to retry.'
+        ? 'Some private changes could not be synchronised. Your local data is preserved. Automatic refresh paused; use Refresh cloud to retry.'
         : conflictCount ? 'Cross-device edits differ. Both versions are preserved until you resolve the conflicts in Cloud Settings.' : null);
     } catch (reason) {
+      automaticRefreshPaused.current = true;
       const message = reason instanceof Error ? reason.message : String(reason);
       setCloudMessage('Cloud library unavailable: ' + message);
-      setLastSyncError('Cloud refresh failed: ' + message);
+      setLastSyncError('Cloud refresh failed: ' + message + '. Automatic refresh paused; use Refresh cloud to retry.');
       if (/Recovery required|malformed|catalogue is missing/i.test(message)) {
         setError('Private library requires recovery: ' + message);
       }
@@ -426,14 +431,17 @@ export default function App() {
     }
   }, [cloudRepo, cloudSession, applyCollectionsOutcome]);
 
-  useEffect(() => { if (cloudRepo && cloudSession) void refreshCloud(); }, [cloudRepo, cloudSession, refreshCloud]);
+  useEffect(() => {
+    automaticRefreshPaused.current = false;
+    if (cloudRepo && cloudSession) void refreshCloud();
+  }, [cloudRepo, cloudSession, refreshCloud]);
   // Pull the other device's changes when returning to an already-open PWA.
   // Retry pending notes while online, without polling the whole library when idle.
   useEffect(() => {
     if (!cloudRepo || !cloudSession) return;
     let lastRefresh = Date.now();
     const refresh = () => {
-      if (!navigator.onLine || syncRef.current || document.visibilityState === 'hidden') return;
+      if (automaticRefreshPaused.current || !navigator.onLine || syncRef.current || document.visibilityState === 'hidden') return;
       lastRefresh = Date.now();
       void refreshCloud(cloudRepo, cloudSession);
     };
@@ -459,7 +467,7 @@ export default function App() {
     if (!cloudRepo || !cloudSession) return;
     let busy = false;
     const sync = async () => {
-      if (busy || syncRef.current || !navigator.onLine) return;
+      if (automaticRefreshPaused.current || busy || syncRef.current || !navigator.onLine) return;
       busy = true;
       let syncFailures = 0;
       try {
