@@ -89,6 +89,7 @@ export default function App() {
   const [oauthChecked, setOauthChecked] = useState(!navigator.onLine);
   const productionEntry = window.location.origin === PRODUCTION_LIBRARY_ORIGIN;
   const [authEntryError, setAuthEntryError] = useState(false);
+  const [authConfirmedMissing, setAuthConfirmedMissing] = useState(false);
   const [authEntryNotice, setAuthEntryNotice] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).has('oauth_error')
       ? 'Hugging Face sign-in was not completed. Please try again.' : null);
@@ -290,12 +291,14 @@ export default function App() {
     const connect = async () => {
       try {
         if (!navigator.onLine) return;
+        if (productionEntry) setAuthConfirmedMissing(false);
         const detected = await discoverHostedOAuthSession(productionEntry);
         if (!active) return;
         if (!detected) {
           if (productionEntry) {
             setCloudSession(null);
             setAuthEntryError(false);
+            setAuthConfirmedMissing(true);
           }
           return;
         }
@@ -318,7 +321,10 @@ export default function App() {
           setCloudMessage('Private dataset connected through your Hugging Face login.');
         }
       } catch {
-        if (active) setAuthEntryError(true);
+        if (active) {
+          setAuthConfirmedMissing(false);
+          setAuthEntryError(true);
+        }
       } finally {
         if (active) setOauthChecked(true);
       }
@@ -330,10 +336,10 @@ export default function App() {
   }, [productionEntry]);
 
   useEffect(() => {
-    if (productionEntry && online && oauthChecked && !cloudSession && !authEntryError && !authEntryNotice) {
+    if (productionEntry && online && authConfirmedMissing && !cloudSession && !authEntryError && !authEntryNotice) {
       startSignIn(true);
     }
-  }, [productionEntry, online, oauthChecked, cloudSession, authEntryError, authEntryNotice, startSignIn]);
+  }, [productionEntry, online, authConfirmedMissing, cloudSession, authEntryError, authEntryNotice, startSignIn]);
 
   useEffect(() => {
     let active = true;

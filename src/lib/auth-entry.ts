@@ -15,8 +15,10 @@ function safeReturnPath(path: string): string {
  * must not create an automatic redirect loop. Explicit sign-in remains possible. */
 export function rememberSignIn(storage: Storage, path: string, automatic: boolean): boolean {
   try {
-    if (automatic && storage.getItem(ATTEMPT_KEY) !== null) return false;
-    storage.setItem(ATTEMPT_KEY, safeReturnPath(path));
+    const previous = storage.getItem(ATTEMPT_KEY);
+    if (automatic && previous !== null) return false;
+    const target = safeReturnPath(path);
+    storage.setItem(ATTEMPT_KEY, !automatic && target === '/' && previous !== null ? safeReturnPath(previous) : target);
     return true;
   } catch { return !automatic; }
 }

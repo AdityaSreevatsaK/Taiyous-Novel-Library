@@ -11,6 +11,7 @@ describe('production OAuth entry guard', () => {
     const storage = memoryStorage();
     expect(rememberSignIn(storage,'/novels/example/read/chapter-2',true)).toBe(true);
     expect(rememberSignIn(storage,'/',true)).toBe(false);
+    expect(rememberSignIn(storage,'/',false)).toBe(true);
     expect(consumeSignInRoute(storage)).toBe('/novels/example/read/chapter-2');
     expect(rememberSignIn(storage,'/',true)).toBe(true);
   });

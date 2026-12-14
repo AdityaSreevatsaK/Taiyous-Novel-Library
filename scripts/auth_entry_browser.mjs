@@ -51,9 +51,11 @@ try {
   assert(unavailable.logins()===0 && await unavailable.page.locator('.app-shell').count()===0,'Outage misclassified as missing login');
   await unavailable.context.close();
   const valid = await fixture(200);
+  await valid.context.addInitScript(() => sessionStorage.setItem('taiyou.oauth-entry-attempt.v1','/finished'));
   await valid.page.goto(origin);
   await valid.page.locator('.app-shell').waitFor();
   assert(valid.logins()===0,'Authenticated session redirected');
+  assert(new URL(valid.page.url()).pathname==='/finished','Successful sign-in did not restore the local route');
   await valid.context.close();
   console.log('PASS: production entry, one automatic redirect, callback retry, outage and authenticated session');
 } finally { await browser.close(); }
