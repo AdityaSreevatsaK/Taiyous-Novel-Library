@@ -113,7 +113,7 @@ async function stageWorker(providerBase) {
   const file = join(staging, 'functions/_lib/oauth.ts');
   let source = await readFile(file, 'utf8');
   source = changeExactly(source,
-    "export const PUBLIC_ORIGIN = 'https://taiyous-personal-library.pages.dev';",
+    "export const PUBLIC_ORIGIN = 'https://taiyous-novel-library.pages.dev';",
     "export const PUBLIC_ORIGIN = '" + origin + "';");
   source = changeExactly(source,
     "export const DATASET_REPO = 'AdityaSreevatsaK/Taiyous-Novels';",

@@ -94,6 +94,10 @@ Maintain the established detail hierarchy:
 
 The precise responsive positions may evolve, but **the order and visibility of the information** must not change arbitrarily. Avoid heavy standalone collection selectors, unclear hover contrast or repetitive labels. Author and tag links should navigate to filtered lists rather than dead text.
 
+### Split-screen detail layout
+
+At 701–1100px, use two equal columns for Reading progress and Details, then full-width Synopsis, paired Tags & genres and Comments, full-width Chapters, and full-width Manage this novel at the bottom. Keep the existing desktop layout above 1100px and compact reading-first phone layout at 700px and below. Preserve the existing card components, rating placement, protected Owner actions and chapter pagination. Geometry tests exercise the actual detail page at 701, 768, 900, 960, 1024 and 1100px, including document overflow and native scroll-spine styling. Visual order changes only; no data or authentication changes.
+
 ### Chapter list
 
 - Show at most 25 chapters per page on the novel details page. Retain first/previous/next/last navigation, full-catalogue title/number search, direct chapter jump and the last-read chapter shortcut. The in-reader chapter picker and reading progress are unchanged.
@@ -174,6 +178,8 @@ All eight **stored IDs** and display names are part of the contract:
 | `night` | Night | True black |
 | `sage` | Sage | Muted green |
 
+All three headers use one compact theme selector: current swatch, name (hidden where space is constrained) and chevron. Opening displays the eight named colour choices in a two-column panel with the active choice checked; only explicit selection applies a theme and dismisses the panel. Escape restores trigger focus; outside clicks and focus leaving dismiss it. No automatic cycling, overlay covering the entire page, or new preference keys. Maintain viewport-contained choices, accessible button labels and keyboard focus. The reader appearance panel retains its explicit settings choices.
+
 The app must preserve users' saved theme IDs, settings and existing preferences. Avoid replacing `dark` with `jade` or similar migrations simply to rename a theme.
 
 Source of typography defaults: `src/types.ts`. Current standard defaults: Sepia, literary font, font-size 115%, line-height 1.65 and full available width (width setting 0). Current **mobile first-run/reset** defaults: sans font, size 105%; saved user settings override both defaults. The font controls must actually change EPUB content, including when offline (system fallbacks are needed). Reader and shell use local font stacks only; no external font stylesheet or font download is required. The five stored font preference IDs are unchanged; actual font availability depends on the device.
@@ -185,6 +191,8 @@ Source of typography defaults: `src/types.ts`. Current standard defaults: Sepia,
 Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contrast in **every** theme, including hover and focus states. Use existing theme palette variables in `src/theme-palettes.css`.
 
 ## 7. Offline and personal data controls
+
+- Online production entry requires the existing private OAuth session before rendering the library dashboard. Confirmed HTTP 401 starts the official OAuth flow automatically once per tab; failures, explicit logout and blocked browser storage use a minimal manual sign-in/retry screen, not a dummy catalogue. Network/provider failures must not be mistaken for an unauthenticated response. Preserve the requested local route on successful sign-in and true offline reading without network/authentication.
 
 - Offline tab displays real downloaded/cached EPUBs, PWA state and bulk Save all offline action. It can become the default tab when offline where applicable.
 - Removing a local downloaded EPUB is a **cache-only** action with confirmation and a hosted replacement existence check; it does **not** require Owner mode.

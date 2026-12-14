@@ -90,3 +90,35 @@ Verified base master: `942afddaad14caec1d17f7e463cbc6f5dd8bcdc2`.
 ## Remaining acceptance and remediation
 
 V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open. Use [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128) as the live closure register. No private production dataset inspected or modified during this reconciliation.
+
+## 12 December 2026 deployment evidence
+
+At master `31b6715cdb0fd85e6b674e459b70d2287d72027c`, [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244587195) and [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244587200) passed. The [dispatcher](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244912369) completed but [publication](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/48244934781) failed at the Pages deployment step. Publication of the scroll spine is unverified.
+
+Master `3fb3c9c3a03524816074f71cbc577df188095652` (#159) passed [Verify](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010241178) and [CodeQL](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010241228); [dispatcher](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010479756) succeeded. [Deployment](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010490832) was in progress at reconciliation; no live publication claim. Mobile overlap and Hub navigation are merged and tested, not physically accepted.
+
+## Split-screen details candidate (12 December 2026)
+
+Layout at 701–1100px: progress/details, synopsis, tags/comments, chapters, protected management last. Added browser geometry checks at six intermediate widths and a computed native scroll-spine assertion. Feature checks and physical-device acceptance pending. The [deployment of master 3fb3c9c](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49010490832) failed: Cloudflare reported the configured project `taiyous-personal-library` does not exist in the credentialed account. This blocks publication of the scrollbar and Hub return link. Neither the old nor proposed new public URL could be independently verified; no deployment target or OAuth settings changed by this candidate.
+
+
+## Production hostname migration candidate (13 December 2026)
+
+[Deployment 49012199246](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49012199246) attempt 2 failed after GitHub reconnection: old project HTTP 404, new project identity mismatch. Application validation passed. Candidate aligns deployment, OAuth, preview and retention with the owner-requested `taiyous-novel-library.pages.dev`; no live cutover claimed. Owner confirmed updating the GitHub environment variable on 13 December. Guarded source merge may precede credentialed preflight; exact target, branch, environment variable and encrypted settings metadata must pass before upload. Secret contents and real sign-in remain unverified. Existing private HF dataset is unchanged.
+
+
+## 13 December 2026: production hostname and compact theme selector
+
+Master `d16b058e24884978a8c673b53871413a7b90634a` published at https://taiyous-novel-library.pages.dev via [Deploy Application attempt 3](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49015779381): identity, encrypted settings, OAuth metadata and anonymous API rejection passed. Owner confirmed working application and deletion of 154 obsolete legacy deployments plus the legacy project. This supersedes earlier failed-publication notes; real physical-device acceptance remains separate. The compact theme selector candidate unifies all three headers without altering stored theme IDs or reader appearance preferences. New candidate CI/publication pending.
+
+
+## 14 December 2026: personal-state loading incident
+
+Owner screenshots on deployed master `9d320f0cf5f2f35e7f0b5aa609b0919331ad78bb` show successful catalogue and personal-bulk GETs followed by failed bootstrap POST (502), empty personal shelves/collections and repeated automatic refresh. Source review confirms successful legacy snapshot was discarded on bootstrap failure. Candidate removes browser bootstrap dependency, preserves CAS write boundary and pauses automatic refresh following failure. Actual underlying HF write rejection and completeness of production records remain unverified; no private dataset mutations or restore actions performed. Candidate CI, deploy and owner recovery acceptance pending.
+
+First candidate CI [49271919917](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49271919917) failed the new browser assertion `Automatic refresh retried after failure`. Automatic online session rediscovery was recreating the OAuth session and resetting the pause via the refresh effect. Revision preserves session identity and removes unconditional pause reset; regression continues to dispatch focus, visibility and online events and additionally checks the warning remains. New CI pending.
+
+
+## 14 December 2026: direct sign-in entry candidate
+
+Owner requested Anime Library-style direct sign-in instead of the unauthenticated Novel Library dashboard. Production-only entry guard checks authenticated session, automatically initiates OAuth on HTTP 401 with per-tab loop guard, and shows a minimal recovery screen on failure/sign-out. Existing backend permission checks, private data, offline stores and local/synthetic preview remain unchanged. Candidate tests use synthetic responses at intercepted production origin; actual HF owner acceptance pending. Prior personal-state fix PR #164 merged; master deployment and actual data recovery still pending at candidate creation.

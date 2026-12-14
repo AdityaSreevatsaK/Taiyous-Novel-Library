@@ -12,7 +12,7 @@ for(const name of names){
       try{
         const page=await context.newPage();
         const errors=[];const unexpected=[];
-        page.on('pageerror',err=>errors.push(err.message));
+        page.on('pageerror',err=>errors.push(err.stack || err.message));
         await context.route('**/*',route=>{
           const url=new URL(route.request().url());
           if((url.origin===origin && !url.pathname.startsWith('/api/')) || url.protocol==='blob:' || url.protocol==='data:')return route.continue();
@@ -59,6 +59,25 @@ for(const name of names){
           const doc=document.querySelector('.reader-page iframe')?.contentDocument;
           return !!doc?.querySelector('[data-taiyou-dialogue=""]')&&!doc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue=""])');
         });
+        await page.locator('.reader-loading').waitFor({state:'detached'});
+        // Exercise cancellation/reopening while changing detection policy.
+        // Do not swallow any uncaught EPUB.js navigation or queue errors.
+        for (const mode of ['smart','off','structure','quotes']) {
+          await detector.selectOption(mode);
+        }
+        await page.waitForFunction(()=>{
+          const doc=document.querySelector('.reader-page iframe')?.contentDocument;
+          return !!doc?.querySelector('[data-taiyou-dialogue=""]') &&
+            !doc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue=""])');
+        });
+        await page.locator('.reader-loading').waitFor({state:'detached'});
+        await page.getByRole('button',{name:'Go to Smart Reader Sample details'}).click();
+        await page.getByRole('heading',{name:'Smart Reader Formatter'}).waitFor();
+        await page.getByRole('button',{name:'Open sample novel'}).click();
+        await page.getByRole('button',{name:'Go to Smart Reader Sample details'}).click();
+        await page.getByRole('heading',{name:'Smart Reader Formatter'}).waitFor();
+        await page.getByRole('button',{name:'Open sample novel'}).click();
+        await page.waitForFunction(()=>!!document.querySelector('.reader-page iframe')?.contentDocument?.querySelector('[data-taiyou-dialogue=""]'));
         await page.locator('.reader-loading').waitFor({state:'detached'});
         if(errors.length||unexpected.length)throw Error(JSON.stringify({errors,unexpected}));
         console.log('SMART_READER_PREVIEW '+JSON.stringify({engine:name,viewport,mode:'smart',privateRequests:unexpected.length}));

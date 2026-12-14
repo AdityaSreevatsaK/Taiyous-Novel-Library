@@ -4,8 +4,8 @@ Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pa
 
 ## Current configuration (19 November 2026)
 
-- **Permanent application URL:** https://taiyous-personal-library.pages.dev
-- **Cloudflare Pages project:** `taiyous-personal-library`
+- **Permanent application URL:** https://taiyous-novel-library.pages.dev
+- **Cloudflare Pages project:** `taiyous-novel-library`
 - **Cloudflare production branch:** `master`. Updated from `main` through the Pages API; production build published successfully on 10 November 2026.
 - **GitHub source:** `AdityaSreevatsaK/Taiyous-Novel-Library`, single active branch `master`; former GitHub `dev` branch deleted.
 - **Automatic deployment after merge:** [Auto deploy verified master](../.github/workflows/auto-deploy-verified-master.yml) runs when a push-based Verify workflow on `master` succeeds, checks the same commit's CodeQL result and that the commit is still current, then dispatches [Deploy Application](../.github/workflows/deploy-standalone.yml) with Publish enabled. Manual dispatch remains a fallback.
@@ -19,7 +19,7 @@ Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pa
 2. The `master` push starts **Verify novel reader** and **CodeQL**. When Verify finishes successfully, the permanent **Auto deploy verified master** workflow waits for the exact commit's successful CodeQL result, confirms the head of `master` remains unchanged, and dispatches **Deploy Application** with Publish enabled. It never deploys failed or superseded commits.
 3. The existing deployment workflow **revalidates** the app, production dependency audit, package privacy, offline EPUB reader, and build, then uses restricted GitHub environment secrets `CF_ACCOUNT_ID`, `CF_API_TOKEN` and variable `CF_PAGES_PROJECT`.
 4. Use the guarded Deploy Application workflow, which installs its fixed Wrangler CLI without Cloudflare credentials, compiles Functions and publishes to the exact master/project with credentials scoped to the publishing step. It then verifies public OAuth JSON and anonymous private API rejection.
-5. Confirm the deployment job succeeded and public OAuth JSON remains accessible. Check `https://taiyous-personal-library.pages.dev` on desktop and mobile, and verify offline startup/cached EPUB reading where possible.
+5. Confirm the deployment job succeeded and public OAuth JSON remains accessible. Check `https://taiyous-novel-library.pages.dev` on desktop and mobile, and verify offline startup/cached EPUB reading where possible.
 
 **Fallback:** GitHub Actions → [Deploy Application](../.github/workflows/deploy-standalone.yml) → `master` → Publish, for deliberate recovery/retries. The `standalone-staging` environment's approval/secrets protections remain intact. Do not create temporary one-shot deployment workflows.
 
@@ -43,3 +43,7 @@ Any person who can access an already-unlocked local browser profile may read its
 - Cloud sync of some personal metadata requires a connected session. Personal tags and custom summaries sync for hosted novels through revisioned private notes; display preferences remain device-local.
 - Concurrent edits on different devices use timestamp reconciliation, not transactional conflict resolution.
 - Bulk offline caching currently lacks cancellation and robust storage quota handling.
+
+## Production target preflight and missing project recovery
+
+The migration candidate targets `taiyous-novel-library` with exact hostname `taiyous-novel-library.pages.dev` and production branch `master`. Retry 49012199246 attempt 2 returned HTTP 404 for the old project and an identity mismatch for the new project. Owner confirmed updating GitHub environment `standalone-staging` variable `CF_PAGES_PROJECT` to `taiyous-novel-library` on 13 December. Before upload, the authenticated preflight must confirm the exact hostname and master production branch and the presence of encrypted `HF_OAUTH_SESSION_KEY` and `TAIYOU_OWNER_PASSPHRASE` in production metadata. Never print secret values or provider responses. Presence/type is not proof of valid secret contents; real sign-in and protected owner access remain separate acceptance checks. A guarded source merge may precede this read-only preflight because any mismatch blocks publication. Retain existing CF credentials. Preflight identifies mismatch fields and rejects unexpected identities without uploading. Keep GitHub Actions as guarded publisher; avoid independent Git-triggered releases bypassing CI. Verify OAuth metadata, anonymous API denial, real sign-in and device-local storage. Browser storage does not follow a hostname change; preserve old data.

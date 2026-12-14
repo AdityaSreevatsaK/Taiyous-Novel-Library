@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Direct Hugging Face sign-in on online production entry, replacing the disconnected dashboard; distinguish provider failure from HTTP 401, bound automatic redirect attempts, retain offline and local-preview behaviour, restore local routes on successful login.
+
+- Fix personal data recovery when a valid legacy bulk GET is followed by a failed index bootstrap: reads never require a write. Pause automatic refresh after failures; explicit retry/new session resumes it. Add synthetic fresh-origin and bounded retry regression coverage.
+
+- Compact shared theme selector on library, novel details and reader headers: current swatch/name, explicit two-step choice, focus restoration, outside dismissal and responsive palette grid. Preserve all eight IDs and device preferences. Browser regression coverage includes theme persistence and menu geometry.
+
+- Candidate production hostname migration: align explicit Pages identity, OAuth metadata, same-origin gateway, preview and maintenance guards; report specific identity mismatch fields without exposing credentials. Deployment pending verified project configuration.
+
+- Reading-first split-screen novel details (701–1100px): synopsis, tags and comments before chapters, with bottom-aligned novel management; preserve phone and full-width desktop layouts. Add breakpoint geometry regression checks.
+
 - Separate mobile import and return-to-top floating controls; add a theme-aware, referrer-free Back to Taiyou Hub link to library/details footers, leaving the immersive reader unchanged.
 
 - Theme-aware glowing native scroll spine for the library, EPUB reader and nested controls; eight palettes, static gradient, standard browser fallback and system high-contrast behaviour. No reading-position or data changes. Added desktop/mobile browser regression assertions.
@@ -72,3 +82,7 @@ These entries describe historical candidates, not current Cloudflare production 
 ## v0.7.0
 - Dedicated searchable novel chapter list and direct chapter jumping.
 - Previous reading-space, styling, metadata, genres, personal tags and empty-placeholder fixes retained.
+
+## Documentation audit, 12 December 2026
+
+Corrected cross-repository visibility guidance and recorded exact-commit publication evidence in [Project State](docs/PROJECT_STATE.md).

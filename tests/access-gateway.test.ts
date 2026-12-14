@@ -6,7 +6,7 @@ import {
   sessionCookie, type OAuthSession,
 } from '../functions/_lib/oauth';
 
-const origin = 'https://taiyous-personal-library.pages.dev';
+const origin = 'https://taiyous-novel-library.pages.dev';
 const env = { HF_OAUTH_SESSION_KEY: 'a'.repeat(64) };
 const guest = 'different-hf-user';
 const owner = DATASET_REPO.split('/')[0];
@@ -72,7 +72,7 @@ describe('HF OAuth private dataset gateway', () => {
   });
   it('never serves the library API on a preview hostname', async () => {
     const result = await library({
-      request: new Request('https://dev.taiyous-personal-library.pages.dev/api/library?action=session'),
+      request: new Request('https://dev.taiyous-novel-library.pages.dev/api/library?action=session'),
       env,
     });
     expect(result.status).toBe(403);

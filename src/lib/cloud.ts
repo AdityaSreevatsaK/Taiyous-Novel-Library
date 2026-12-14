@@ -66,19 +66,29 @@ export function createCloudSession(repo: string, rawToken: string): CloudSession
 }
 
 /** Detect a server-side Hugging Face OAuth session without exposing an HF token. */
-export async function discoverHostedOAuthSession(): Promise<{ repo: string; session: CloudSession } | null> {
+export async function discoverHostedOAuthSession(strict = false): Promise<{ repo: string; session: CloudSession } | null> {
   if (!navigator.onLine) return null;
   try {
     const response = await fetch('/api/library?action=session', {
       credentials: 'same-origin', cache: 'no-store',
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) return null;
+    if (response.status === 401) return null;
+    if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) {
+      if (strict) throw new Error('Private session check unavailable (' + response.status + ').');
+      return null;
+    }
     const value = await response.json() as { connected?: boolean; repo?: string };
-    if (!value.connected || !value.repo) return null;
+    if (!value.connected || !value.repo) {
+      if (strict) throw new Error('Private session check returned an invalid response.');
+      return null;
+    }
     const repo = validateDatasetRepo(value.repo);
     return { repo, session: { via: 'oauth', accessToken: '', expiresAt: Number.MAX_SAFE_INTEGER, username: 'Hugging Face' } };
-  } catch { return null; }
+  } catch (error) {
+    if (strict) throw error;
+    return null;
+  }
 }
 
 function proxyFileUrl(path: string): string {
@@ -695,21 +705,11 @@ export async function fetchVersionedPersonalState(
     if (!response.ok) throw new Error('Cannot read bulk personal state (' + response.status + ')');
     return validateBulkPersonalState(await response.json());
   };
-  const loaded = await retryTransientRead(read);
-  if (loaded.materialised) return loaded;
-  // One-time, lossless migration of real existing files. POST is not retried
-  // blindly. Revision-checked server commit retains every legacy source file.
-  const response = await fetch('/api/library?action=personal-bulk', {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', 'X-Taiyou-Request': 'personal-sync' },
-    body: JSON.stringify({ operation: 'bootstrap' }),
-  });
-  if (response.status === 409) return retryTransientRead(read);
-  if (!response.ok) {
-    throw new Error('Private personal-state migration was not verified (' + response.status +
-      '). Existing local and remote records were preserved.');
-  }
-  return validateBulkPersonalState(await response.json());
+  // A validated pinned legacy snapshot is just as usable as the materialised
+  // index. Reading must never require an HF write or discard a successful GET.
+  // The existing revision-checked personal PATCH materialises the index and
+  // updates its sidecar atomically when a real edit needs saving.
+  return retryTransientRead(read);
 }
 
 export class CloudPersonalConflict<T> extends Error {

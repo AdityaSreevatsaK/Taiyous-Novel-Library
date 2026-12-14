@@ -156,9 +156,12 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     openedEdition.current = { id:book.id, epub };
     let renderer: any = null;
     let epubBook: any = null;
+    let bookOpenSettled: Promise<unknown> | null = null;
     async function open() {
       try {
         setLoading(true);
+        setError(null);
+        setMoving(false);
         if (!sameEdition) currentCfi.current = null;
         setSearchReturnCfi(null);
         setPositionNotice(null);
@@ -170,7 +173,13 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         if (cancelled) return;
         let previousEdition: PreviousEpubPosition | undefined = book.previousEpubPosition;
         epubBook = ePub(contents);
-        await epubBook.ready;
+        // EPUB.js 0.3.93 resolves navigation and replacement resources in
+        // asynchronous callbacks that still access Book.loading/loaded.
+        // Cancellation must not destroy those fields before opening settles.
+        const ready = epubBook.ready;
+        const opened = epubBook.opened;
+        bookOpenSettled = Promise.allSettled([ready, opened]);
+        await Promise.all([ready, opened]);
         if (cancelled) return;
         bookRef.current = epubBook;
         const navigation = await epubBook.loaded.navigation;
@@ -361,6 +370,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         try {
           await renderer.display(target);
         } catch (previousPositionError) {
+          if (cancelled) return;
           if (target && target !== resumeFallback) {
             setPositionNotice('The saved exact position could not be opened. Resumed at an available chapter.');
             await renderer.display(resumeFallback);
@@ -385,8 +395,16 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         try { renderer.destroy(); } catch { /* best-effort iframe cleanup */ }
       }
       if (epubBook) {
-        if (renderer && epubBook.rendition === renderer) epubBook.rendition = undefined;
-        try { epubBook.destroy(); } catch { /* already closing */ }
+        const closingBook = epubBook;
+        const destroyBook = () => {
+          if (renderer && closingBook.rendition === renderer) closingBook.rendition = undefined;
+          try { closingBook.destroy(); } catch { /* already closing */ }
+        };
+        // If the reader was left or its detection policy changed during
+        // parsing, keep the detached Book alive only until its own opening
+        // promises settle. The cancelled effect cannot mount a rendition.
+        if (!renderer && bookOpenSettled) void bookOpenSettled.then(destroyBook);
+        else destroyBook();
       }
     };
     // Rebuild only on edition or detection-policy changes, preserving source CFI.
@@ -513,7 +531,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           <QuickNavigation compact collections={collections} onNavigate={onBrowseLibrary} />
           <nav className="reader-head-right" aria-label="Reader controls">
             <button className={`icon-button reader-toc-toggle ${panel === 'toc' ? 'reader-active' : ''}`} onClick={() => setPanel(panel === 'toc' ? null : 'toc')} title="Table of contents" aria-label="Table of contents"><List size={20} /></button>
-            <ThemeSwitcher compact value={settings.theme} onChange={theme => change({ theme })} />
+            <ThemeSwitcher value={settings.theme} onChange={theme => change({ theme })} />
             <button className={`icon-button ${panel === 'settings' ? 'reader-active' : ''}`} onClick={() => setPanel(panel === 'settings' ? null : 'settings')} title="Reading preferences" aria-label="Reading preferences"><Settings2 size={19} /></button>
           </nav>
         </div>
