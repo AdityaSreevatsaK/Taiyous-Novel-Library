@@ -225,8 +225,10 @@ try {
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('online'));
   });
-  await incidentPage.waitForTimeout(700);
-  assert(incidentRequests.length === 4, 'Automatic refresh retried after failure');
+  await incidentPage.waitForTimeout(1200);
+  assert(incidentRequests.length === 4, 'Automatic refresh retried after failure: ' + JSON.stringify(incidentRequests));
+  assert((await incidentPage.locator('.cloud-sync-warning').innerText()).includes('Automatic refresh paused'),
+    'Session rediscovery cleared the failure warning');
   assert((await readBook(incidentPage)).progress === 20, 'Failed refresh erased saved reading progress');
   mode = 'legacy';
   await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();

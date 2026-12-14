@@ -272,8 +272,12 @@ export default function App() {
         if (!active || !detected) return;
         try { saveDatasetRepo(detected.repo); } catch { /* localStorage may be unavailable */ }
         setCloudRepo(detected.repo);
-        setCloudSession(detected.session);
-        setCloudMessage('Private dataset connected through your Hugging Face login.');
+        // An online event is not a new login. Preserve the existing OAuth
+        // session identity so rediscovery cannot restart a paused refresh.
+        setCloudSession(previous => previous?.via === 'oauth' ? previous : detected.session);
+        if (!automaticRefreshPaused.current) {
+          setCloudMessage('Private dataset connected through your Hugging Face login.');
+        }
       } finally {
         if (active) setOauthChecked(true);
       }
@@ -432,8 +436,11 @@ export default function App() {
   }, [cloudRepo, cloudSession, applyCollectionsOutcome]);
 
   useEffect(() => {
-    automaticRefreshPaused.current = false;
-    if (cloudRepo && cloudSession) void refreshCloud();
+    if (!cloudSession) {
+      automaticRefreshPaused.current = false;
+      return;
+    }
+    if (cloudRepo && !automaticRefreshPaused.current) void refreshCloud();
   }, [cloudRepo, cloudSession, refreshCloud]);
   // Pull the other device's changes when returning to an already-open PWA.
   // Retry pending notes while online, without polling the whole library when idle.
