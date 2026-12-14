@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchVersionedPersonalState, assertPrivateDataset, blendCloudAndLocal, createCloudSession, fetchCloudEpub, validateDatasetRepo, type CloudSession } from '../src/lib/cloud';
+import { discoverHostedOAuthSession, fetchVersionedPersonalState, assertPrivateDataset, blendCloudAndLocal, createCloudSession, fetchCloudEpub, validateDatasetRepo, type CloudSession } from '../src/lib/cloud';
 import type { LibraryBook } from '../src/types';
 
 const id = '0123456789abcdef01234567';
@@ -116,5 +116,21 @@ describe('bulk personal reads do not require migration writes', () => {
     vi.stubGlobal('fetch', request);
     await expect(fetchVersionedPersonalState('reader/private-library', oauth)).rejects.toThrow('Invalid bulk personal record');
     expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('strict production session discovery', () => {
+  it('distinguishes sign-in required from server failures', async () => {
+    vi.stubGlobal('navigator', {online: true, onLine: true});
+    const request = vi.fn().mockResolvedValueOnce(new Response(null, {status:401}))
+      .mockResolvedValueOnce(new Response(null, {status:502}))
+      .mockResolvedValueOnce(new Response(JSON.stringify({connected:false}), {headers:{'content-type':'application/json'}}))
+      .mockResolvedValueOnce(new Response(JSON.stringify({connected:true,repo:'reader/private-library'}), {headers:{'content-type':'application/json'}}));
+    vi.stubGlobal('fetch', request);
+    await expect(discoverHostedOAuthSession(true)).resolves.toBeNull();
+    await expect(discoverHostedOAuthSession(true)).rejects.toThrow('502');
+    await expect(discoverHostedOAuthSession(true)).rejects.toThrow('invalid response');
+    await expect(discoverHostedOAuthSession(true)).resolves.toMatchObject({repo:'reader/private-library',session:{via:'oauth'}});
   });
 });

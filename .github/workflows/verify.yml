@@ -128,6 +128,7 @@ jobs:
           node scripts/large_library_benchmark.mjs
       - name: Test cross-device conflicts in two isolated simulated browsers
         run: |
+          node scripts/auth_entry_browser.mjs
           node scripts/browser_sync_smoke.mjs
       - name: Browser-test the actual CSP-protected Cloudflare Pages app
         shell: bash

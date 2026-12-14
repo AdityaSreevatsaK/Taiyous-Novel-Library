@@ -4,7 +4,7 @@ Taiyou's Personal Library uses **Cloudflare Pages** for its React PWA and privat
 
 ## How it works
 
-1. Click **Sign in with Hugging Face** in the library.
+1. On the production hostname, an online visitor without a valid session (HTTP 401) is sent directly to Hugging Face OAuth. A valid session opens the library automatically. A failed/cancelled login or unavailable session check shows only a minimal retry/sign-in screen; automatic attempts are limited per tab. Deliberate sign-out does not immediately reauthenticate. Offline reading and local test/preview modes retain their existing behaviour.
 2. Cloudflare Pages redirects to Hugging Face's official OAuth authorisation page with an OAuth 2.0 **PKCE** challenge.
 3. Hugging Face redirects back to `https://taiyous-novel-library.pages.dev/api/oauth/callback`. The backend verifies the encrypted state cookie, exchanges the code, checks the signed-in HF user is **AdityaSreevatsaK**, and confirms access to the **private** `AdityaSreevatsaK/Taiyous-Novels` dataset.
 4. Cloudflare Pages encrypts the HF access token (and optional refresh token) into a **Secure, HttpOnly, SameSite=Lax** browser cookie. The cookie is not readable by frontend JavaScript.

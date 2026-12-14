@@ -36,6 +36,7 @@ Preserve these principles:
 - Local offline EPUBs, cloud EPUBs, public app-shell cache and private HF data are separate stores with separate deletion rules.
 - Actions should be explicit and reversible where possible. Distinguish pending from confirmed persistence.
 - Protect long-form reading, real covers, responsive layouts, accessibility, active theme IDs and user preferences.
+- Online production startup redirects confirmed unauthenticated visitors directly to HF OAuth; no dummy library before sign-in. Preserve real offline reading, local test mode, callback failures and redirect-loop protection.
 - Keep catalogue and personal-state loading efficient. Do not issue speculative per-novel requests when a bulk snapshot is available.
 
 See docs/UX_BEHAVIOUR_CONTRACT.md for detailed UI rules.

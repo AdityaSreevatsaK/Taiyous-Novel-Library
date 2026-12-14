@@ -55,7 +55,7 @@ For complete behaviour, see [Capabilities and offline behaviour](docs/CAPABILITI
 | Browser localStorage | Device preferences and selected local UI state (verify each key in code) |
 | GitHub / Cloudflare Pages | Source and public app shell; **no private novels or Hugging Face credentials** |
 
-**Sign-in:** Hugging Face OAuth establishes an encrypted, Secure, HttpOnly server-side session; the HF token is not exposed to React. A fine-grained token entered manually is an **in-memory legacy fallback**. Verify its current permissions and write behaviour in the implementation before changing or documenting it.
+**Sign-in:** Online production visits automatically redirect to Hugging Face when the session check confirms HTTP 401, rather than showing a disconnected dashboard. Valid sessions reconnect; errors and explicit logout show a minimal retry/sign-in state. True offline reading and local preview remain available. Hugging Face OAuth establishes an encrypted, Secure, HttpOnly server-side session; the HF token is not exposed to React. A fine-grained token entered manually is an **in-memory legacy fallback**. Verify its current permissions and write behaviour in the implementation before changing or documenting it.
 
 **Owner mode:** A fresh-passphrase selected-novel Master Controls popup supports protected editing and Undo completion without resetting reading position. Deleting an *entire novel* or named collection requires a fresh owner session, separate Owner passphrase and exact-title confirmation. Removing just a locally downloaded EPUB **does not** require Owner mode. Full deletion remains disabled without the Owner secret.
 
