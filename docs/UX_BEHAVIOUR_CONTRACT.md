@@ -192,6 +192,8 @@ Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contra
 
 ## 7. Offline and personal data controls
 
+- Online production entry requires the existing private OAuth session before rendering the library dashboard. Confirmed HTTP 401 starts the official OAuth flow automatically once per tab; failures, explicit logout and blocked browser storage use a minimal manual sign-in/retry screen, not a dummy catalogue. Network/provider failures must not be mistaken for an unauthenticated response. Preserve the requested local route on successful sign-in and true offline reading without network/authentication.
+
 - Offline tab displays real downloaded/cached EPUBs, PWA state and bulk Save all offline action. It can become the default tab when offline where applicable.
 - Removing a local downloaded EPUB is a **cache-only** action with confirmation and a hosted replacement existence check; it does **not** require Owner mode.
 - Preserve the EPUB and warn if the cloud replacement cannot be verified. Local-only files must not be bulk-deleted.

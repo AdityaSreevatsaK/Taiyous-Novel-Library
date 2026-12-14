@@ -47,6 +47,7 @@ import { reconcileCollections, resolveCollections, type CollectionsOutcome } fro
 import { appendCollection, editCollectionMembership, renameCollectionEntry } from './lib/collection-edits';
 import { syncReadingRecord, syncReviewRecord, resolveReadingConflict, resolveReviewConflict } from './lib/personal-sync';
 import { nextLocalEditTimestamp } from './lib/revision-sync';
+import { PRODUCTION_LIBRARY_ORIGIN, rememberSignIn, consumeSignInRoute } from './lib/auth-entry';
 
 export default function App() {
   const { confirm } = useAppDialogs();
@@ -86,6 +87,24 @@ export default function App() {
   // before the authoritative hosted catalogue has been checked.
   const [localLoaded, setLocalLoaded] = useState(false);
   const [oauthChecked, setOauthChecked] = useState(!navigator.onLine);
+  const productionEntry = window.location.origin === PRODUCTION_LIBRARY_ORIGIN;
+  const [authEntryError, setAuthEntryError] = useState(false);
+  const [authEntryNotice, setAuthEntryNotice] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).has('oauth_error')
+      ? 'Hugging Face sign-in was not completed. Please try again.' : null);
+  const signInStarting = useRef(false);
+  const startSignIn = useCallback((automatic: boolean) => {
+    if (signInStarting.current) return;
+    let allowed = !automatic;
+    try { allowed = rememberSignIn(window.sessionStorage, window.location.pathname, automatic); }
+    catch { /* unavailable browser storage must not cause automatic redirect loops */ }
+    if (!allowed) {
+      setAuthEntryNotice('Sign in with Hugging Face to open your private library.');
+      return;
+    }
+    signInStarting.current = true;
+    window.location.assign('/api/oauth/login');
+  }, []);
   const [initialCloudLoaded, setInitialCloudLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
@@ -231,7 +250,9 @@ export default function App() {
       dataset_access: 'The signed-in Hugging Face account cannot access the private novel dataset.',
       login_failed: 'Hugging Face login failed. Please try again.',
     };
-    setCloudMessage(explanations[loginError] || 'Unable to connect with Hugging Face.');
+    const message = explanations[loginError] || 'Unable to connect with Hugging Face.';
+    setCloudMessage(message);
+    setAuthEntryNotice(message);
     window.history.replaceState(null, '', window.location.pathname + window.location.hash);
   }, []);
 
@@ -268,8 +289,26 @@ export default function App() {
     let active = true;
     const connect = async () => {
       try {
-        const detected = await discoverHostedOAuthSession();
-        if (!active || !detected) return;
+        if (!navigator.onLine) return;
+        const detected = await discoverHostedOAuthSession(productionEntry);
+        if (!active) return;
+        if (!detected) {
+          if (productionEntry) {
+            setCloudSession(null);
+            setAuthEntryError(false);
+          }
+          return;
+        }
+        setAuthEntryError(false);
+        setAuthEntryNotice(null);
+        if (productionEntry) {
+          let target: string | null = null;
+          try { target = consumeSignInRoute(window.sessionStorage); } catch { /* unavailable */ }
+          if (target && window.location.pathname !== target) {
+            window.history.replaceState(null, '', target);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          }
+        }
         try { saveDatasetRepo(detected.repo); } catch { /* localStorage may be unavailable */ }
         setCloudRepo(detected.repo);
         // An online event is not a new login. Preserve the existing OAuth
@@ -278,6 +317,8 @@ export default function App() {
         if (!automaticRefreshPaused.current) {
           setCloudMessage('Private dataset connected through your Hugging Face login.');
         }
+      } catch {
+        if (active) setAuthEntryError(true);
       } finally {
         if (active) setOauthChecked(true);
       }
@@ -286,7 +327,13 @@ export default function App() {
     const onReconnect = () => { void connect(); };
     window.addEventListener('online', onReconnect);
     return () => { active = false; window.removeEventListener('online', onReconnect); };
-  }, []);
+  }, [productionEntry]);
+
+  useEffect(() => {
+    if (productionEntry && online && oauthChecked && !cloudSession && !authEntryError && !authEntryNotice) {
+      startSignIn(true);
+    }
+  }, [productionEntry, online, oauthChecked, cloudSession, authEntryError, authEntryNotice, startSignIn]);
 
   useEffect(() => {
     let active = true;
@@ -570,6 +617,9 @@ export default function App() {
       }).then(async response => {
         if (!response.ok) throw new Error('Could not sign out');
         const result = await response.json().catch(() => ({})) as { revocationConfirmed?: boolean };
+        setAuthEntryNotice(result.revocationConfirmed === false
+          ? 'Signed out on this device. Hugging Face revocation could not be confirmed.'
+          : 'Signed out.');
         setCloudSession(null);
         setCloudMessage(result.revocationConfirmed === false
           ? 'Signed out on this device. Hugging Face credential revocation could not be confirmed; review your authorised apps in HF settings.'
@@ -729,7 +779,8 @@ export default function App() {
 
   // Bookmark loading must respect the same bootstrap gate as the shell.
   // Cached hosted metadata can arrive before OAuth session discovery.
-  const libraryReady = localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded);
+  const authGate = productionEntry && online && !cloudSession;
+  const libraryReady = !authGate && localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded);
 
   // Deep links must work even when a book has never been saved offline.
   // Keep the returned Blob for this tab only; do not persist it to IndexedDB.
@@ -1577,7 +1628,16 @@ export default function App() {
   const currentRoute = parseLibraryRoute(window.location.pathname);
   const requestedChapter = currentRoute.page === 'reader' ? currentRoute.chapter : undefined;
   return <>
-    {!libraryReady ? (
+    {authGate ? (
+      <main className={`library-bootstrap theme-${settings.theme}`} aria-label="Private library sign-in">
+        {oauthChecked && (authEntryError || authEntryNotice) ? <>
+          <strong>Taiyou's Novel Library</strong>
+          <span role="status">{authEntryError ? 'Unable to check your private session. Please try again.' : authEntryNotice}</span>
+          {authEntryError ? <button type="button" className="primary-button" onClick={() => window.location.reload()}>Try again</button>
+            : <button type="button" className="primary-button" onClick={() => startSignIn(false)}>Sign in with Hugging Face</button>}
+        </> : <span role="status" className="auth-entry-sr-only">Checking private sign-in…</span>}
+      </main>
+    ) : !libraryReady ? (
       <main className={`library-bootstrap theme-${settings.theme}`} role="status" aria-live="polite">
         <div className="library-bootstrap-mark" aria-hidden="true">✦</div>
         <strong>Taiyou's Novel Library</strong>
@@ -1691,7 +1751,7 @@ export default function App() {
       {collectionToasts.map(toast => <CollectionToast key={toast.id} toast={toast}
         onDismiss={() => setCollectionToasts(current => current.filter(item => item.id !== toast.id))} />)}
     </div>}
-    {!readingId && <BackToTop theme={settings.theme} />}
+    {!authGate && !readingId && <BackToTop theme={settings.theme} />}
     {ownerRequest && <OwnerActionDialog theme={settings.theme} request={ownerRequest}
       initialBackupExported={ownerRequest.fromMaster === true && masterExportedEpubs.current.has(ownerRequest.id)}
       onExportBackup={masterExportEpub}
