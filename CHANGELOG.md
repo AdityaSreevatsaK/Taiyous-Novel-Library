@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix personal data recovery when a valid legacy bulk GET is followed by a failed index bootstrap: reads never require a write. Pause automatic refresh after failures; explicit retry/new session resumes it. Add synthetic fresh-origin and bounded retry regression coverage.
+
 - Compact shared theme selector on library, novel details and reader headers: current swatch/name, explicit two-step choice, focus restoration, outside dismissal and responsive palette grid. Preserve all eight IDs and device preferences. Browser regression coverage includes theme persistence and menu geometry.
 
 - Candidate production hostname migration: align explicit Pages identity, OAuth metadata, same-origin gateway, preview and maintenance guards; report specific identity mismatch fields without exposing credentials. Deployment pending verified project configuration.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertPrivateDataset, blendCloudAndLocal, createCloudSession, fetchCloudEpub, validateDatasetRepo, type CloudSession } from '../src/lib/cloud';
+import { fetchVersionedPersonalState, assertPrivateDataset, blendCloudAndLocal, createCloudSession, fetchCloudEpub, validateDatasetRepo, type CloudSession } from '../src/lib/cloud';
 import type { LibraryBook } from '../src/types';
 
 const id = '0123456789abcdef01234567';
@@ -86,5 +86,35 @@ describe('private hosted EPUB download safety', () => {
     })));
     await expect(fetchCloudEpub('reader/taiyous-novels', entry, oauth))
       .rejects.toThrow(/safety limit/);
+  });
+});
+
+
+describe('bulk personal reads do not require migration writes', () => {
+  const oauth: CloudSession = { via: 'oauth', accessToken: '', expiresAt: Number.MAX_SAFE_INTEGER, username: 'fixture' };
+  const records = {
+    ['data/personal/progress/' + id + '.json']: { revision: 'a'.repeat(64), value: { progress: 42 } },
+    ['data/personal/reviews/' + id + '.json']: { revision: 'b'.repeat(64), value: { rating: 9 } },
+    'data/personal/collections.json': { revision: 'c'.repeat(64), value: { collections: [{ name: 'Fixture' }] } },
+  };
+  for (const materialised of [false, true]) {
+    it('returns validated snapshot without POST (materialised=' + materialised + ')', async () => {
+      const request = vi.fn(async (_url: string, options?: RequestInit) => {
+        if (options?.method && options.method !== 'GET') return new Response(null, { status: 502 });
+        return new Response(JSON.stringify({ version: 1, materialised, records }));
+      });
+      vi.stubGlobal('fetch', request);
+      const result = await fetchVersionedPersonalState('reader/private-library', oauth);
+      expect(result.materialised).toBe(materialised);
+      expect(result.records).toEqual(records);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request.mock.calls[0][1]?.method ?? 'GET').toBe('GET');
+    });
+  }
+  it('still fails closed on an invalid snapshot without writing', async () => {
+    const request = vi.fn(async () => new Response(JSON.stringify({version: 1, materialised: false, records: {'bad-path': {value: {}, revision: 'a'.repeat(64)}}})));
+    vi.stubGlobal('fetch', request);
+    await expect(fetchVersionedPersonalState('reader/private-library', oauth)).rejects.toThrow('Invalid bulk personal record');
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });

@@ -24,7 +24,7 @@ let personalGets = 0;
 async function remoteState(page) {
   const reply = await getApi(page,'personal-bulk');
   assert(reply.status === 200 && reply.data?.version === 1 &&
-    reply.data?.materialised === true, 'Real private bulk API unavailable');
+    typeof reply.data?.materialised === 'boolean', 'Real private bulk API unavailable');
   for (const path of [progressPath,reviewPath,collectionsPath])
     assert(reply.data.records[path]?.revision, 'Private migration lost '+path);
   return reply.data.records;

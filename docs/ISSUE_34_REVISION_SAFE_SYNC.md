@@ -7,7 +7,7 @@ This document is retained as the implementation/acceptance record. It is no long
 ## Delivered
 
 - Authenticated GET /api/library?action=personal-bulk returns a validated index of existing progress, reviews and collections in one request.
-- First-use migration enumerates existing version-1 sidecars at a pinned HF revision and non-destructively materialises data/personal/state.json using compare-and-set. Legacy sidecars remain recovery copies.
+- Without a materialised index, GET enumerates existing v1 sidecars at a pinned HF revision. The browser consumes that verified snapshot directly; no bootstrap POST is required. The existing CAS PATCH materialises the index on an actual edit. Legacy sidecars remain recovery sources.
 - Selective PATCH updates an individual personal record and aggregate index atomically under an expected content revision.
 - Stale writes return conflict information; clients preserve competing copies and support explicit resolution.
 - Normal catalogue refresh does not fan out into speculative per-book personal GETs.

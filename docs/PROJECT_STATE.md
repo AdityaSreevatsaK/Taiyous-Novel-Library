@@ -110,3 +110,10 @@ Layout at 701–1100px: progress/details, synopsis, tags/comments, chapters, pro
 ## 13 December 2026: production hostname and compact theme selector
 
 Master `d16b058e24884978a8c673b53871413a7b90634a` published at https://taiyous-novel-library.pages.dev via [Deploy Application attempt 3](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49015779381): identity, encrypted settings, OAuth metadata and anonymous API rejection passed. Owner confirmed working application and deletion of 154 obsolete legacy deployments plus the legacy project. This supersedes earlier failed-publication notes; real physical-device acceptance remains separate. The compact theme selector candidate unifies all three headers without altering stored theme IDs or reader appearance preferences. New candidate CI/publication pending.
+
+
+## 14 December 2026: personal-state loading incident
+
+Owner screenshots on deployed master `9d320f0cf5f2f35e7f0b5aa609b0919331ad78bb` show successful catalogue and personal-bulk GETs followed by failed bootstrap POST (502), empty personal shelves/collections and repeated automatic refresh. Source review confirms successful legacy snapshot was discarded on bootstrap failure. Candidate removes browser bootstrap dependency, preserves CAS write boundary and pauses automatic refresh following failure. Actual underlying HF write rejection and completeness of production records remain unverified; no private dataset mutations or restore actions performed. Candidate CI, deploy and owner recovery acceptance pending.
+
+First candidate CI [49271919917](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49271919917) failed the new browser assertion `Automatic refresh retried after failure`. Automatic online session rediscovery was recreating the OAuth session and resetting the pause via the refresh effect. Revision preserves session identity and removes unconditional pause reset; regression continues to dispatch focus, visibility and online events and additionally checks the warning remains. New CI pending.

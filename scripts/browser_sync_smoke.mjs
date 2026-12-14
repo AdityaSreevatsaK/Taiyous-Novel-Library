@@ -57,7 +57,7 @@ let revisionIndex = 13;
 const json = (value) => JSON.stringify(value);
 let connectedA = false;
 
-async function attachMock(context, connected = () => true) {
+async function attachMock(context, connected = () => true, bulkMode = () => 'materialised') {
   await context.route('**/api/library?**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -79,7 +79,8 @@ async function attachMock(context, connected = () => true) {
         throw new Error('The bulk fixture is already materialised; bootstrap is unexpected');
       }
       bulkReads++;
-      return answer(200, { version: 1, materialised: true,
+      if (bulkMode() === 'failure') return answer(502, {error: 'Synthetic bulk read failure'});
+      return answer(200, { version: 1, materialised: bulkMode() !== 'legacy',
         records: Object.fromEntries(cloud) });
     }
     if (action === 'personal') {
@@ -193,6 +194,51 @@ async function waitForPersistedBook(page, predicate, message) {
 
 const browser = await chromium.launch({headless: true});
 try {
+  // Fresh origin: legacy sidecars read successfully even when bootstrap writes
+  // would fail. A genuine failed GET gets three bounded attempts, then pauses.
+  const incident = await browser.newContext({viewport: {width: 390, height: 844}});
+  let mode = 'legacy';
+  await attachMock(incident, () => true, () => mode);
+  const incidentPage = await incident.newPage();
+  const incidentRequests = [];
+  incidentPage.on('request', request => {
+    if (request.url().includes('action=personal-bulk')) incidentRequests.push(request.method());
+  });
+  await incidentPage.goto(base, {waitUntil:'domcontentloaded'});
+  const recovered = await waitForPersistedBook(incidentPage, record =>
+    record.progress === 20 && record.personalRating === 6, 'Fresh browser failed to recover legacy personal records');
+  assert(recovered.personalReview === 'Cloud notes with complete text' && recovered.shelfStatus === 'trying',
+    'Legacy review or shelf lost');
+  await incidentPage.waitForFunction(() =>
+    JSON.parse(localStorage.getItem('taiyou.personal-collections.v1') || '{}').collections?.[0]?.name === 'Cloud series');
+  assert(incidentRequests.length === 1 && incidentRequests[0] === 'GET' && writes.length === 0,
+    'Reading legacy personal state must not bootstrap or write');
+  mode = 'failure';
+  await incidentPage.getByRole('button', {name:/Cloud settings, connected/}).click();
+  await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
+  await incidentPage.getByText(/Automatic refresh paused/).first().waitFor({timeout:15000});
+  assert(incidentRequests.length === 4 && incidentRequests.every(method => method === 'GET'),
+    'Failed bulk read exceeded the three-attempt budget');
+  await incidentPage.waitForTimeout(5100);
+  await incidentPage.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+  });
+  await incidentPage.waitForTimeout(1200);
+  assert(incidentRequests.length === 4, 'Automatic refresh retried after failure: ' + JSON.stringify(incidentRequests));
+  assert((await incidentPage.locator('.cloud-sync-warning').innerText()).includes('Automatic refresh paused'),
+    'Session rediscovery cleared the failure warning');
+  assert((await readBook(incidentPage)).progress === 20, 'Failed refresh erased saved reading progress');
+  mode = 'legacy';
+  await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
+  await incidentPage.waitForFunction(() =>
+    !document.querySelector('.cloud-sync-warning') && document.querySelector('.cloud-sync-message')?.textContent.includes('hosted'));
+  assert(incidentRequests.length === 5 && writes.length === 0, 'Manual recovery caused unexpected requests or writes');
+  await incident.close();
+  bulkReads = 0;
+  individualGets = 0;
+
   const first = await browser.newContext({viewport: {width: 1366, height: 768}});
   await attachMock(first, () => connectedA);
   const pageA = await first.newPage();
