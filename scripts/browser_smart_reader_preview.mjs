@@ -71,6 +71,9 @@ for(const name of names){
             !doc.querySelector('[data-taiyou-dialogue]:not([data-taiyou-dialogue=""])');
         });
         await page.locator('.reader-loading').waitFor({state:'detached'});
+        // The settings shade intentionally intercepts navigation until dismissed.
+        await page.locator('.reader-panel').getByRole('button',{name:'Close panel',exact:true}).click();
+        await page.locator('.reader-panel-shade').waitFor({state:'detached'});
         await page.getByRole('button',{name:'Go to Smart Reader Sample details'}).click();
         await page.getByRole('heading',{name:'Smart Reader Formatter'}).waitFor();
         await page.getByRole('button',{name:'Open sample novel'}).click();
