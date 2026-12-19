@@ -97,6 +97,7 @@ interface Props {
   notice: string | null;
   onDismissNotice: () => void;
   error: string | null;
+  onDismissError: () => void;
   storageError: string | null;
   cloudRepo: string;
   cloudSession: CloudSession | null;
@@ -279,7 +280,7 @@ export default function LibraryDashboard({
   syncConflicts, onResolveSyncConflict,
   collections, onCreateCollection, onMoveCollection, onRenameCollection, onDeleteCollection, onCollectionMembership,
   initialTag, libraryPath, onLibraryNavigate, globalSearch, onGlobalSearch, theme, onThemeChange, onImportClick, onFiles, onOpen, onRead, onRemoveOffline,
-  importing, notice, onDismissNotice, error, storageError, cloudRepo, cloudSession,
+  importing, notice, onDismissNotice, error, onDismissError, storageError, cloudRepo, cloudSession,
   cloudBusy, cloudMessage, syncProblem, onCloudRepo, onCloudLogin, onCloudLogout, onCloudRefresh, onCloudPublishCached,
 }: Props) {
   // Keep existing /analytics links working inside Master Controls.
@@ -395,7 +396,7 @@ export default function LibraryDashboard({
         if (selectedCollection && !selectedMembership.has(book.id)) return false;
       }
       return !q || `${book.title} ${book.author} ${bookTags(book).join(' ')}`.toLocaleLowerCase().includes(q);
-    }).sort((a, b) => globalMode || selectedTag || selectedAuthor || selectedCollection || sort === 'title'
+    }).sort((a, b) => sort === 'title'
       ? a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
       : sort === 'publication' ? publicationStatusRank(a.status) - publicationStatusRank(b.status)
         || a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
@@ -673,7 +674,8 @@ export default function LibraryDashboard({
             <CheckCircle2 size={19} aria-hidden="true" /><span>{notice}</span>
             <button type="button" aria-label="Dismiss notification" onClick={onDismissNotice}><X size={18}/></button>
           </div>}
-          {(error || storageError) && <div className="alert error-alert" role="alert">{error || storageError}</div>}
+          {error && <div className="alert error-alert" role="alert"><span>{error}</span><button type="button" className="error-alert-dismiss" aria-label="Dismiss error notification" onClick={onDismissError}><X size={18}/></button></div>}
+          {storageError && <div className="alert error-alert" role="alert">{storageError}</div>}
           {isMasterControls && <MasterControls books={allBooks} cachedEpubIds={cachedEpubIds}
             theme={theme} onExit={() => goTo('all')} onClearOffline={onMasterClearOffline}
             onSaveRating={onMasterSaveRating} onCorrectMetadata={onMasterCorrectMetadata}
@@ -814,7 +816,7 @@ export default function LibraryDashboard({
                 </a>)}
               </div> : <p>No subcollections yet. Create one here, or move another collection under this one.</p>}
             </section>
-          </>}<div className="library-toolbar"><div className="toolbar-right"><label className="tag-filter"><Tag size={16} /><select aria-label="Filter novels by tag" value={selectedTag} onChange={(e) => browseTag(e.target.value)}><option value="">All tags</option>{availableTags.map(({tag, count}) => <option key={tag} value={tag}>{tag} ({count})</option>)}</select><ChevronDown size={14} /></label><label className="search-field"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={selectedCollection ? `Search ${selectedCollection.name}…` : selectedTag ? `Search ${displayTag} novels…` : "Search this shelf…"} aria-label="Search within current list" />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label><label className="sort-field"><Settings2 size={16} /><select value={selectedTag || selectedAuthor || selectedCollection || globalMode ? 'title' : sort} disabled={!!selectedTag || !!selectedAuthor || !!selectedCollection || globalMode} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort books"><option value="title">Title A–Z</option><option value="recent">Recent</option><option value="added">Date added</option><option value="publication">Publication status</option></select><ChevronDown size={14} /></label></div></div>
+          </>}<div className="library-toolbar"><div className="toolbar-right"><label className="tag-filter"><Tag size={16} /><select aria-label="Filter novels by tag" value={selectedTag} onChange={(e) => browseTag(e.target.value)}><option value="">All tags</option>{availableTags.map(({tag, count}) => <option key={tag} value={tag}>{tag} ({count})</option>)}</select><ChevronDown size={14} /></label><label className="search-field"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={selectedCollection ? `Search ${selectedCollection.name}…` : selectedTag ? `Search ${displayTag} novels…` : "Search this shelf…"} aria-label="Search within current list" />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label><label className="sort-field"><Settings2 size={16} /><select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort books"><option value="title">Title A–Z</option><option value="recent">Recent</option><option value="added">Date added</option><option value="publication">Publication status</option></select><ChevronDown size={14} /></label></div></div>
 
             <div ref={catalogueTop} tabIndex={-1} className="catalogue-page-anchor">{catalogueControls('top')}</div>
             {visible.length ? <div className="book-grid">{rendered.map((book) => <article className="book-tile" key={book.id}><a className="cover-button" href={novelRoutes.get(book.id) ?? namedNovelUrl(book, allBooks)}

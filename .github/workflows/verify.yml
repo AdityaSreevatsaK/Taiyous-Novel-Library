@@ -124,6 +124,7 @@ jobs:
           done
           node scripts/dialogue_cfi_browser.mjs
           node scripts/browser_smoke.mjs
+          node scripts/scoped_sort_browser.mjs
           node scripts/large_library_offline_acceptance.mjs
           node scripts/large_library_benchmark.mjs
       - name: Test cross-device conflicts in two isolated simulated browsers

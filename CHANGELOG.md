@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enable existing sorting options on tag, author, collection and global-search result pages; apply the selected sort to the full filtered list before pagination.
+
 - Direct Hugging Face sign-in on online production entry, replacing the disconnected dashboard; distinguish provider failure from HTTP 401, bound automatic redirect attempts, retain offline and local-preview behaviour, restore local routes on successful login.
 
 - Fix personal data recovery when a valid legacy bulk GET is followed by a failed index bootstrap: reads never require a write. Pause automatic refresh after failures; explicit retry/new session resumes it. Add synthetic fresh-origin and bounded retry regression coverage.

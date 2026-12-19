@@ -54,6 +54,10 @@ button, input, select { -webkit-tap-highlight-color: transparent; }
 .alert { padding: 12px 17px; display: flex; align-items: center; gap: 9px; border-radius: 9px; font-size: 13px; margin-bottom: 24px; }
 .success-alert { background: #e2f0e2; color: #285c3c; }
 .error-alert { background: #fff0e9; color: #994b2d; }
+.error-alert > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.error-alert-dismiss { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.error-alert-dismiss:hover { background: rgba(153, 75, 45, .10); }
+.error-alert-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .page-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px; gap: 20px; }
 .eyebrow, .section-overline { color: #8a9887; font-size: 10px; letter-spacing: 2.2px; font-weight: 800; }
 .eyebrow { display: flex; align-items: center; gap: 10px; }
