@@ -64,7 +64,7 @@ Source: `src/components/EditorialHome.tsx`, `src/lib/home-curation.ts`.
 - Real covers from the private catalogue take priority. Maintain offline cover caching, missing-image fallbacks, and coherent tile proportions.
 - Search, scoped filters and shelf navigation should work with published and personal metadata. Preserve title and authors and useful visible progress.
 - Tags and collections are distinct concepts; a novel may have multiple tags and multiple collection memberships.
-- Keep sorting understandable; alphabetical lists must use case-insensitive natural order where requested. Source metadata itself must not be reordered just to render sorted chips.
+- Keep sorting understandable; Title A–Z is the default, using case-insensitive natural order. The same enabled sort selector (Title A–Z, Recent, Date added and Publication status) applies to ordinary shelves, tags, authors, collections and global search. Sort the full filtered result before pagination, without changing collection membership or stored metadata. Source metadata itself must not be reordered just to render sorted chips.
 - The **slim diagonal cover ribbon** represents **publication status only**, NOT personal reading progress.
 - Approved visible ribbon labels:
   
