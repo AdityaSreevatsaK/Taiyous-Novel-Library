@@ -52,12 +52,12 @@ try {
     }
     for (const [label,path] of [['tag','/tags/sort%20tag'],['author','/authors/Sort%20Author'],['collection','/collections/'+collectionId]]) {
       await page.goto(origin+path);
-      await page.getByRole('link',{name:'View details for '+titles[0]}).waitFor();
+      await page.getByRole('link',{name:'View details for '+titles[0],exact:true}).waitFor();
       await checkSort(label);
     }
     await page.goto(origin+'/library');
     await page.getByRole('textbox',{name:'Search all novels'}).fill('Sort Fixture');
-    await page.getByRole('link',{name:'View details for '+titles[0]}).waitFor();
+    await page.getByRole('link',{name:'View details for '+titles[0],exact:true}).waitFor();
     await checkSort('global search');
     if(errors.length)throw Error(errors.join(' | '));
     await context.close();
