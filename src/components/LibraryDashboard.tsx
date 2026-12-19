@@ -97,6 +97,7 @@ interface Props {
   notice: string | null;
   onDismissNotice: () => void;
   error: string | null;
+  onDismissError: () => void;
   storageError: string | null;
   cloudRepo: string;
   cloudSession: CloudSession | null;
@@ -279,7 +280,7 @@ export default function LibraryDashboard({
   syncConflicts, onResolveSyncConflict,
   collections, onCreateCollection, onMoveCollection, onRenameCollection, onDeleteCollection, onCollectionMembership,
   initialTag, libraryPath, onLibraryNavigate, globalSearch, onGlobalSearch, theme, onThemeChange, onImportClick, onFiles, onOpen, onRead, onRemoveOffline,
-  importing, notice, onDismissNotice, error, storageError, cloudRepo, cloudSession,
+  importing, notice, onDismissNotice, error, onDismissError, storageError, cloudRepo, cloudSession,
   cloudBusy, cloudMessage, syncProblem, onCloudRepo, onCloudLogin, onCloudLogout, onCloudRefresh, onCloudPublishCached,
 }: Props) {
   // Keep existing /analytics links working inside Master Controls.
@@ -673,7 +674,8 @@ export default function LibraryDashboard({
             <CheckCircle2 size={19} aria-hidden="true" /><span>{notice}</span>
             <button type="button" aria-label="Dismiss notification" onClick={onDismissNotice}><X size={18}/></button>
           </div>}
-          {(error || storageError) && <div className="alert error-alert" role="alert">{error || storageError}</div>}
+          {error && <div className="alert error-alert" role="alert"><span>{error}</span><button type="button" className="error-alert-dismiss" aria-label="Dismiss error notification" onClick={onDismissError}><X size={18}/></button></div>}
+          {storageError && <div className="alert error-alert" role="alert">{storageError}</div>}
           {isMasterControls && <MasterControls books={allBooks} cachedEpubIds={cachedEpubIds}
             theme={theme} onExit={() => goTo('all')} onClearOffline={onMasterClearOffline}
             onSaveRating={onMasterSaveRating} onCorrectMetadata={onMasterCorrectMetadata}
