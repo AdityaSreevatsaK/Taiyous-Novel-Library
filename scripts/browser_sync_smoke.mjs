@@ -405,6 +405,12 @@ try {
     await pageB.getByRole('button',{name:'Save new collection',exact:true}).click();
     const banner = pageB.locator('.error-alert').filter({hasText:'Collections saved on this device, but cloud sync failed'});
     await banner.waitFor();
+    // Finish the collection form interaction and close the navigation menu
+    // before clicking the warning behind it. On mobile the open dropdown
+    // covers the banner's dismiss control.
+    await menu.locator('.top-nav-collection-form').waitFor({state:'detached'});
+    if (await menu.evaluate(el => el.open)) await menu.locator('summary').click();
+    assert(!await menu.evaluate(el => el.open), 'Collection menu still covers warning');
     return banner;
   }
   async function assertPendingCollection(name) {
