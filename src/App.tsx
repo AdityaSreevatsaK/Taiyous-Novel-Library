@@ -49,6 +49,8 @@ import { syncReadingRecord, syncReviewRecord, resolveReadingConflict, resolveRev
 import { nextLocalEditTimestamp } from './lib/revision-sync';
 import { PRODUCTION_LIBRARY_ORIGIN, rememberSignIn, consumeSignInRoute } from './lib/auth-entry';
 
+const COLLECTION_SYNC_ERROR_PREFIX = 'Collections saved on this device, but cloud sync failed: ';
+
 export default function App() {
   const { confirm } = useAppDialogs();
   const [books, setBooks] = useState<LibraryBook[]>([]);
@@ -263,6 +265,11 @@ export default function App() {
     const id = window.setTimeout(() => setNotice(null), 5000);
     return () => window.clearTimeout(id);
   }, [notice]);
+  useEffect(() => {
+    if (!error?.startsWith(COLLECTION_SYNC_ERROR_PREFIX)) return;
+    const id = window.setTimeout(() => setError(current => current === error ? null : current), 8000);
+    return () => window.clearTimeout(id);
+  }, [error]);
    useEffect(() => { writeSettings(settings); }, [settings]);
   useEffect(() => {
     // Remove a short-lived OAuth session previously stored by older builds.
@@ -1102,7 +1109,8 @@ export default function App() {
           setLastSyncError('Collections saved locally. Compare the competing private cloud copy in Cloud Settings.');
         }
       } catch (cause) {
-        setError('Collections saved on this device, but cloud sync failed: ' + String(cause));
+        setError(COLLECTION_SYNC_ERROR_PREFIX + String(cause));
+        setLastSyncError('Collections waiting to sync. Local changes are retained; use Refresh cloud to retry.');
       }
     }
   }, [cloudRepo, cloudSession, applyCollectionsOutcome]);
@@ -1745,7 +1753,7 @@ export default function App() {
         onMasterSaveReview={masterSaveReview} onMasterExportEpub={masterExportEpub}
         onMasterDeleteNovel={masterDeleteNovel} staleCount={staleCount}
         onMasterArchiveStale={masterArchiveStale}
-        importing={importing || !!loadingBook} notice={notice} onDismissNotice={() => setNotice(null)} error={error} storageError={storageError}
+        importing={importing || !!loadingBook} notice={notice} onDismissNotice={() => setNotice(null)} error={error} onDismissError={() => setError(null)} storageError={storageError}
         cloudRepo={cloudRepo} cloudSession={cloudSession} cloudBusy={cloudBusy}
         cloudMessage={loadingBook ? `Opening ${loadingBook}…` : cloudMessage}
         syncProblem={lastSyncError}

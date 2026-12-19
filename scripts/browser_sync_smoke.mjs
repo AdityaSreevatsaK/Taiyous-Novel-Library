@@ -56,6 +56,7 @@ let individualGets = 0;
 let revisionIndex = 13;
 const json = (value) => JSON.stringify(value);
 let connectedA = false;
+let failCollectionWrites = false;
 
 async function attachMock(context, connected = () => true, bulkMode = () => 'materialised') {
   await context.route('**/api/library?**', async route => {
@@ -90,6 +91,9 @@ async function attachMock(context, connected = () => true, bulkMode = () => 'mat
       }
       if (request.method() === 'PATCH') {
         const body = request.postDataJSON();
+        if (failCollectionWrites && body.path === collectionsPath) return answer(502, {
+          code: 'HF_WRITE_UNCONFIRMED', error: 'Hugging Face could not confirm the cloud write. Retry sync later; local changes were retained',
+        });
         if (!cloud.has(body.path)) return answer(409, { conflict: true, revision: null, value: null });
         const previous = cloud.get(body.path);
         if (body.baseRevision !== previous.revision) return answer(409, {
@@ -387,6 +391,44 @@ try {
     record.progressCloudRevision === cloud.get(progressPath).revision,
     'Mobile did not persist the current cloud annotations and chapter-two position');
   assert(mobile.personalRating === 6, 'Mobile did not preserve the synced rating');
+
+  // A recoverable write warning may disappear, but the durable edit and
+  // pending indicator must remain until actual cloud acknowledgement.
+  await pageB.goto(base + '/library', {waitUntil:'domcontentloaded'});
+  await pageB.locator('.app-shell').waitFor();
+  failCollectionWrites = true;
+  async function createPendingCollection(name) {
+    const menu = pageB.locator('.top-nav-menu[aria-label="Novel collections"]');
+    if (!await menu.evaluate(el => el.open)) await menu.locator('summary').click();
+    await pageB.getByRole('button',{name:'Create collection',exact:true}).click();
+    await pageB.getByRole('textbox',{name:'Collection name',exact:true}).fill(name);
+    await pageB.getByRole('button',{name:'Save new collection',exact:true}).click();
+    const banner = pageB.locator('.error-alert').filter({hasText:'Collections saved on this device, but cloud sync failed'});
+    await banner.waitFor();
+    // Finish the collection form interaction and close the navigation menu
+    // before clicking the warning behind it. On mobile the open dropdown
+    // covers the banner's dismiss control.
+    await menu.locator('.top-nav-collection-form').waitFor({state:'detached'});
+    if (await menu.evaluate(el => el.open)) await menu.locator('summary').click();
+    assert(!await menu.evaluate(el => el.open), 'Collection menu still covers warning');
+    return banner;
+  }
+  async function assertPendingCollection(name) {
+    const saved = await pageB.evaluate(name => ({
+      exists: JSON.parse(localStorage.getItem('taiyou.personal-collections.v1') || '{}').collections?.some(c=>c.name===name),
+      pending: localStorage.getItem('taiyou.personal-collections-pending.v1') === 'yes',
+    }),name);
+    assert(saved.exists && saved.pending, 'Dismissing collection warning lost pending edit');
+    assert(!cloud.get(collectionsPath).value.collections.some(c=>c.name===name), 'Failed write unexpectedly reached cloud');
+  }
+  const banner = await createPendingCollection('Dismissal fixture');
+  await banner.getByRole('button',{name:'Dismiss error notification'}).click();
+  await banner.waitFor({state:'detached'});
+  await assertPendingCollection('Dismissal fixture');
+  const expiring = await createPendingCollection('Expiry fixture');
+  await expiring.waitFor({state:'detached',timeout:12000});
+  await assertPendingCollection('Expiry fixture');
+  failCollectionWrites = false;
   assert(errors.length === 0, 'Browser console exceptions: ' + errors.join(' | '));
   console.log('Two-browser revision sync passed: 3 conflicts, third-device race, selective resolution, private data recovery, desktop-to-mobile tags and synopsis, zero-percent resume');
 } finally {

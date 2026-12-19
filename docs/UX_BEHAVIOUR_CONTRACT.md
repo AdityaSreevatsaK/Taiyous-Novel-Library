@@ -64,7 +64,7 @@ Source: `src/components/EditorialHome.tsx`, `src/lib/home-curation.ts`.
 - Real covers from the private catalogue take priority. Maintain offline cover caching, missing-image fallbacks, and coherent tile proportions.
 - Search, scoped filters and shelf navigation should work with published and personal metadata. Preserve title and authors and useful visible progress.
 - Tags and collections are distinct concepts; a novel may have multiple tags and multiple collection memberships.
-- Keep sorting understandable; alphabetical lists must use case-insensitive natural order where requested. Source metadata itself must not be reordered just to render sorted chips.
+- Keep sorting understandable; Title A–Z is the default, using case-insensitive natural order. The same enabled sort selector (Title A–Z, Recent, Date added and Publication status) applies to ordinary shelves, tags, authors, collections and global search. Sort the full filtered result before pagination, without changing collection membership or stored metadata. Source metadata itself must not be reordered just to render sorted chips.
 - The **slim diagonal cover ribbon** represents **publication status only**, NOT personal reading progress.
 - Approved visible ribbon labels:
   
@@ -123,6 +123,7 @@ Collections support up to 5,000 distinct members each (500 collection records, 6
 - For books already in a collection, show passive `✓ Added` state **and a distinct clickable Remove button**; for absent memberships show **Add**. Neither operation deletes the book or the collection.
 - The change must be reversible and persist when the picker closes, reopens and the browser reloads. Pending cloud state must not be hidden or misrepresented as completed cloud sync.
 - Creating a new collection or child collection from the picker must respect name conflicts, hierarchy cycles and owner safeguards for deletion.
+- Recoverable collection-cloud-write error banners can be dismissed manually or expire after eight seconds. Neither action clears local edits, pending-sync flags or Cloud Settings warnings; only a verified sync can acknowledge the edit. Storage errors remain visible until resolved.
 - Collection-save notifications appear as small in-app toasts. **Newest notifications stack above older ones**; do not overlap or replace one another unpredictably. Cap stack as implemented and avoid multiple browser alert boxes.
 - Do not use a vague button labelled "Added" as the sole clickable removal mechanism.
 
