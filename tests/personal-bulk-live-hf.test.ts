@@ -64,13 +64,26 @@ describe.skipIf(!safe)('real isolated HF index and CAS protocol', () => {
     expect(initial.version).toBe(1);
     expect(Object.keys(initial.records).sort()).toEqual([...originals.keys()].sort());
 
+    // Exercise the actual private Hub tree, not only a mocked manifest.
+    const bounded = (query = '') => personalBulkRequest(new Request(
+      origin + '/api/library?action=personal-bulk&mode=bounded-v1' + query), repo, token, out);
+    const manifestResponse = await bounded();
+    expect(manifestResponse.status).toBe(200);
+    const manifest = await manifestResponse.json() as {
+      revision: string; paths: string[]; fileVersions: Record<string, string> };
+    expect(manifest.paths.slice().sort()).toEqual([...originals.keys()].sort());
+    for (const path of manifest.paths) expect(manifest.fileVersions[path]).toMatch(/^[a-f0-9]{40}$/);
+    const unchanged = await bounded('&knownRevision=' + manifest.revision);
+    expect(unchanged.status).toBe(200);
+    expect(await unchanged.json()).toEqual({version:1, mode:'unchanged-v1', revision:manifest.revision});
+
     const migration = await bulk('POST');
     expect(migration.status).toBe(200);
     expect((await migration.json() as {materialised: boolean}).materialised).toBe(true);
     for (const [path, original] of originals) {
       expect(await pinnedOriginal(path)).toBe(original);
     }
-    const snapshot = await bulk('GET');
+    const snapshot = await bounded('&knownRevision=' + manifest.revision);
     expect(snapshot.status).toBe(200);
     expect((await snapshot.json() as {materialised: boolean}).materialised).toBe(true);
     const seen = await (await read(progressPath)).json() as {
