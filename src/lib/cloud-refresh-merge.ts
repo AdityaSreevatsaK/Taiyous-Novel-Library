@@ -46,9 +46,13 @@ export function reconcileCompletedCloudRefresh(
     // The provider's observed revision is authoritative across devices.
     // A different device can have an earlier wall clock; do not resurrect
     // an obsolete, fully-synchronised local value just because its timestamp
-    // appears later than the freshly adopted cloud revision.
+    // appears later than the freshly adopted cloud revision. An exact
+    // already-present record can also acknowledge a pending edit without
+    // changing its revision. Do not resurrect that acknowledged flag.
     const adoptedCloudProgress = previous !== undefined &&
-      book.progressCloudRevision !== previous.progressCloudRevision &&
+      (book.progressCloudRevision !== previous.progressCloudRevision ||
+       (previous.pendingProgressSync === true && book.pendingProgressSync === false &&
+        typeof book.progressCloudRevision === 'string' && /^[a-f0-9]{64}$/.test(book.progressCloudRevision))) &&
       !book.pendingProgressSync && !book.progressSyncConflict;
     const currentPosition = current.progressUpdatedAt ?? current.lastOpenedAt ?? 0;
     const snapshotPosition = book.progressUpdatedAt ?? book.lastOpenedAt ?? 0;
@@ -67,7 +71,9 @@ export function reconcileCompletedCloudRefresh(
       }
     }
     const adoptedCloudReview = previous !== undefined &&
-      book.reviewCloudRevision !== previous.reviewCloudRevision &&
+      (book.reviewCloudRevision !== previous.reviewCloudRevision ||
+       (previous.pendingReviewSync === true && book.pendingReviewSync === false &&
+        typeof book.reviewCloudRevision === 'string' && /^[a-f0-9]{64}$/.test(book.reviewCloudRevision))) &&
       !book.pendingReviewSync && !book.reviewSyncConflict;
     const currentReview = current.personalReviewUpdatedAt || 0;
     const snapshotReview = book.personalReviewUpdatedAt || 0;
