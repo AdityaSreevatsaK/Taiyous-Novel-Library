@@ -1,9 +1,10 @@
 import datetime as dt
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from actions_housekeeping import artifact_candidates, cache_candidates, run_candidates
+from actions_housekeeping import artifact_candidates, cache_candidates, run_candidates, inventory
 
 NOW = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc)
 def date(days):
@@ -33,6 +34,27 @@ class HousekeepingTests(unittest.TestCase):
                 for i, ref, days in [(1,"refs/pull/3/merge",8),(2,"refs/pull/3/merge",1),
                                      (3,"refs/pull/4/merge",20),(4,"refs/heads/master",40)]]
         self.assertEqual([c["id"] for c in cache_candidates(rows, NOW, lambda n:n==3)], [1])
+    def test_absent_branch_stale_caches_only(self):
+        rows = [{"id": i, "ref": ref, "last_accessed_at": date(days)}
+                for i, ref, days in [(1,"refs/heads/retired",8),(2,"refs/heads/retired",1),
+                                     (3,"refs/heads/active",20),(4,"refs/heads/master",40)]]
+        self.assertEqual([c["id"] for c in cache_candidates(
+            rows, NOW, lambda n:False, {"refs/heads/master","refs/heads/active"})], [1])
+    @patch("actions_housekeeping.time.sleep")
+    @patch("actions_housekeeping.api")
+    def test_inventory_read_retry(self, api, sleep):
+        api.side_effect = [[{"total_count":2,"items":[{"id":1}]}],
+                           [{"total_count":1,"items":[{"id":1}]}]]
+        self.assertEqual(inventory("sample", "items"), [{"id":1}])
+        self.assertEqual(api.call_count, 2)
+        sleep.assert_called_once_with(1)
+    @patch("actions_housekeeping.time.sleep")
+    @patch("actions_housekeeping.api")
+    def test_inventory_fails_closed_after_three_inconsistent_reads(self, api, sleep):
+        api.return_value = [{"total_count":2,"items":[{"id":1}]}]
+        with self.assertRaisesRegex(RuntimeError, "Inventory changed"):
+            inventory("sample", "items")
+        self.assertEqual(api.call_count, 3)
     def test_retired_cancelled_only_without_artifacts_or_references(self):
         runs = {i:run(i,"cancelled") for i in range(1,6)}
         runs[2]["conclusion"] = "success"
