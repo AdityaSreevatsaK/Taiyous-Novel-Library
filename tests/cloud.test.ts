@@ -134,3 +134,11 @@ describe('strict production session discovery', () => {
     await expect(discoverHostedOAuthSession(true)).resolves.toMatchObject({repo:'reader/private-library',session:{via:'oauth'}});
   });
 });
+
+ it('preserves only allowlisted diagnostic fields on an unconfirmed personal write', async () => {
+  const {writeRevisionedPersonal,safePersonalSyncFailure}=await import('../src/lib/cloud');
+  const session={via:'oauth'} as CloudSession;
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({error:'Write failed',code:'HF_WRITE_UNCONFIRMED',phase:'commit',upstreamStatus:503,private:'secret fixture'}),{status:502})));
+  try { await writeRevisionedPersonal('reader/private',session,'data/personal/collections.json',{},null,x=>x); throw new Error('Expected failure'); }
+  catch(error){expect(safePersonalSyncFailure(error)).toBe('HF_WRITE_UNCONFIRMED, HTTP 502, commit, upstream 503');}
+});

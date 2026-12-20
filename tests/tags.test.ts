@@ -74,3 +74,11 @@ describe('library-wide personal tag suggestions', () => {
     expect(suggestExistingTags('adv', ['Adventure'])).toEqual(['Adventure']);
   });
 });
+
+ it('retains personal tags when imported tags already fill the storage limit', async () => {
+  const {suggestExistingTags}=await import('../src/lib/tags');
+  const book=novel('full',Array.from({length:50},(_,i)=>'Source '+i),['Second Chance']);
+  expect(bookTags(book)).toHaveLength(51);
+  expect(includesTag(book,'Second Chance')).toBe(true);
+  expect(suggestExistingTags('Second Chance',tagCounts([book]).map(x=>x.tag))).toEqual(['Second Chance']);
+});

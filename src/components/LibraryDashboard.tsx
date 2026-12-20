@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import CloudSettings from './CloudSettings';
 import AdvancedSearch from './AdvancedSearch';
 import EditorialHome from './EditorialHome';
 import ThemeSwitcher from './ThemeSwitcher';
@@ -12,8 +13,8 @@ import { generatedCoverVariant } from '../lib/novel-hero';
 import SiteFooter from './SiteFooter';
 import {
   BookOpen, CheckCircle2, ChevronDown, CloudOff, Download, WifiOff,
-  Hash, Library, LockKeyhole, Pencil, Plus, Search, Settings2,
-  Sparkles, Star, Tag, Trash2, Upload, X, Cloud, RefreshCw, LogIn, LogOut,
+  Hash, Library, Pencil, Plus, Search, Settings2,
+  Sparkles, Star, Tag, Trash2, Upload, X, Cloud, 
 } from 'lucide-react';
 import type { LibraryBook, ReaderTheme } from '../types';
 import { isFinished, isCurrentlyReading } from '../lib/reading-status';
@@ -325,28 +326,6 @@ export default function LibraryDashboard({
   const cachedIds = useMemo(() => new Set(cachedEpubIds), [cachedEpubIds]);
   // URL tag slugs are lowercase, but headings retain catalogue typography.
   const displayTag = availableTags.find(({tag}) => tag.toLocaleLowerCase() === selectedTag.toLocaleLowerCase())?.tag || selectedTag;
-  const [repoDraft, setRepoDraft] = useState(cloudRepo);
-  const [showCloud, setShowCloud] = useState(false);
-  const cloudRoot = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!showCloud) return;
-    const closeOutside = (event: PointerEvent) => {
-      // Our confirmation dialog is rendered in a portal outside cloudRoot.
-      // Do not dismiss the conflict comparison while the user confirms a
-      // choice, otherwise both versions disappear from view prematurely.
-      if ((event.target as Element).closest?.('.app-dialog-overlay')) return;
-      if (!cloudRoot.current?.contains(event.target as Node)) setShowCloud(false);
-    };
-    const closeEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowCloud(false);
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeEscape);
-    };
-  }, [showCloud]);
   // All native navigation menus should dismiss on a click outside or Escape,
   // without disturbing the menu's normal click and keyboard interaction.
   useEffect(() => {
@@ -363,7 +342,6 @@ export default function LibraryDashboard({
       document.removeEventListener('keydown', onKey);
     };
   }, []);
-  const [datasetToken, setDatasetToken] = useState('');
   const [dragging, setDragging] = useState(false);
   const reading = books.filter(isCurrentlyReading);
   const finished = books.filter((book) => book.shelfStatus !== 'trying' && isFinished(book));
@@ -509,79 +487,7 @@ export default function LibraryDashboard({
       {dragging && <div className="drop-overlay" aria-hidden="true"><Upload size={46} /><strong>Drop your novels to import</strong><span>EPUB or supported Novel ZIP</span></div>}
 
       <main className="main-panel">
-        <header className="topbar"><a className="library-wordmark" href="/" aria-label="Taiyou's Novel Library home" onClick={event => openInternalLinkInCurrentTab(event, goHome)}><span className="library-wordmark-mark"><BrandMark size={36} theme={theme}/></span><span className="library-wordmark-text"><strong>TAIYOU'S</strong><small>NOVEL LIBRARY</small></span></a><section className="cloud-connect" aria-label="Cloud library storage" ref={cloudRoot}>
-            <div className="cloud-connect-head">
-              <button type="button" className="cloud-status-toggle"
-                aria-label={cloudRepo && cloudSession && online ? 'Cloud settings, connected' : 'Cloud settings, disconnected'}
-                title={cloudRepo && cloudSession && online ? 'Cloud connected · Open settings' : 'Cloud disconnected · Open settings'}
-                aria-expanded={showCloud} aria-controls={showCloud ? 'cloud-settings-panel' : undefined}
-                onClick={() => setShowCloud(current => !current)}>
-                <span className="cloud-status-icon" aria-hidden="true">
-                  <Cloud size={25} strokeWidth={1.9} />
-                  <span className={'cloud-status-dot ' + (cloudRepo && cloudSession && online ? 'is-connected' : 'is-disconnected')} />
-                </span>
-              </button>
-            </div>
-            {showCloud && <div id="cloud-settings-panel" className="cloud-connect-body">
-              <h2 className="cloud-settings-heading">Cloud library settings</h2>
-              <p className="cloud-settings-state" role="status">
-                Connection: {cloudRepo && cloudSession && online ? 'Connected' : 'Disconnected'}
-              </p>
-              <p>Use one private Hugging Face dataset as the shared <code>data/</code> folder on PC and mobile. When connected, importing a ZIP saves its original archive, EPUB and catalogue to that repository.</p>
-              {cloudSession?.via === 'oauth' ? <p className="cloud-access-connected"><LockKeyhole size={15}/> Signed in with Hugging Face. Your private dataset token is kept in an encrypted server-side session cookie, not saved by this page.</p> : <form onSubmit={event => {event.preventDefault(); onCloudRepo(repoDraft); }} className="cloud-repo-form"><label htmlFor="cloud-repo-input">Private dataset repository</label><input id="cloud-repo-input" value={repoDraft} onChange={event => setRepoDraft(event.target.value)} placeholder="your-username/taiyous-novels" autoComplete="off" /><button type="submit" className="secondary-button">Save</button></form>}
-              <div className="cloud-actions">
-                {cloudSession ? <><button type="button" className="secondary-button" disabled={!cloudRepo || cloudBusy} onClick={onCloudRefresh}><RefreshCw size={16}/>{cloudBusy ? 'Refreshing…' : 'Refresh cloud'}</button><button type="button" className="secondary-button" disabled={cloudBusy || !books.some(book => !book.cloud)} onClick={onCloudPublishCached}><Upload size={16}/> Publish cached EPUBs ({books.filter(book => !book.cloud).length})</button><button type="button" className="secondary-button" onClick={onCloudLogout}><LogOut size={16}/> {cloudSession.via === 'oauth' ? 'Sign out' : 'Disconnect'}</button></> : <div className="oauth-login-options">
-                  <button type="button" className="primary-button" disabled={!online}
-                    onClick={() => window.location.assign('/api/oauth/login')}>
-                    <LogIn size={17}/> Sign in with Hugging Face
-                  </button>
-                  <p>Sign in once with your HF account. The connection is restored automatically on reload until the OAuth session expires.</p>
-                  <details className="legacy-token-login">
-                    <summary>Use a dataset token instead (fallback)</summary>
-                    <form className="cloud-token-form" onSubmit={event => {
-                    event.preventDefault();
-                    if (!datasetToken.trim()) return;
-                    onCloudLogin(datasetToken);
-                    setDatasetToken('');
-                  }}>
-                  <label htmlFor="cloud-token-input">Dataset access token</label>
-                  <input id="cloud-token-input" type="password" value={datasetToken}
-                    onChange={event => setDatasetToken(event.target.value)}
-                    placeholder="Paste Taiyou-Novels-Storage token" autoComplete="off" spellCheck={false}
-                    aria-describedby="cloud-token-note" />
-                  <button type="submit" className="primary-button" disabled={!cloudRepo || !datasetToken.trim() || cloudBusy}>
-                    <LogIn size={16}/> Connect private dataset
-                  </button>
-                    </form>
-                  </details>
-                </div>}
-              </div>
-              {syncConflicts.length > 0 && <section className="cloud-sync-conflicts" aria-label="Cross-device sync conflicts">
-                <strong>{syncConflicts.length} private sync conflict{syncConflicts.length === 1 ? '' : 's'} need a decision</strong>
-                <p>Both copies are retained. Compare them before choosing. A choice affects only the specified private record, not EPUBs or the shared novel catalogue.</p>
-                {syncConflicts.map(item => <div className="sync-conflict-item" key={item.kind + ':' + (item.bookId || 'all')}>
-                  <strong>{item.title}</strong><p>{item.detail}</p>
-                  {item.localText !== undefined && item.remoteText !== undefined &&
-                    <details className="sync-conflict-comparison">
-                      <summary>Compare the complete saved versions</summary>
-                      <p><strong>This device</strong></p>
-                      <pre>{item.localText}</pre>
-                      <p><strong>Private cloud</strong></p>
-                      <pre>{item.remoteText}</pre>
-                    </details>}
-                  <div className="cloud-actions">
-                    <button type="button" className="secondary-button" disabled={cloudBusy || !online || cloudSession?.via !== 'oauth'}
-                      onClick={() => onResolveSyncConflict(item.kind, item.bookId, 'cloud')}>Use latest cloud copy</button>
-                    <button type="button" className="secondary-button" disabled={cloudBusy || !online || cloudSession?.via !== 'oauth'}
-                      onClick={() => onResolveSyncConflict(item.kind, item.bookId, 'device')}>Keep this device’s copy</button>
-                  </div>
-                </div>)}
-              </section>}
-                            {syncProblem && <p className="cloud-sync-warning" role="status">{syncProblem}</p>}
-              {cloudMessage && <p className="cloud-sync-message" role="status">{cloudMessage}</p>}
-              {cloudSession?.via !== 'oauth' && <p className="cloud-caution" id="cloud-token-note">Legacy manual connection: use only a fine-grained dataset token. It is held in memory only and not retained after restarting the app. The Hugging Face OAuth sign-in is preferred, so you need not re-enter a token on every visit.</p>}
-            </div>}
-          </section><div className="top-actions"><label className="global-search-field"><Search size={16} /><input aria-label="Search all novels" placeholder="Search all novels…" value={globalSearch} onChange={event => onGlobalSearch(event.target.value)} />{globalSearch && <button type="button" aria-label="Clear global search" onClick={() => onGlobalSearch('')}><X size={15} /></button>}</label><a href="/advanced-search" className="advanced-search-launch" aria-label="Advanced search" onClick={event => openInternalLinkInCurrentTab(event, () => { setShowAdvanced(true); onLibraryNavigate('/advanced-search'); })}><Search size={16} /><span>Advanced search</span></a><ThemeSwitcher value={theme} onChange={onThemeChange} /></div></header>
+        <header className="topbar"><a className="library-wordmark" href="/" aria-label="Taiyou's Novel Library home" onClick={event => openInternalLinkInCurrentTab(event, goHome)}><span className="library-wordmark-mark"><BrandMark size={36} theme={theme}/></span><span className="library-wordmark-text"><strong>TAIYOU'S</strong><small>NOVEL LIBRARY</small></span></a><CloudSettings key={libraryPath} books={allBooks} online={online} cloudRepo={cloudRepo} cloudSession={cloudSession} cloudBusy={cloudBusy} cloudMessage={cloudMessage} syncProblem={syncProblem} syncConflicts={syncConflicts} onResolveSyncConflict={onResolveSyncConflict} onCloudRepo={onCloudRepo} onCloudLogin={onCloudLogin} onCloudLogout={onCloudLogout} onCloudRefresh={onCloudRefresh} onCloudPublishCached={onCloudPublishCached} collectionsSyncPending={collectionsSyncPending} pendingReviewCount={pendingReviewCount} pendingProgressCount={pendingProgressCount} /><div className="top-actions"><label className="global-search-field"><Search size={16} /><input aria-label="Search all novels" placeholder="Search all novels…" value={globalSearch} onChange={event => onGlobalSearch(event.target.value)} />{globalSearch && <button type="button" aria-label="Clear global search" onClick={() => onGlobalSearch('')}><X size={15} /></button>}</label><a href="/advanced-search" className="advanced-search-launch" aria-label="Advanced search" onClick={event => openInternalLinkInCurrentTab(event, () => { setShowAdvanced(true); onLibraryNavigate('/advanced-search'); })}><Search size={16} /><span>Advanced search</span></a><ThemeSwitcher value={theme} onChange={onThemeChange} /></div></header>
         <nav className="primary-top-nav" aria-label="Library sections">
           <div className="top-nav-links">
             <a href="/" className={`top-nav-link ${libraryPath === '/' && !globalMode ? 'active' : ''}`}
@@ -661,7 +567,7 @@ export default function LibraryDashboard({
             </details>
             <a href="/master-controls" className="top-nav-master" aria-label="Open Master Controls and Analytics"
               aria-current={isMasterControls ? 'page' : undefined}
-              onClick={event => openInternalLinkInCurrentTab(event, () => { setShowCloud(false); onLibraryNavigate('/master-controls'); })}>
+              onClick={event => openInternalLinkInCurrentTab(event, () => { onLibraryNavigate('/master-controls'); })}>
               <Settings2 size={16}/><span>Master</span>
             </a>
             <button type="button" className="top-nav-add" onClick={onImportClick} disabled={importing}>

@@ -1070,10 +1070,21 @@ try {
         await page.locator('.details-topbar .details-top-read, .details-topbar .details-back').count() !== 0) {
       throw new Error('Details header must contain a Sun home link, no duplicate Back or Read action');
     }
-    if (await page.locator('.details-top-controls button').count() !== 1 ||
-        await page.locator('.details-top-controls .theme-next-button').count() !== 1) {
-      throw new Error('The theme picker must be the sole right-hand header control');
+    if (await page.locator('.details-top-controls button').count() !== 2 ||
+        await page.locator('.details-top-controls .theme-next-button').count() !== 1 ||
+        await page.locator('.details-top-controls .cloud-status-toggle').count() !== 1) {
+      throw new Error('Details header must contain exactly one theme picker and one cloud settings control');
     }
+    const detailsCloud = page.locator('.details-top-controls .cloud-status-toggle');
+    await detailsCloud.click();
+    const detailsCloudPanel = page.locator('.details-top-controls .cloud-connect-body');
+    await detailsCloudPanel.waitFor({state:'visible'});
+    const cloudBounds = await detailsCloudPanel.boundingBox();
+    if (!cloudBounds || cloudBounds.x < -1 || cloudBounds.x + cloudBounds.width > viewport.width + 1) {
+      throw new Error('Details cloud panel overflows viewport: ' + JSON.stringify(cloudBounds));
+    }
+    await page.keyboard.press('Escape');
+    await detailsCloudPanel.waitFor({state:'detached'});
     const headerGeometry = await page.evaluate(() => {
       const a = document.querySelector('.details-brand-link')?.getBoundingClientRect();
       const b = document.querySelector('.details-top-controls')?.getBoundingClientRect();
@@ -1081,7 +1092,7 @@ try {
         visible:!!a && a.width >= 105 && a.height >= 25 };
     });
     if (!headerGeometry.separate || !headerGeometry.visible) {
-      throw new Error('Sun brand link and theme picker overlap: ' + JSON.stringify(headerGeometry));
+      throw new Error('Sun brand link and header controls overlap: ' + JSON.stringify(headerGeometry));
     }
     const detailsQuickNav = page.locator('.details-topbar .quick-nav');
     await detailsQuickNav.waitFor({ state: 'visible' });
@@ -1718,6 +1729,9 @@ try {
     const nextChapter = footer.getByRole('button', { name: 'Next chapter' });
     await prevChapter.waitFor({ state: 'visible' });
     await nextChapter.waitFor({ state: 'visible' });
+    if (await page.locator('.reader-shell .cloud-status-toggle').count()) {
+      throw new Error('Cloud settings must not appear on chapter reading pages');
+    }
     if (await page.locator('.reader-header').getByRole('button', { name: 'Next chapter' }).count()) {
       throw new Error('Next chapter control must no longer be in the top header');
     }
