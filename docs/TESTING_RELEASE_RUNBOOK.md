@@ -146,3 +146,7 @@ Use the [retention runbook](PAGES_DEPLOYMENT_RETENTION.md). The maintenance work
 ## GitHub Actions cost and storage
 
 See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). Verify and CodeQL cancel superseded checks for the same PR only; master pushes retain exact-SHA gates. Synthetic catalogue measurements stay in logs and summaries, not duplicated ZIPs. Deployment handoffs, preview packages and specialised diagnostics retain seven days; validation-only deployment runs no longer upload an unused build. Keep independent deployment validation, private provider tests and security scans mandatory. Cloudflare deployment cleanup is separate.
+
+### Incremental personal-state acceptance
+
+Verify initial legacy batch coverage, same-revision single GET, changed-revision changed/new-file-only reads, removed-path complete inventory, missing blob-hint fallback, indexed conditional response, invalid/unauthenticated unchanged response rejection, failure drain before snapshot restart, and rapid focus/visibility no-refetch. Confirm no cache reuse across repository/session identity and no persistent remote snapshot or bootstrap write. Keep read/write CAS and failure-pause tests. Real owner request counts and latency are separate from synthetic evidence.

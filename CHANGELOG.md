@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Optimise personal refresh using a session-scoped validated snapshot, immutable revision checks and changed legacy file batches; stop failed batch workers before retry and coalesce rapid foreground events. No new persistent data or migration.
+
 ## 20 December 2026 - merged and deployed changes (not a tagged release)
 
 See [Project State](docs/PROJECT_STATE.md) for audited SHA and master deployment/provider evidence. Real owner sync and device acceptance remain unverified.

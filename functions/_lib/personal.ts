@@ -129,7 +129,7 @@ function validateState(value: unknown): PersonalState {
   return { version: 1, records };
 }
 
-async function listLegacyPaths(repo: string, token: string, sha: string): Promise<string[]> {
+async function listLegacyInventory(repo: string, token: string, sha: string): Promise<{ paths: string[]; fileVersions: Record<string, string> }> {
   const url = ORIGIN + '/api/datasets/' + repo + '/tree/' + sha + '/data/personal' +
     '?recursive=true&limit=' + TREE_LIMIT;
   // HF's tree listing is cursor-paginated. Follow every authenticated page
@@ -138,6 +138,8 @@ async function listLegacyPaths(repo: string, token: string, sha: string): Promis
   let nextUrl: string | null = url;
   const visited = new Set<string>();
   const pathsFound: string[] = [];
+  const fileVersions: Record<string, string> = Object.create(null);
+  const seenPaths = new Set<string>();
   let totalEntries = 0;
   while (nextUrl) {
     if (visited.has(nextUrl) || visited.size > 20) throw new Error('Personal-data pagination cycle detected');
@@ -146,7 +148,7 @@ async function listLegacyPaths(repo: string, token: string, sha: string): Promis
       headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
     });
     if (tree.status === 404 && visited.size === 1) {
-      return [];
+      return { paths: [], fileVersions };
     }
     if (!tree.ok) throw new Error('Cannot list existing private personal documents');
     const listing: unknown = await tree.json();
@@ -158,7 +160,16 @@ async function listLegacyPaths(repo: string, token: string, sha: string): Promis
     for (const row of listing) {
       if (row && typeof row === 'object' && typeof row.path === 'string' &&
           (row.type === 'file' || row.type === 'blob') && PERSONAL_PATH.test(row.path)) {
+        if (seenPaths.has(row.path)) throw new Error('Duplicate private document in tree listing');
+        seenPaths.add(row.path);
         pathsFound.push(row.path);
+        // The Hub tree supplies the immutable Git blob OID, including the
+        // pointer object for LFS/Xet-backed files. This is a reuse hint, not
+        // the SHA-256 content revision used for personal-write CAS. Older or
+        // incomplete metadata is safe: the client reads that file again.
+        if (typeof row.oid === 'string' && /^[a-f0-9]{40}$/.test(row.oid)) {
+          fileVersions[row.path] = row.oid;
+        }
       }
     }
     const linkHeader = tree.headers.get('Link') ?? '';
@@ -178,9 +189,12 @@ async function listLegacyPaths(repo: string, token: string, sha: string): Promis
       nextUrl = continuation.href;
     }
   }
-  const paths = [...new Set(pathsFound)];
-  if (paths.length > LEGACY_LIMIT) throw new Error('Too many private personal documents');
-  return paths;
+  if (pathsFound.length > LEGACY_LIMIT) throw new Error('Too many private personal documents');
+  return { paths: pathsFound, fileVersions };
+}
+
+async function listLegacyPaths(repo: string, token: string, sha: string): Promise<string[]> {
+  return (await listLegacyInventory(repo, token, sha)).paths;
 }
 
 const LEGACY_READ_BATCH = 10;
@@ -302,6 +316,10 @@ export async function personalBulkRequest(
     if (request.method === 'GET' && query.get('mode') === 'bounded-v1') {
       const revision = query.get('revision');
       const paths = query.getAll('path');
+      const knownRevision = query.get('knownRevision');
+      if (knownRevision !== null && (!/^[a-f0-9]{40}$/.test(knownRevision) || revision !== null || paths.length)) {
+        return json({ error: 'Invalid cached personal-state revision' }, 400);
+      }
       if (revision !== null || paths.length) {
         if (!revision || !/^[a-f0-9]{40}$/.test(revision) ||
             !paths.length || paths.length > LEGACY_READ_BATCH ||
@@ -315,16 +333,20 @@ export async function personalBulkRequest(
         const data = await readLegacyRecords(repo, token, sha, paths);
         return json({ ...data, materialised: false, reviewDomainsSupported: true, revision });
       }
+      // Authentication and private dataset revision verification have already
+      // succeeded. An exact immutable revision needs no index/tree/file reads.
+      // Never return unchanged for a different revision or a batch request.
+      if (knownRevision === sha) return json({ version: 1, mode: 'unchanged-v1', revision: sha });
       readStage = 'index';
       const index = await pinnedFile(repo, token, sha, INDEX_PATH);
       if (index.status === 404) {
         readStage = 'legacy-inventory';
-        const paths = await listLegacyPaths(repo, token, sha);
+        const { paths, fileVersions } = await listLegacyInventory(repo, token, sha);
         return json({ version: 1, mode: 'legacy-batches-v1', revision: sha,
-          paths, batchSize: LEGACY_READ_BATCH, materialised: false, reviewDomainsSupported: true });
+          paths, fileVersions, batchSize: LEGACY_READ_BATCH, materialised: false, reviewDomainsSupported: true });
       }
       const state = await loadState(repo, token, sha, undefined, index);
-      return json({ ...state.data, materialised: true, reviewDomainsSupported: true });
+      return json({ ...state.data, materialised: true, reviewDomainsSupported: true, revision: sha });
     }
     readStage = 'legacy-or-index';
     const state = await loadState(repo, token, sha);

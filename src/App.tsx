@@ -33,7 +33,7 @@ import {
   uploadNovelToCloud, validateDatasetRepo,
   fetchVersionedPersonalState, getBulkPersonalRecord, bulkReviewPath, bulkProgressPath,
   validateReadingProgress, parseCloudPersonalReview, safePersonalSyncFailure,
-  type CloudEntry, type CloudSession,
+  type CloudEntry, type CloudSession, type CloudBulkPersonalState,
 } from './lib/cloud';
 import type { LibraryBook, ReaderSettings } from './types';
 import {
@@ -138,6 +138,10 @@ export default function App() {
   const cloudEntries = useRef<Map<string, CloudEntry>>(new Map());
   const busyRef = useRef(false);
   const syncRef = useRef(false);
+  // Remote snapshots are never persisted or shared across repository/session
+  // identities. Local pending edits remain in the existing IndexedDB store.
+  const personalSnapshot = useRef<{ repo: string; session: CloudSession; state: CloudBulkPersonalState } | null>(null);
+  const lastCloudRefreshCompletedAt = useRef(0);
   // Pause automatic full refreshes after a failure. A manual refresh or
   // newly authenticated session can resume them; no focus-triggered loop.
   const automaticRefreshPaused = useRef(false);
@@ -428,7 +432,11 @@ export default function App() {
       // Fetch a complete revision-pinned snapshot. Legacy inventories are
       // read in bounded batches; absent IDs never cause speculative GETs.
       // No reconciliation starts until all batches have been validated.
-      const personal = await fetchVersionedPersonalState(repo, session);
+      const prior = personalSnapshot.current;
+      const personal = await fetchVersionedPersonalState(repo, session,
+        prior?.repo === repo && prior.session === session ? prior.state : undefined);
+      // Only a complete validated result is eligible for future reuse.
+      personalSnapshot.current = { repo, session, state: personal };
       // All writes target the same CAS-protected dataset index. Process the
       // in-memory bulk snapshot sequentially to avoid self-induced contention.
       const notesFailures = new Map<string, number>();
@@ -505,6 +513,7 @@ export default function App() {
     } finally {
       setInitialCloudLoaded(true);
       setCloudBusy(false);
+      lastCloudRefreshCompletedAt.current = Date.now();
       syncRef.current = false;
     }
   }, [cloudRepo, cloudSession, applyCollectionsOutcome]);
@@ -512,6 +521,8 @@ export default function App() {
   useEffect(() => {
     if (!cloudSession) {
       automaticRefreshPaused.current = false;
+      personalSnapshot.current = null;
+      lastCloudRefreshCompletedAt.current = 0;
       return;
     }
     if (cloudRepo && !automaticRefreshPaused.current) void refreshCloud();
@@ -520,13 +531,17 @@ export default function App() {
   // Retry pending notes while online, without polling the whole library when idle.
   useEffect(() => {
     if (!cloudRepo || !cloudSession) return;
-    let lastRefresh = Date.now();
     const refresh = () => {
       if (automaticRefreshPaused.current || !navigator.onLine || syncRef.current || document.visibilityState === 'hidden') return;
-      lastRefresh = Date.now();
       void refreshCloud(cloudRepo, cloudSession);
     };
-    const onForeground = () => { if (cloudSession.via === 'oauth' && Date.now() - lastRefresh >= 5000) refresh(); };
+    // A focus/visibility pair, a quick tab switch or opening developer tools
+    // must not trigger another refresh immediately after a completed one.
+    // Manual refresh and genuine online recovery retain their existing paths.
+    const onForeground = () => {
+      if (cloudSession.via === 'oauth' &&
+          Date.now() - lastCloudRefreshCompletedAt.current >= 60000) refresh();
+    };
     const timer = window.setInterval(() => {
       if (cloudSession.via === 'oauth' && booksRef.current.some(book => book.cloud && book.pendingReviewSync && !book.reviewSyncConflict)) refresh();
     }, 60000);

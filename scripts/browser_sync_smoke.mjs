@@ -84,6 +84,9 @@ async function attachMock(context, connected = () => true, bulkMode = () => 'mat
       if (bulkMode() === 'legacy') {
         if (url.searchParams.get('mode') !== 'bounded-v1') throw new Error('Legacy reads must use the bounded protocol');
         const revision = 'd'.repeat(40);
+        if (url.searchParams.get('knownRevision') === revision) {
+          return answer(200, {version:1, mode:'unchanged-v1', revision});
+        }
         if (!url.searchParams.has('revision')) return answer(200, {
           version: 1, mode: 'legacy-batches-v1', materialised: false, revision,
           paths: [...cloud.keys()], batchSize: 10, reviewDomainsSupported: true,
@@ -232,12 +235,24 @@ try {
     JSON.parse(localStorage.getItem('taiyou.personal-collections.v1') || '{}').collections?.[0]?.name === 'Cloud series');
   assert(incidentRequests.length === 2 && incidentRequests.every(method => method === 'GET') && writes.length === 0,
     'Reading legacy personal state must not bootstrap or write');
-  mode = 'failure';
+  // Rapid foreground events must not launch a second complete refresh.
+  await incidentPage.waitForTimeout(5100);
+  await incidentPage.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await incidentPage.waitForTimeout(500);
+  assert(incidentRequests.length === 2, 'Quick foreground return triggered unnecessary bulk sync');
   await incidentPage.getByRole('button', {name:/Cloud settings, connected/}).click();
   await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
+  await incidentPage.waitForFunction(() =>
+    document.querySelector('.cloud-sync-message')?.textContent.includes('hosted'));
+  assert(incidentRequests.length === 3 && writes.length === 0, 'Unchanged snapshot must use one revision check');
+  mode = 'failure';
+  await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
   await incidentPage.getByText(/Automatic refresh paused/).first().waitFor({timeout:15000});
-  assert(incidentRequests.length === 4 && incidentRequests.every(method => method === 'GET'),
-    'Expected exactly two failed GET attempts after the two-request legacy snapshot');
+  assert(incidentRequests.length === 5 && incidentRequests.every(method => method === 'GET'),
+    'Expected exactly two failed GET attempts after initial and unchanged refresh');
   await incidentPage.waitForTimeout(5100);
   await incidentPage.evaluate(() => {
     window.dispatchEvent(new Event('focus'));
@@ -245,7 +260,7 @@ try {
     window.dispatchEvent(new Event('online'));
   });
   await incidentPage.waitForTimeout(1200);
-  assert(incidentRequests.length === 4, 'Automatic refresh retried after failure: ' + JSON.stringify(incidentRequests));
+  assert(incidentRequests.length === 5, 'Automatic refresh retried after failure: ' + JSON.stringify(incidentRequests));
   assert((await incidentPage.locator('.cloud-sync-warning').innerText()).includes('Automatic refresh paused'),
     'Session rediscovery cleared the failure warning');
   assert((await readBook(incidentPage)).progress === 20, 'Failed refresh erased saved reading progress');
@@ -253,7 +268,7 @@ try {
   await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
   await incidentPage.waitForFunction(() =>
     !document.querySelector('.cloud-sync-warning') && document.querySelector('.cloud-sync-message')?.textContent.includes('hosted'));
-  assert(incidentRequests.length === 6 && writes.length === 0, 'Manual recovery caused unexpected requests or writes');
+  assert(incidentRequests.length === 6 && writes.length === 0, 'Manual recovery must reuse only a verified unchanged snapshot');
   await incident.close();
   bulkReads = 0;
   individualGets = 0;

@@ -69,3 +69,7 @@ Use live [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/
 ## Maintenance
 
 Update audited SHA/date, exact workflow evidence, classifications and gaps after substantial changes. Rationale: [Product Vision](PRODUCT_VISION_AND_EVOLUTION.md); procedures: [Operations](OPERATIONS_DECISIONS_AND_BACKLOG.md); protocol: [Architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md); intended behaviour: [UX](UX_BEHAVIOUR_CONTRACT.md). Preserve history in Git. Never claim a later documentation commit is deployed until its own gates pass.
+
+## Incremental refresh candidate (20 December 2026)
+
+Owner recording after #171 showed repeated successful `action=personal-bulk` requests. Current source uses bounded legacy batches and a five-second foreground trigger. Candidate adds authenticated unchanged-revision checks, optional current-tree Git blob hints, session-only complete snapshot reuse, stop/drain on batch failure, and a 60-second post-completion foreground cooldown. Initial page load remains bounded, not a data migration. CI, isolated provider compatibility and owner Network/latency acceptance are pending. No private account data or telemetry inspected or changed. Existing #174 housekeeping work is independent.
