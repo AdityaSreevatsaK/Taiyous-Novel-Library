@@ -6,6 +6,19 @@ This is a historical decision record, not a live implementation inventory. Read 
 
 A personal, book-first EPUB library with dependable long-form reading, genuine cover artwork, deliberate offline storage, reversible personal organisation and private-by-data cloud access. Reliability and ownership take precedence over feature count. Retain the existing Sun identity, theme identifiers and desktop/mobile accessibility. Keep the novel, manga, anime and film products independent unless a separately scoped, tested integration is justified.
 
+## Evolution and design rationale
+
+| Period | Evolution |
+| --- | --- |
+| Space-era to 10 November 2026 | Private novel collection evolved from hosted app experiments into an installable, offline-capable Cloudflare PWA. HF Dataset remains the durable book store. |
+| 10–21 November | Immutable IDs, readable legacy-compatible folders, genuine covers, Sun identity, vertical chapters, separate publication/reading status, nested collections and six destinations. #110 introduced revision-safe personal sync. |
+| Late November–early December | Independent product/engineering critique and #128 prioritised recoverability, edition-aware position, scale, privacy, testable domains and reader depth over a platform rewrite. Retain React/TypeScript, IndexedDB, Pages Functions and HF. |
+| 1–6 December | Cross-device personal tags and custom summaries became durable requirements after inconsistent devices; preferences and explicit offline downloads stay local. Bounded rendering, in-book search, independent field revisions and protected maintenance improved the existing app. Repository renamed to Novel Library. |
+| 7–14 December | Glowing scroll spine, referrer-free Hub link, reading-first split-screen details, compact two-step theme selector, hostname cutover, direct HF entry and local opt-in Smart Reader. Retain app-specific design and auth. |
+| 19–20 December | Scoped sorting, dismissible transient collection warnings without losing pending edits, shared cloud control, all tags visible, confirmed same-revision acknowledgements, alphabetical Tags, stable real-cover Home gallery and bounded personal-state reads/writes. |
+
+Do not turn the app into calibre/Kindle/Kavita or a generic media database. Future bookmarks/highlights, optional reader pagination and richer recovery should be justified by reading value and data safety, not a framework rewrite. See [Project State](PROJECT_STATE.md) and [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128).
+
 ## Decisions worth preserving
 
 | Decision | Rationale |

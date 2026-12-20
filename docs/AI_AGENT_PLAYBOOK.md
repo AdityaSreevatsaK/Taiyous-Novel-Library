@@ -1,6 +1,6 @@
-# AI Agent Playbook: Taiyou's Personal Library
+# AI Agent Playbook: Taiyou's Novel Library
 
-**Status:** Maintainer guide; state reconciled 6 December 2026. Follow the dynamic preflight in root AGENTS.md before acting. **Applies to the existing production Novel Library**, not the other Taiyou applications.
+**Status:** Maintainer guide; reconciled 20 December 2026. Follow the dynamic preflight in root AGENTS.md before acting. **Applies to the existing production Novel Library**, not the other Taiyou applications.
 
 **Start here:** [Root AGENTS rules](../AGENTS.md) | [README](../README.md) | [UX contract](UX_BEHAVIOUR_CONTRACT.md) | [Architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md) | [Testing and release](TESTING_RELEASE_RUNBOOK.md) | [Operations and decisions](OPERATIONS_DECISIONS_AND_BACKLOG.md).
 
@@ -9,7 +9,7 @@
 ## 1. Project identity and purpose
 
 **Repository:** https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library  
-**Production:** https://taiyous-personal-library.pages.dev  
+**Production:** https://taiyous-novel-library.pages.dev  
 **Source branch:** `master`  
 **Hosting:** Cloudflare Pages and Pages Functions  
 **Private storage:** Hugging Face Dataset `AdityaSreevatsaK/Taiyous-Novels`  
@@ -31,7 +31,9 @@ The owner cares deeply about **design consistency, readable long-form text, true
 7. For privileged security changes, schema migrations, destruction of production data or releasing version tags, STOP that operation and obtain the owner's explicit approval. A routine merge authorisation does not include those operations.
 8. Give a precise final report: PR, commit, verified tests, merge, production deployment and remaining limitations. Do not claim a workflow is deployed merely because it was dispatched.
 
-### Sources of truth, in order
+### Sources of truth and evidence classification
+
+Apply the mandatory preflight and five implementation classifications in root AGENTS.md. Record release state and acceptance evidence separately; code determines checked-in behaviour, live release evidence determines deployment, and approved UX/security requirements determine intent.
 
 1. The current checked-in code and relevant tests.
 2. The current production workflow run and actual environment, for live behaviour.
@@ -105,7 +107,7 @@ Read [Architecture and data lifecycle](ARCHITECTURE_AND_DATA_LIFECYCLE.md) befor
 - Cloud catalogue and EPUB/ZIP/cover assets: private HF Dataset.
 - Per-book reading progress, notes/reviews and collections: selected synced private documents, also locally available/cached.
 - Personal tags and custom synopsis sync for hosted books through revisioned private notes; reader settings and usage analytics remain device-local.
-- PR #110 merged on 21 November 2026 (commit d774b9121999c15d233b144e522fee5959305cd1) and implements bulk progress/review/collection retrieval, revision-bound sidecar bootstrap, selective PATCH and conflict handling. See Architecture, Testing/Release and Project State docs.
+- V1 remains the production authority. Indexed data uses one authenticated bulk GET. With no index, the current client uses `mode=bounded-v1`: enumerate existing paths at one immutable revision, fetch at most ten allowlisted paths per request with two browser batches concurrently, validate complete coverage before reconciliation, and restart once on a snapshot revision race. Each read has at most two transient attempts. Reads never require bootstrap writes. New selective legacy PATCHes update only the target sidecar with parent CAS; an existing index and sidecar update atomically. Old clients retain their compatibility route. See Architecture and Project State.
 - The disposable private-HF and two-browser Pages acceptance passed for PR #110. It did not exercise interactive Hugging Face consent/PKCE redirect; do not claim full sign-in E2E coverage.
 - Later changes extend private notes sync to personal tags and custom summaries. Reader preferences remain local; inspect current persistence and conflicts before promising additional sync.
 
@@ -114,7 +116,7 @@ Read [Architecture and data lifecycle](ARCHITECTURE_AND_DATA_LIFECYCLE.md) befor
 | Change | Minimum evidence |
 | --- | --- |
 | Visible UI / copy / CSS | Inspect both theme variants and mobile; browser smoke for layout/regression |
-| Home curation, sorting or filters | Pure unit tests for deterministic ordering, empty cases and full-shelf invariants |
+| Home curation, sorting or filters | Pure unit tests for deterministic ordering, empty cases and full-shelf invariants; browser checks for out-of-order cover decoding, stable hero/CTA identity and explicit previews |
 | Chapter layout, EPUB processing or links | Real compiled-browser smoke with synthetic EPUB, CFI/deep links, CSP and offline tests |
 | Tags, collections or personal state | Unit tests, draft/save/reopen/reload tests and pending-sync safety |
 | Cover or catalogue paths | Path validation, legacy and readable folder tests, archive safety, no wrong-book asset |
@@ -179,6 +181,6 @@ Report in this structure:
 
 ## 12. Current feature boundaries
 
-Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates. See [benchmark evidence](SMART_READER_VALIDATION.md).
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) merged on 14 December 2026 at `c40263fcc5cdff8285ae923454f32b61ef8393d6` with explicit owner approval. Quotation-only remains the default; disabled, structural and smart contextual detection are opt-in, with local per-novel overrides. Local rules only, no external AI service. Representative real-novel accuracy and physical-device latency remain unverified. See [Smart Reader validation](SMART_READER_VALIDATION.md).
 
 NovelMasterDialog and NovelMasterEditor share per-record protected editing; progress-admin and reading-status distinguish completion reversal from reset. Dialogue spans preserve canonical source CFIs. Security #154 is deployed; read [security contract](ECOSYSTEM_SECURITY.md) and [project state](PROJECT_STATE.md) before changing auth or deployment. Do not claim all vulnerabilities are eliminated.

@@ -35,9 +35,9 @@ Chromium follows the shipping `/api/oauth/login` redirect across browser origins
 ## Personal-state integration acceptance
 
 PR #110 merged on 21 November 2026. It added bulk personal-state retrieval and revision-safe PATCH. Coverage includes:
-- One bulk personal GET for a large catalogue, with no speculative per-ID personal GET waterfall.
+- Indexed state uses one bulk GET; legacy state uses revision-pinned inventory and bounded GET batches (ten paths maximum, two concurrent browser batches). No speculative per-ID waterfall.
 - Non-destructive immutable-revision bootstrap from existing v1 sidecars.
-- Preservation of legacy records and complete paginated enumeration.
+- Preserve legacy records and complete paginated enumeration; reject incomplete batches and changed revisions before reconciliation. Exercise 61+ legacy records, indexed fast path, two-attempt failure budget and read-only recovery.
 - Payload validation, selective PATCH, stale revision rejection and compare-and-set races.
 - Two isolated authenticated browser contexts against shipping Pages Functions locally over HTTPS and a disposable private HF dataset.
 
@@ -133,7 +133,7 @@ Ordinary title-sorted, unsearched catalogue views retain their selected logical 
 
 ### Allowlisted static feature previews
 
-The existing Deploy Design Preview workflow supports the design exploration and Smart Reader Formatter targets only. The reader source is feature/smart-reader-formatting, Cloudflare alias smart-reader-preview. Builds and browser checks run without deployment secrets; only static artifacts are passed to the trusted master publication job, which maps the two exact target names to non-production aliases and rejects all others. No functions directory, private HF API or production session is deployed. The reader preview supports fictional examples and local EPUBs, restricts external connections/assets, and does not sync progress. A preview success is not production approval. Keep the smart reader PR as a draft until validation gates are met; publish no private EPUB or text. The normal master deploy pipeline is unchanged.
+Deploy Design Preview supports only allowlisted static design/Smart Reader targets. Builds/tests run without publishing credentials; trusted publishing maps exact target names to non-production aliases. No private API, production session or private EPUB included. Smart Reader #150 is merged and opt-in; isolated preview and performance jobs remain useful for future changes. Inspect live branch conditions and run applicable functional, CFI, cross-browser and latency tests rather than assuming ordinary master CI covers branch-specific benchmarks. Preview success is not production approval.
 
 ## Security release and experimental performance gates
 

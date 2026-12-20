@@ -263,7 +263,7 @@ The Manage this novel card opens a dedicated, responsive protected Owner dialog,
 
 Completion reversal is deliberately hidden in password-protected novel Master Controls. Show Undo completion only for personally finished novels; preserve the exact reading cursor, percentage, notes, tags and source publication state. Existing completedAt field uses zero for an explicit not-finished override, a positive timestamp for Finished and absence for legacy automatic inference. The override is revision-synchronised and persists until explicit Mark completed or Reset progress. The four hero actions share font, weight, icon dimensions and minimum height at each breakpoint, retaining primary action emphasis and mobile reading-first layout. Omit routine saved-state captions; retain unsaved and pending-sync warnings.
 
-Production supports quoted dialogue appearance only. The experimental smart detector is a draft and subject to the [latency gate](SMART_READER_VALIDATION.md). Do not present the protected editor as a new universal server authorisation boundary.
+Quotation-only remains the default. Smart Reader #150 was released as experimental opt-in on 14 December; preserve [latency and CFI gates](SMART_READER_VALIDATION.md) for changes. Do not present the protected editor as a universal server authorisation boundary.
 
 ### Experimental smart dialogue detection
 
