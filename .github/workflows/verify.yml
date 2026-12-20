@@ -4,6 +4,9 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -20,6 +23,8 @@ jobs:
         run: npm test
       - name: Prove independent backup integrity and recovery (synthetic fixtures only)
         run: python3 -m unittest discover -s tests -p 'test_dataset_backup.py' -v
+      - name: Test Actions housekeeping safety
+        run: python3 -m unittest discover -s tests -p 'test_actions_housekeeping.py' -v
       - name: Test deployment retention safeguards
         run: python3 -m unittest discover -s tests -p 'test_pages_deployment_retention.py' -v
       - name: Test deployment target identity safeguards
@@ -144,22 +149,22 @@ jobs:
           done
           SMOKE_URL=http://127.0.0.1:8791 node scripts/csp_browser_smoke.mjs
           SMOKE_URL=http://127.0.0.1:8791 node scripts/epub_security_smoke.mjs
-      - name: Publish synthetic catalogue benchmark
+      - name: Record synthetic catalogue benchmark in job summary
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: catalogue-scale-benchmark
-          path: artifacts/catalogue-benchmark.json
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Publish synthetic-only design screenshots for review
+        shell: bash
+        run: |
+          if test -s artifacts/catalogue-benchmark.json; then
+            { echo '### Synthetic catalogue benchmark'; echo '```json'; cat artifacts/catalogue-benchmark.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publish synthetic-only design screenshots for review (optional)
         if: ${{ always() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'design/') }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: editorial-design-desktop-mobile
           path: artifacts/design-screenshots/*.png
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7
       - name: Diagnose the public production OAuth metadata externally
         shell: bash
         run: |
@@ -289,4 +294,4 @@ jobs:
           name: dialogue-performance-${{ matrix.device }}-${{ matrix.repeat }}
           path: artifacts/dialogue-performance-*.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7

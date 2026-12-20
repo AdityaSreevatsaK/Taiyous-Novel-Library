@@ -89,6 +89,12 @@ Never force-push master, bypass failing checks, weaken branch protections or cre
 
 Standing authorisation excludes destructive production data operations, bulk asset migration/deletion, security/permission changes, private-data publication, release tags/GitHub Releases and sibling-repository changes. Obtain explicit approval for those.
 
+## GitHub Actions housekeeping and zero-cost operation
+
+On material CI changes and at handover, inspect live workflow definitions, triggers, active/pending runs, artefact expiry/size/consumers, cache keys/ref/access time and available quota evidence. Review required checks and dependency/deployment/rollback contracts before changing anything. Default retention: routine CI artefacts 1 day or no upload when logs/summary suffice; diagnostics and deployment handoffs 7 days; longer only with documented necessity. Keep current and previous successful deployment evidence, in-flight consumers, security checks, backup/restore and unique acceptance/audit records. Never mistake Actions storage for Cloudflare deployments, HF data or browser cache.
+
+Cancel superseded PR checks only; preserve exact-master CI, CodeQL, independent deployment validation, preview security boundaries and disposable provider acceptance. No paid compute/storage, cache expansion, broad permissions or new credentials. Use [Actions housekeeping runbook](docs/ACTIONS_HOUSEKEEPING.md) for the reviewed repository-scoped cleanup; no speculative blanket run deletion or deletion of real data. Record actual removed IDs/counts/bytes, failures and remaining quota uncertainty; synchronise material changes privately through the standing coordination responsibility.
+
 ## Documentation maintenance
 
 - Keep this file concise; link to topic-specific docs.

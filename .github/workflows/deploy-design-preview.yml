@@ -143,7 +143,7 @@ jobs:
           name: taiyou-design-preview-${{ steps.version.outputs.sha }}
           path: dist/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
   publish-static-preview:
     needs: build-and-verify

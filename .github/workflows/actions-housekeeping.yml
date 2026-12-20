@@ -1,0 +1,45 @@
+name: Maintain GitHub Actions storage
+on:
+  # Initial reviewed master publication applies the owner's scoped cleanup.
+  # No recurring schedule or untrusted PR execution.
+  push:
+    branches: [master]
+    paths: [.github/workflows/actions-housekeeping.yml]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Read-only plan, or apply the documented safe policy'
+        type: choice
+        options: [plan, apply]
+        default: plan
+permissions:
+  contents: read
+concurrency:
+  group: novel-actions-housekeeping
+  cancel-in-progress: false
+jobs:
+  maintain:
+    if: github.repository == 'AdityaSreevatsaK/Taiyous-Novel-Library' && github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify deletion selection with synthetic tests
+        run: python3 -m unittest discover -s tests -p 'test_actions_housekeeping.py' -v
+      - name: Inventory and conditionally remove obsolete Actions resources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'apply' }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = apply ]; then
+            python3 scripts/actions_housekeeping.py --apply
+          else
+            python3 scripts/actions_housekeeping.py
+          fi
