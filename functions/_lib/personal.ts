@@ -183,8 +183,10 @@ async function listLegacyPaths(repo: string, token: string, sha: string): Promis
   return paths;
 }
 
-async function readLegacyRecords(repo: string, token: string, sha: string): Promise<PersonalState> {
-  const paths = await listLegacyPaths(repo, token, sha);
+const LEGACY_READ_BATCH = 10;
+
+async function readLegacyRecords(repo: string, token: string, sha: string, selectedPaths?: readonly string[]): Promise<PersonalState> {
+  const paths = selectedPaths ?? await listLegacyPaths(repo, token, sha);
   const records = Object.create(null) as Record<string, PersonalSnapshot>;
   let next = 0;
   let total = 0;
@@ -210,8 +212,8 @@ async function readLegacyRecords(repo: string, token: string, sha: string): Prom
   return { version: 1, records };
 }
 
-async function loadState(repo: string, token: string, sha: string, selectivePath?: string): Promise<CurrentState> {
-  const response = await pinnedFile(repo, token, sha, INDEX_PATH);
+async function loadState(repo: string, token: string, sha: string, selectivePath?: string, indexResponse?: Response): Promise<CurrentState> {
+  const response = indexResponse ?? await pinnedFile(repo, token, sha, INDEX_PATH);
   if (response.status === 404) {
     if (!selectivePath) return { sha, materialised: false, data: await readLegacyRecords(repo, token, sha) };
     // No index exists at this immutable parent. Read only the requested
@@ -290,8 +292,41 @@ export async function personalBulkRequest(
       return json({ error: 'Unsupported personal-state operation' }, 400);
     }
   }
+  let readStage = 'dataset-revision';
   try {
     const sha = await datasetRevision(repo, token);
+    const query = new URL(request.url).searchParams;
+    // Opt-in read-only protocol: no full sidecar scan in a single Worker.
+    // Every batch is limited to ten allowlisted files, with the same pinned
+    // revision. Never treat an incomplete batch as a complete snapshot.
+    if (request.method === 'GET' && query.get('mode') === 'bounded-v1') {
+      const revision = query.get('revision');
+      const paths = query.getAll('path');
+      if (revision !== null || paths.length) {
+        if (!revision || !/^[a-f0-9]{40}$/.test(revision) ||
+            !paths.length || paths.length > LEGACY_READ_BATCH ||
+            new Set(paths).size !== paths.length || paths.some(path => !PERSONAL_PATH.test(path))) {
+          return json({ error: 'Invalid personal-state batch' }, 400);
+        }
+        // Refuse arbitrary historical commits and changes mid-snapshot. The
+        // client restarts the read on 409; never combine different revisions.
+        if (sha !== revision) return json({ error: 'Personal-state revision changed', code: 'snapshot-changed' }, 409);
+        readStage = 'legacy-batch';
+        const data = await readLegacyRecords(repo, token, sha, paths);
+        return json({ ...data, materialised: false, reviewDomainsSupported: true, revision });
+      }
+      readStage = 'index';
+      const index = await pinnedFile(repo, token, sha, INDEX_PATH);
+      if (index.status === 404) {
+        readStage = 'legacy-inventory';
+        const paths = await listLegacyPaths(repo, token, sha);
+        return json({ version: 1, mode: 'legacy-batches-v1', revision: sha,
+          paths, batchSize: LEGACY_READ_BATCH, materialised: false, reviewDomainsSupported: true });
+      }
+      const state = await loadState(repo, token, sha, undefined, index);
+      return json({ ...state.data, materialised: true, reviewDomainsSupported: true });
+    }
+    readStage = 'legacy-or-index';
     const state = await loadState(repo, token, sha);
     if (request.method === 'GET' || state.materialised) {
       return json({ ...state.data, materialised: state.materialised, reviewDomainsSupported: true });
@@ -310,7 +345,12 @@ export async function personalBulkRequest(
     const message = String(error);
     return json({ error: /parent.commit|409|412|conflict/i.test(message)
       ? 'Personal state changed during migration. Refresh and retry; legacy records were retained.'
-      : 'Personal-state migration/read could not be verified. Existing files were not changed.' },
+      : 'Personal-state migration/read could not be verified. Existing files were not changed.',
+      ...(request.method === 'GET' ? { stage: readStage,
+        reason: /too many subrequests|subrequest limit/i.test(message) ? 'subrequest-limit' :
+          /timeout|timed out|abort/i.test(message) ? 'timeout' :
+          /malformed|validation|invalid|unsupported/i.test(message) ? 'validation' :
+          /limit|large|exceeds/i.test(message) ? 'capacity' : 'provider-or-transport' } : {}) },
     /parent.commit|409|412|conflict/i.test(message) ? 409 : 502);
   }
 }

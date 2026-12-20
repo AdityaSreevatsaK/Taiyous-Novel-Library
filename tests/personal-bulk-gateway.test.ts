@@ -149,6 +149,54 @@ describe('bulk personal-state migration and selective PATCH', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it('enumerates large legacy snapshots and reads only bounded pinned batches without writes', async () => {
+    const initial = Object.fromEntries(Array.from({length: 61}, (_, i) => {
+      const key = (i + 1).toString(16).padStart(24, '0');
+      return ['data/personal/progress/' + key + '.json', progress(key, 10)];
+    }));
+    fixture(initial);
+    const read = (query: string) => personalBulkRequest(new Request(origin + '/api/library?action=personal-bulk&mode=bounded-v1' + query), repo, 'isolated-test-token', json);
+    const manifest = await (await read('')).json() as {revision: string; paths: string[]; batchSize: number};
+    expect(manifest.paths).toHaveLength(61);
+    expect(manifest.revision).toBe(sha);
+    expect(urls.filter(url => url.includes('/resolve/'))).toHaveLength(1);
+    const recovered: Record<string, unknown> = {};
+    for (let i = 0; i < manifest.paths.length; i += manifest.batchSize) {
+      const query = new URLSearchParams({revision: manifest.revision});
+      for (const path of manifest.paths.slice(i, i + manifest.batchSize)) query.append('path', path);
+      urls = [];
+      const batch = await read('&' + query);
+      expect(batch.status).toBe(200);
+      expect(urls.filter(url => url.includes('/resolve/')).length).toBeLessThanOrEqual(10);
+      expect(urls.some(url => url.includes('/tree/'))).toBe(false);
+      Object.assign(recovered, (await batch.json() as {records: Record<string, unknown>}).records);
+    }
+    expect(Object.keys(recovered).sort()).toEqual(Object.keys(initial).sort());
+    expect(commitCount).toBe(0);
+    const query = new URLSearchParams({revision: manifest.revision});
+    for (const path of manifest.paths.slice(0, 11)) query.append('path', path);
+    expect((await read('&' + query)).status).toBe(400);
+    const safe = new URLSearchParams({revision: manifest.revision, path: manifest.paths[0]});
+    sha = shaOf('b');
+    expect((await read('&' + safe)).status).toBe(409);
+    expect(commitCount).toBe(0);
+  });
+  it('preserves the indexed fast path and fails closed on an invalid index', async () => {
+    fixture({ [progressPath]: progress(id, 42) });
+    expect((await bulk('POST')).status).toBe(200);
+    const read = () => personalBulkRequest(new Request(origin + '/api/library?action=personal-bulk&mode=bounded-v1'), repo, 'isolated-test-token', json);
+    urls = [];
+    const result = await read();
+    expect(result.status).toBe(200);
+    expect((await result.json()).materialised).toBe(true);
+    expect(urls.filter(url => url.includes('/resolve/'))).toHaveLength(1);
+    files.set(statePath, 'invalid');
+    const invalid = await read();
+    expect(invalid.status).toBe(502);
+    expect(await invalid.json()).toMatchObject({stage: 'index', reason: 'validation'});
+    expect(commitCount).toBe(1);
+  });
+
   it('follows every HF tree pagination cursor so migration cannot drop existing records', async () => {
     fixture({ [progressPath]: progress(id, 21), [reviewPath]: review });
     const baseFetch = vi.mocked(fetch).getMockImplementation()!;

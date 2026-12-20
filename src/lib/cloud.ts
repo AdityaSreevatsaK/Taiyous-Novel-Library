@@ -1,6 +1,6 @@
 import { validEpubPosition, validPreviousEpubPosition, type EpubPosition, type PreviousEpubPosition } from './epub-position';
 import type { DomainPatch } from './review-domains';
-import { retryTransientRead } from './network-pool';
+import { mapWithConcurrency, retryTransientRead } from './network-pool';
 import type { LibraryBook, ImportedBook } from '../types';
 import { isOngoingNovel } from './reading-status';
 import { coverPathForEntry, novelFolderFromEpubPath, parseNovelFilePath, readableNovelFolder, verifiedNovelFolder } from './novel-paths';
@@ -649,8 +649,8 @@ export function reconcileCloudLibrary(
 /** Revision metadata is kept on this device, not added to legacy v1 JSON. */
 export interface CloudRevisionSnapshot<T> { value: T | null; revision: string | null; reviewDomainsSupported?: boolean }
 
-/** The entire private notes/progress index loads in one request, never
- * one request for each novel ID that might not have a personal file. */
+/** A complete validated private snapshot. Indexed datasets use one request;
+ * legacy datasets read bounded batches of enumerated existing paths only. */
 export interface CloudBulkPersonalState {
   records: Record<string, CloudRevisionSnapshot<unknown>>;
   materialised: boolean;
@@ -699,18 +699,71 @@ export async function fetchVersionedPersonalState(
   if (session.via !== 'oauth') {
     throw new Error('Private bulk state requires Hugging Face OAuth sign-in');
   }
-  const read = async () => {
-    const response = await fetch('/api/library?action=personal-bulk', {
-      credentials: 'same-origin', cache: 'no-store',
+  const endpoint = '/api/library?action=personal-bulk&mode=bounded-v1';
+  const read = (url: string) => retryTransientRead(async () => {
+    const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    const raw: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const info = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+      if (response.status === 409 && info.code === 'snapshot-changed') throw new Error('Personal snapshot changed');
+      const stage = ['dataset-revision', 'index', 'legacy-inventory', 'legacy-batch', 'legacy-or-index'].find(s => s === info.stage);
+      const reason = ['subrequest-limit', 'timeout', 'validation', 'capacity', 'provider-or-transport'].find(s => s === info.reason);
+      throw new Error('Cannot read bulk personal state (' + response.status + ')' +
+        (stage ? ': ' + stage : '') + (reason ? ', ' + reason : ''));
+    }
+    return raw;
+  }, 2);
+  const snapshot = async (): Promise<CloudBulkPersonalState> => {
+    const raw = await read(endpoint);
+    if (!raw || typeof raw !== 'object' || (raw as Record<string, unknown>).mode !== 'legacy-batches-v1') {
+      return validateBulkPersonalState(raw);
+    }
+    const manifest = raw as Record<string, unknown>;
+    const { revision, paths, batchSize } = manifest;
+    if (manifest.version !== 1 || manifest.materialised !== false ||
+        typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision) ||
+        !Array.isArray(paths) || paths.length > 950 || new Set(paths).size !== paths.length ||
+        paths.some(path => typeof path !== 'string' || !PERSONAL_BULK_PATH.test(path)) ||
+        typeof batchSize !== 'number' || !Number.isInteger(batchSize) || batchSize < 1 || batchSize > 10) {
+      throw new Error('Invalid private personal-state inventory');
+    }
+    const batches: string[][] = [];
+    for (let i = 0; i < paths.length; i += batchSize) batches.push(paths.slice(i, i + batchSize));
+    // A small browser pool keeps each Worker under its own external-request
+    // budget without serialising hundreds of existing records.
+    const chunks = await mapWithConcurrency(batches, 2, async batch => {
+      const query = new URLSearchParams({ revision });
+      for (const path of batch) query.append('path', path);
+      const response = await read(endpoint + '&' + query);
+      if (!response || typeof response !== 'object' || (response as Record<string, unknown>).revision !== revision) {
+        throw new Error('Unexpected personal-state batch revision');
+      }
+      const chunk = validateBulkPersonalState(response);
+      if (chunk.materialised || Object.keys(chunk.records).length !== batch.length ||
+          batch.some(path => !Object.hasOwn(chunk.records, path))) {
+        throw new Error('Incomplete personal-state batch');
+      }
+      return chunk.records;
     });
-    if (!response.ok) throw new Error('Cannot read bulk personal state (' + response.status + ')');
-    return validateBulkPersonalState(await response.json());
+    const records: CloudBulkPersonalState['records'] = Object.create(null);
+    const encoder = new TextEncoder();
+    let bytes = 0;
+    for (const chunk of chunks) for (const [path, record] of Object.entries(chunk)) {
+      if (Object.hasOwn(records, path)) throw new Error('Duplicate personal-state record');
+      bytes += encoder.encode(JSON.stringify(record.value)).byteLength;
+      if (bytes > 8 * 1024 * 1024) throw new Error('Private data exceeds snapshot safety limit');
+      records[path] = record;
+    }
+    if (Object.keys(records).length !== paths.length) throw new Error('Incomplete personal-state snapshot');
+    return { records, materialised: false, reviewDomainsSupported: manifest.reviewDomainsSupported === true };
   };
-  // A validated pinned legacy snapshot is just as usable as the materialised
-  // index. Reading must never require an HF write or discard a successful GET.
-  // New writes use a bounded sidecar CAS while the index is absent;
-  // an existing index and its sidecar are always updated atomically.
-  return retryTransientRead(read);
+  // Restart once if another device committed during the pinned read. Do not
+  // retry a successful batch or publish partial data to reconciliation.
+  try { return await snapshot(); }
+  catch (error) {
+    if (error instanceof Error && error.message === 'Personal snapshot changed') return snapshot();
+    throw error;
+  }
 }
 
 export class CloudPersonalConflict<T> extends Error {
