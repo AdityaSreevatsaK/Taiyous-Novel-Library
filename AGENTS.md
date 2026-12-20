@@ -98,6 +98,10 @@ Standing authorisation excludes destructive production data operations, bulk ass
 - Keep a current-state document with last-verified SHA/date and explicit implemented/partial/planned/deprecated/unverified labels.
 - Never claim private data, OAuth, mobile hardware or production behaviour was tested unless evidence covers it.
 
+## Standing coordination responsibility
+
+When the owner has authorised a private central engineering coordination record, synchronise it after material changes to architecture, dependencies/contracts, implementation status, releases, blockers, security boundaries or priorities, and at substantive handover. Read the current central instructions and assigned project record first, confirm repository identity/visibility and access, and update only changed project facts with exact source PR/SHA, test/CI and deployment evidence, acceptance gaps and next action. Reconcile live state again after merge/publication; never label an open PR or queued deployment as complete. If access, a check or publication is blocked, record that fact and the pending action in the private handover. No runtime dependency, new credentials, automated cross-repository writes or expanded permissions are implied. Never copy private coordination links, credentials, private records or internal policies into public source, PRs, logs or artefacts.
+
 ## Documentation authority and release boundaries
 
 Maintain [Project State](docs/PROJECT_STATE.md) with actual SHA, tests, deployment and outstanding acceptance. Keep historical evidence in Git and dated incident/validation logs, not stale copies in every guide. Never replace security/release gates with old handovers.
