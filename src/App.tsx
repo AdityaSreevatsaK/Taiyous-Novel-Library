@@ -3,6 +3,7 @@ import type { PublicationStatus } from './lib/publication-status';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type ChangeEvent } from 'react';
 import LibraryDashboard from './components/LibraryDashboard';
 import BookDetails from './components/BookDetails';
+import CloudSettings from './components/CloudSettings';
 // Keep the larger EPUB parser out of the initial library/dashboard bundle.
 const Reader = lazy(() => import('./components/Reader'));
 import OwnerActionDialog, { type OwnerRemovalRequest } from './components/OwnerActionDialog';
@@ -31,7 +32,7 @@ import {
   fetchCloudCatalog, fetchCloudEpub, deleteCloudNovel, hostedEpubExists, fetchCloudArchive, findCloudEntryForBook, readDatasetRepo, saveDatasetRepo,
   uploadNovelToCloud, validateDatasetRepo,
   fetchVersionedPersonalState, getBulkPersonalRecord, bulkReviewPath, bulkProgressPath,
-  validateReadingProgress, parseCloudPersonalReview,
+  validateReadingProgress, parseCloudPersonalReview, safePersonalSyncFailure,
   type CloudEntry, type CloudSession,
 } from './lib/cloud';
 import type { LibraryBook, ReaderSettings } from './types';
@@ -426,32 +427,40 @@ export default function App() {
       // collection documents. Missing IDs have no speculative GET/404.
       // A validated legacy snapshot is readable without an index write.
       const personal = await fetchVersionedPersonalState(repo, session);
-      let notesWarning = false;
-      const synced = await mapWithConcurrency(merged, 5, async book => {
+      // All writes target the same CAS-protected dataset index. Process the
+      // in-memory bulk snapshot sequentially to avoid self-induced contention.
+      const notesFailures = new Map<string, number>();
+      const progressFailures = new Map<string, number>();
+      const reportFailure = (counts: Map<string, number>, error: unknown) => {
+        const reason = safePersonalSyncFailure(error);
+        counts.set(reason, (counts.get(reason) ?? 0) + 1);
+      };
+      const synced = await mapWithConcurrency(merged, 1, async book => {
         const entry = findCloudEntryForBook(catalog.books, book);
         if (!entry) return book;
         try {
           const remote = getBulkPersonalRecord(personal, bulkReviewPath(entry.id),
             raw => parseCloudPersonalReview(raw, entry.id));
           return await syncReviewRecord(repo, session, entry.id, book, remote);
-        } catch {
-          notesWarning = true;
+        } catch (reason) {
+          reportFailure(notesFailures, reason);
           return book;
         }
       });
-      let progressWarning = false;
-      const withProgress = await mapWithConcurrency(synced, 5, async book => {
+      const notesWarning = notesFailures.size > 0;
+      const withProgress = await mapWithConcurrency(synced, 1, async book => {
         const entry = findCloudEntryForBook(catalog.books, book);
         if (!entry) return book;
         try {
           const remote = getBulkPersonalRecord(personal, bulkProgressPath(entry.id),
             raw => validateReadingProgress(raw, entry.id));
           return await syncReadingRecord(repo, session, entry.id, book, remote);
-        } catch {
-          progressWarning = true;
+        } catch (reason) {
+          reportFailure(progressFailures, reason);
           return book;
         }
       });
+      const progressWarning = progressFailures.size > 0;
       // Reconcile against the live reader, not the start-of-refresh snapshot.
       // A newly recorded scroll or rating must survive an in-flight refresh.
       const currentBooks = reconcileCompletedCloudRefresh(merged, withProgress, booksRef.current);
@@ -459,6 +468,7 @@ export default function App() {
       setBooks(currentBooks);
       await updateBooks(currentBooks.filter(book => book.cloud));
       let collectionsWarning = false;
+      const collectionFailures = new Map<string, number>();
       try {
         const snapshot = collectionsRef.current;
         const collectionSnapshot = getBulkPersonalRecord(personal, 'data/personal/collections.json',
@@ -467,7 +477,8 @@ export default function App() {
           readCollectionsPending(), readCollectionsCloudRevision(), readCollectionsConflict(),
           collectionSnapshot);
         applyCollectionsOutcome(outcome, snapshot);
-      } catch {
+      } catch (reason) {
+        reportFailure(collectionFailures, reason);
         collectionsWarning = true;
         writeCollectionsPending(true);
         setCollectionsSyncPending(true);
@@ -477,8 +488,9 @@ export default function App() {
         Number(!!readCollectionsConflict());
       setCloudMessage(`${catalog.books.length} hosted ${catalog.books.length === 1 ? 'novel' : 'novels'} in the current dataset.${hiddenStaleEntries ? ` Hidden ${hiddenStaleEntries} stale book entries without a current cloud listing or saved EPUB. Their browser metadata and progress were preserved.` : ''}${notesWarning ? ' Some personal notes could not be synced.' : ''}${progressWarning ? ' Some reading progress could not be synced.' : ''}${collectionsWarning ? ' Collections sync needs a retry.' : ''}${conflictCount ? ' ' + conflictCount + ' cross-device conflict(s) require a decision in Cloud Settings.' : ''}`);
       automaticRefreshPaused.current = notesWarning || progressWarning || collectionsWarning;
+      const failureSummary = [['Notes/tags', notesFailures], ['Reading progress', progressFailures], ['Collections', collectionFailures]] as const;
       setLastSyncError(notesWarning || progressWarning || collectionsWarning
-        ? 'Some private changes could not be synchronised. Your local data is preserved. Automatic refresh paused; use Refresh cloud to retry.'
+        ? 'Some private changes could not be synchronised. Your local data is preserved. Automatic refresh paused; use Refresh cloud to retry. ' + failureSummary.flatMap(([label,counts]) => [...counts].map(([reason,count]) => label + ': ' + count + ' (' + reason + ')')).join('; ')
         : conflictCount ? 'Cross-device edits differ. Both versions are preserved until you resolve the conflicts in Cloud Settings.' : null);
     } catch (reason) {
       automaticRefreshPaused.current = true;
@@ -1680,7 +1692,7 @@ export default function App() {
         onNovelDetails={() => { setReadingId(null); setDetailsId(activeBook.id); setStartChapterHref(null); navigate(namedNovelUrl(activeBook, booksRef.current)); }} onProgress={recordProgress} />
       </Suspense>
     ) : detailBook ? (
-      <BookDetails book={detailBook} availableTags={tagCounts(books).map(({tag}) => tag)} theme={settings.theme} onThemeChange={theme => setSettings(current => ({ ...current, theme }))}
+      <BookDetails book={detailBook} cloudSettings={<CloudSettings books={books} online={online} cloudRepo={cloudRepo} cloudSession={cloudSession} cloudBusy={cloudBusy} cloudMessage={cloudMessage} syncProblem={lastSyncError} syncConflicts={syncConflicts} onResolveSyncConflict={resolveSyncConflict} onCloudRepo={saveCloudRepository} onCloudLogin={signInToCloud} onCloudLogout={signOutOfCloud} onCloudRefresh={() => void refreshCloud()} onCloudPublishCached={publishCachedNovels} collectionsSyncPending={collectionsSyncPending} pendingReviewCount={books.filter(book => book.pendingReviewSync).length} pendingProgressCount={books.filter(book => book.pendingProgressSync).length} />} availableTags={tagCounts(books).map(({tag}) => tag)} theme={settings.theme} onThemeChange={theme => setSettings(current => ({ ...current, theme }))}
         collections={collections.filter(c => !c.deleted)} membershipPaths={detailMemberships} onBrowseLibrary={browseLibraryFromNovel}
         onToggleCollection={(collectionId, include) => changeCollectionMembership(collectionId, detailBook.id, include)}
         onCreateCollectionForBook={(name, parentId) => createCollectionWithNovel(detailBook.id, name, parentId)}

@@ -18,7 +18,8 @@ export function normalizeTags(values: unknown, max = 50): string[] {
 }
 
 export function bookTags(book: Pick<LibraryBook, 'sourceTags' | 'personalTags'>): string[] {
-  return normalizeTags([...(book.sourceTags || []), ...(book.personalTags || [])]);
+  // Apply storage limits per domain, not to the combined display list.
+  return normalizeTags([...(book.sourceTags || []), ...(book.personalTags || [])], Number.POSITIVE_INFINITY);
 }
 
 /** A–Z display for both protected imported genres and editable personal tags.

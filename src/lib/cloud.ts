@@ -758,6 +758,18 @@ export async function writeRevisionedPersonal<T>(
   return sendPersonalPatch(repo, session, { path, baseRevision, value }, validate);
 }
 
+// Keep diagnostics restricted to known labels and numeric HTTP statuses.
+const SYNC_CODES = ['HF_WRITE_PERMISSION','HF_WRITE_RATE_LIMIT','HF_WRITE_UNCONFIRMED','HF_WRITE_REJECTED'] as const;
+const SYNC_PHASES = ['prepare','preupload','storage','commit'] as const;
+class PersonalSyncWriteError extends Error {
+  constructor(message: string, readonly diagnostic: string) { super(message); this.name = 'PersonalSyncWriteError'; }
+}
+export function safePersonalSyncFailure(error: unknown): string {
+  if (error instanceof PersonalSyncWriteError) return error.diagnostic;
+  if (error instanceof Error && /Invalid private reading progress fields|Invalid reading progress document/.test(error.message)) return 'invalid reading progress fields';
+  if (error instanceof Error && /Invalid private record revision|invalid revision/i.test(error.message)) return 'invalid record revision';
+  return 'record validation or request failed';
+}
 async function sendPersonalPatch<T>(
   repo: string, session: CloudSession, body: Record<string, unknown>, validate: (v: unknown) => T,
 ): Promise<CloudRevisionSnapshot<T>> {
@@ -772,6 +784,7 @@ async function sendPersonalPatch<T>(
   });
   const result = await response.json().catch(() => ({})) as {
     conflict?: boolean; value?: unknown; revision?: unknown; error?: string; reviewDomainsSupported?: boolean;
+    code?: unknown; phase?: unknown; upstreamStatus?: unknown;
   };
   if (response.status === 409 && result.conflict === true &&
       (result.revision === null || (typeof result.revision === 'string' &&
@@ -782,7 +795,13 @@ async function sendPersonalPatch<T>(
       ...(result.reviewDomainsSupported === true ? { reviewDomainsSupported: true } : {}),
     });
   }
-  if (!response.ok) throw new Error(result.error || 'Private cloud write failed (' + response.status + ')');
+  if (!response.ok) {
+    const code = SYNC_CODES.find(value => value === result.code);
+    const phase = SYNC_PHASES.find(value => value === result.phase);
+    const status = typeof result.upstreamStatus === 'number' && Number.isInteger(result.upstreamStatus) && result.upstreamStatus >= 400 && result.upstreamStatus <= 599 ? result.upstreamStatus : undefined;
+    throw new PersonalSyncWriteError(result.error || 'Private cloud write failed (' + response.status + ')',
+      [code || 'private write failed', 'HTTP ' + response.status, phase, status === undefined ? undefined : 'upstream ' + status].filter(Boolean).join(', '));
+  }
   if (typeof result.revision !== 'string' || !REVISION_PATTERN.test(result.revision)) {
     throw new Error('Cloud write returned an invalid revision; local change remains pending');
   }

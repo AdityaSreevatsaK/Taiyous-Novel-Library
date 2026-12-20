@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight, BookOpen, Bookmark, Check, Download, ExternalLink, Hash,
   Info, Library, LockKeyhole, Pencil, Plus, Star, Tag, Trash2,
@@ -29,6 +29,7 @@ import type { NovelMasterActions } from './NovelMasterEditor';
 interface Props {
   book: LibraryBook;
   availableTags: string[];
+  cloudSettings: ReactNode;
   theme: ReaderTheme;
   onThemeChange: (theme: ReaderTheme) => void;
   onBack: () => void;
@@ -61,7 +62,7 @@ interface Props {
   error: string | null;
 }
 
-export default function BookDetails({ book, availableTags, theme, onThemeChange, onBack, collections, membershipPaths, onBrowseLibrary, onToggleCollection, onCreateCollectionForBook, onRead, readHref, onDownloadEpub, isCachedOffline, onSaveOffline, onRemoveOffline, onDeleteLocal, masterActions, onDownloadArchive, cloudConnected, cloudRepo, cloudSession, onReadChapter, onLoadChapters, onSaveTags, onSaveSummary, onSaveReview, onSetTrial, onBrowseTag, onBrowseAuthor, onMarkCompleted, error }: Props) {
+export default function BookDetails({ book, availableTags, cloudSettings, theme, onThemeChange, onBack, collections, membershipPaths, onBrowseLibrary, onToggleCollection, onCreateCollectionForBook, onRead, readHref, onDownloadEpub, isCachedOffline, onSaveOffline, onRemoveOffline, onDeleteLocal, masterActions, onDownloadArchive, cloudConnected, cloudRepo, cloudSession, onReadChapter, onLoadChapters, onSaveTags, onSaveSummary, onSaveReview, onSetTrial, onBrowseTag, onBrowseAuthor, onMarkCompleted, error }: Props) {
   const [masterNovelId, setMasterNovelId] = useState<string|null>(null);
   useEffect(()=>{setMasterNovelId(null);},[book.id]);
   const [tagInput, setTagInput] = useState('');
@@ -198,7 +199,7 @@ export default function BookDetails({ book, availableTags, theme, onThemeChange,
         </span>
       </a>
       <QuickNavigation collections={collections} onNavigate={onBrowseLibrary} />
-      <div className="details-top-controls"><ThemeSwitcher value={theme} onChange={onThemeChange} /></div>
+      <div className="details-top-controls">{cloudSettings}<ThemeSwitcher value={theme} onChange={onThemeChange} /></div>
     </header>
     <main className="details-layout">
       <div className={'details-hero details-hero-photographic' + (membershipPaths.length ? ' has-member-collections' : '')} style={novelHeroStyle(book.id)}>

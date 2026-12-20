@@ -354,6 +354,11 @@ try {
   const detailsUrl = base + '/novels/sync-regression-novel';
   await pageA.goto(detailsUrl, {waitUntil: 'domcontentloaded'});
   await pageA.getByRole('heading', {name: book.title, exact: true}).waitFor({timeout: 25000});
+  await pageA.getByRole('button',{name:/Cloud settings, connected/}).click();
+  await pageA.getByRole('heading',{name:'Cloud library settings'}).waitFor();
+  await pageA.getByRole('button',{name:'Refresh cloud',exact:true}).waitFor();
+  await pageA.keyboard.press('Escape');
+  await pageA.getByRole('heading',{name:'Cloud library settings'}).waitFor({state:'detached'});
   await pageA.getByRole('textbox', {name: 'New personal tag'}).fill('Cheats');
   await pageA.getByRole('button', {name: 'Add tag', exact: true}).click();
   await pageA.getByRole('button', {name: 'Review & save tags'}).click();
