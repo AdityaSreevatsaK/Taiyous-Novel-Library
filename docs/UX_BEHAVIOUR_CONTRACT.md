@@ -57,6 +57,7 @@ Source: `src/components/EditorialHome.tsx`, `src/lib/home-curation.ts`.
 - Provide a clear **View all N in progress** link or button, taking the user to the complete Currently Reading shelf, where all matching novels remain available. Do not truncate the underlying shelf or alter personal progress to limit Home.
 - Keep curated shelves and journal sections meaningful, using existing real collection/tag information and distinct previews. Limit the editorial featured shelf cards to the current intended count, not an ever-growing catalogue.
 - A new visit may vary covers and shelf previews, but randomisation must not shift items while the user interacts with controls or change persisted reading order/data.
+- Publish the floating gallery and its central featured title/actions as a single settled selection. Keep a fixed shortlist per visit, wait for three genuine decoded covers, all terminal outcomes, or a six-second deadline; show fewer genuine jackets (or the curated real-novel text fallback) when necessary. While resolving, show a neutral loading message rather than an unrelated novel or provisional actions. Late decodes must never replace the published slots; explicit hover/focus/tap previews remain supported.
 - Avoid excessive introductory text, misleading "0%" progress semantics, and oversized hover overlays on finished/ongoing books.
 
 ## 4. Library tiles, covers, sorting and ribbons

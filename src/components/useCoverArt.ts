@@ -12,8 +12,14 @@ const inFlight = new Map<string, Promise<Blob | null>>();
 // gateway fetches bounded; cache hits do not wait for a network slot.
 const downloadCover = createRequestLimiter(4);
 
-export function useCoverArt(book: LibraryBook, repo: string, session: CloudSession | null, enabled = true): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+export interface CoverArtState {
+  url: string | null;
+  settled: boolean;
+}
+
+/** A null URL alone cannot distinguish an outstanding fetch from a missing image. */
+export function useCoverArtState(book: LibraryBook, repo: string, session: CloudSession | null, enabled = true): CoverArtState {
+  const [art, setArt] = useState<CoverArtState>({ url: null, settled: false });
   const [connectionEpoch, setConnectionEpoch] = useState(0);
   useEffect(() => {
     const reconnect = () => setConnectionEpoch(value => value + 1);
@@ -23,7 +29,7 @@ export function useCoverArt(book: LibraryBook, repo: string, session: CloudSessi
   useEffect(() => {
     let active = true;
     let ownedUrl: string | null = null;
-    setUrl(null);
+    setArt({ url: null, settled: !book.coverPath || !enabled });
     if (!book.coverPath || !enabled) return () => { active = false; };
     const connection = !session ? 'anonymous' : session.via === 'oauth' ? 'oauth' : 'token';
     const key = [book.id, book.coverPath, repo, connection].join(':');
@@ -40,10 +46,11 @@ export function useCoverArt(book: LibraryBook, repo: string, session: CloudSessi
       inFlight.set(key, task);
     }
     void task.then(cover => {
-      if (!active || !cover) return;
-      ownedUrl = URL.createObjectURL(cover);
-      setUrl(ownedUrl);
+      if (!active) return;
+      if (cover) ownedUrl = URL.createObjectURL(cover);
+      setArt({ url: ownedUrl, settled: true });
     }).catch(() => {
+      if (active) setArt({ url: null, settled: true });
       // Keep a neutral unavailable-cover indicator, never invented jacket art.
     });
     return () => {
@@ -51,5 +58,9 @@ export function useCoverArt(book: LibraryBook, repo: string, session: CloudSessi
       if (ownedUrl) URL.revokeObjectURL(ownedUrl);
     };
   }, [book.id, book.coverPath, repo, session?.via, session?.accessToken, enabled, connectionEpoch]);
-  return url;
+  return art;
+}
+
+export function useCoverArt(book: LibraryBook, repo: string, session: CloudSession | null, enabled = true): string | null {
+  return useCoverArtState(book, repo, session, enabled).url;
 }

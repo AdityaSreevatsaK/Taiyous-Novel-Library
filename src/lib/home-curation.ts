@@ -62,6 +62,21 @@ export function selectHomeGalleryCovers(
   return gallery.slice(0, limit);
 }
 
+/** Publish the gallery only once per visit. A seeded shortlist gives variety;
+ * decoding order decides which candidates are ready, never the order of the
+ * published slots. Missing/slow covers cannot displace visible covers later. */
+export function settleHomeGallery(
+  previous: readonly string[] | null,
+  candidateIds: readonly string[],
+  outcomes: ReadonlyMap<string, boolean>,
+  deadlineReached: boolean,
+): readonly string[] | null {
+  if (previous !== null) return previous;
+  const ready = candidateIds.filter(id => outcomes.get(id) === true).slice(0, 3);
+  if (ready.length === 3 || deadlineReached || candidateIds.every(id => outcomes.has(id))) return ready;
+  return null;
+}
+
 /**
  * The homepage introduction must always describe a visible cover. The
  * middle of the three successfully decoded jackets is the default; a

@@ -8,7 +8,7 @@ import MasterControls from './MasterControls';
 import { useAppDialogs } from './AppDialogs';
 import { ratingSummary, ratingToneClass } from '../lib/ratings';
 import './top-navigation.css';
-import { useCoverArt } from './useCoverArt';
+import { useCoverArtState } from './useCoverArt';
 import { generatedCoverVariant } from '../lib/novel-hero';
 import SiteFooter from './SiteFooter';
 import {
@@ -138,14 +138,18 @@ export function Cover({ book, variant = 'normal', cloudRepo = '', cloudSession =
     watcher.observe(element);
     return () => watcher.disconnect();
   }, [book.id, book.coverPath, visible]);
-  const imageUrl = useCoverArt(book, cloudRepo, cloudSession, visible);
+  const { url: imageUrl, settled: artworkSettled } = useCoverArtState(book, cloudRepo, cloudSession, visible);
   const [failedImage, setFailedImage] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   useEffect(() => {
     setFailedImage(false);
     setImageLoaded(false);
-    onArtworkStateChange?.(book.id, false);
-  }, [book.id, book.coverPath, imageUrl, onArtworkStateChange]);
+  }, [book.id, book.coverPath, imageUrl]);
+  useEffect(() => {
+    // Initial null means loading, not failure. Only report terminal outcomes
+    // so the gallery can publish one stable set after the images decode.
+    if (visible && artworkSettled && !imageUrl) onArtworkStateChange?.(book.id, false);
+  }, [book.id, visible, artworkSettled, imageUrl, onArtworkStateChange]);
   const visibleImage = failedImage ? null : imageUrl;
   const hasRealArtwork = Boolean(visibleImage && imageLoaded);
   return (

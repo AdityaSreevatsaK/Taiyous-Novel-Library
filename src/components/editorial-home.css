@@ -617,3 +617,7 @@
 
 .theme-night .editorial-home{--journal-row-hover:#242424;--journal-row-stripe:#bbb}
 .theme-sage .editorial-home{--journal-row-hover:#d2e3ce;--journal-row-stripe:#42724e}
+
+/* Reserve the feature area while real jackets settle, without showing a
+   provisional title or actionable link to a different novel. */
+.editorial-featured-loading{min-height:174px;margin-bottom:24px}

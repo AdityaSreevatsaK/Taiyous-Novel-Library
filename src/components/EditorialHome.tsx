@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Bookmark, Feather, Sparkles } from 'lucide-react';
 import { bookTags, tagCounts } from '../lib/tags';
 import type { BookCollection } from '../lib/collections';
-import { selectHomeBooks, selectHomeGalleryCovers, selectHomeHeroCover, selectHomeShelves } from '../lib/home-curation';
+import { selectHomeBooks, selectHomeGalleryCovers, selectHomeHeroCover, selectHomeShelves, settleHomeGallery } from '../lib/home-curation';
 import { isFinished, isCurrentlyReading } from '../lib/reading-status';
 import { namedNovelUrl } from '../lib/routes';
 import { openNovelInCurrentTab, revealClippedLinkTitle } from '../lib/novel-links';
@@ -45,31 +45,48 @@ export default function EditorialHome({
     () => selectHomeBooks(books, heroSeed), [books, heroSeed]);
   const readingCount = useMemo(() =>
     books.filter(isCurrentlyReading).length, [books]);
-  // Gallery is different from the catalogue: show ONLY successfully decoded
-  // real book covers. A coverPath may be stale, so render a bounded shortlist
-  // of candidates and reveal only the first three whose images actually load.
-  const [loadedGalleryIds, setLoadedGalleryIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Freeze the random shortlist by immutable ID for this visit. Resolve real
+  // artwork first, then publish the gallery and its associated title together.
+  const [galleryCandidateIds] = useState(() =>
+    selectHomeGalleryCovers(books, undefined, heroSeed ^ 0x6c8e9cf5).map(book => book.id));
+  const [galleryOutcomes, setGalleryOutcomes] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const [galleryIds, setGalleryIds] = useState<readonly string[] | null>(
+    () => galleryCandidateIds.length ? null : []);
+  const [galleryDeadline, setGalleryDeadline] = useState(false);
+  useEffect(() => {
+    if (galleryIds !== null) return;
+    const timer = window.setTimeout(() => setGalleryDeadline(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [galleryIds]);
+  useEffect(() => {
+    setGalleryIds(previous => settleHomeGallery(previous, galleryCandidateIds, galleryOutcomes, galleryDeadline));
+  }, [galleryCandidateIds, galleryOutcomes, galleryDeadline]);
   // Hover/focus previews do not alter the catalogue or saved reading progress.
   // On touch devices, first tap previews and second tap follows the real link.
   const [hoveredGalleryId, setHoveredGalleryId] = useState<string | null>(null);
   const [tappedGalleryId, setTappedGalleryId] = useState<string | null>(null);
   const handleGalleryArtwork = useCallback((id: string, loaded: boolean) => {
-    setLoadedGalleryIds(previous => {
-      if (previous.has(id) === loaded) return previous;
-      const next = new Set(previous);
-      if (loaded) next.add(id);
-      else next.delete(id);
+    setGalleryOutcomes(previous => {
+      if (previous.get(id) === loaded) return previous;
+      const next = new Map(previous);
+      next.set(id, loaded);
       return next;
     });
   }, []);
-  const galleryCandidates = useMemo(
-    () => selectHomeGalleryCovers(books, undefined, heroSeed ^ 0x6c8e9cf5),
-    [books, heroSeed]);
-  const visibleGalleryBooks = galleryCandidates.filter(book => loadedGalleryIds.has(book.id))
-    .slice(0, 3);
+  const galleryCandidates = useMemo(() => {
+    const byId = new Map(books.map(book => [book.id, book]));
+    // Drop unselected probes after publication; never replace a published slot
+    // just because another image or metadata update arrived later.
+    return (galleryIds ?? galleryCandidateIds).flatMap(id => {
+      const book = byId.get(id);
+      return book ? [book] : [];
+    });
+  }, [books, galleryCandidateIds, galleryIds]);
+  const galleryReady = galleryIds !== null;
+  const visibleGalleryBooks = galleryReady ? galleryCandidates : [];
   const visibleGalleryIds = visibleGalleryBooks.map(book => book.id);
-  // Displayed text and BOTH CTAs always refer to the selected visible jacket.
-  // The old featured book is only a fallback until the first real cover loads.
+  // The separately curated featured book is a fallback only when no genuine
+  // cover was available before settlement, never a provisional visible title.
   // Randomise only this four-card discovery section, once per page visit.
   // Preserve the canonical shelves, catalogue order and all deep links.
   const [shelfSeed] = useState(() => (Math.floor(Math.random() * 0xffffffff) || 1));
@@ -91,6 +108,7 @@ export default function EditorialHome({
           <p className="editorial-kicker"><Sparkles size={14} /> TAIYOU'S PRIVATE LIBRARY <span>·</span> THE READER'S EDITION</p>
           <h1 id="editorial-grand-heading">Where worlds <em>unfold.</em></h1>
           <p className="editorial-grand-tagline">A home for extraordinary stories and all the places they take you.</p>
+          {galleryReady ? <>
           <div className="editorial-featured-book" id="editorial-featured-book-details" aria-live="polite" aria-atomic="true">
             <span className="editorial-eyebrow">{featuredReading ? 'YOUR NEXT CHAPTER'
               : featuredFinished ? 'REDISCOVER A STORY' : 'DISCOVER A STORY'}</span>
@@ -109,8 +127,12 @@ export default function EditorialHome({
               Explore this novel <ArrowRight size={15} />
             </a>
           </div>
+          </> : <div className="editorial-featured-book editorial-featured-loading" role="status">
+            <span className="editorial-eyebrow">CHOOSING FEATURED NOVELS</span>
+            <p>Preparing your featured stories…</p>
+          </div>}
         </div>
-        <div className={`editorial-grand-gallery editorial-gallery-count-${visibleGalleryIds.length}`} aria-label="Featured books">
+        <div className={`editorial-grand-gallery editorial-gallery-count-${visibleGalleryIds.length}`} aria-label="Featured books" aria-busy={!galleryReady}>
           <div className="editorial-art-halo" aria-hidden="true" />
           {galleryCandidates.map(book => {
             const index = visibleGalleryIds.indexOf(book.id);
