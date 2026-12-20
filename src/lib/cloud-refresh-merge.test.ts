@@ -104,6 +104,32 @@ describe('cloud refresh cannot clobber live reading and annotations', () => {
     expect(result[0].pendingReviewSync).toBe(true);
   });
 
+  it('clears acknowledged pending edits when the exact cloud revision is already present', () => {
+    const initial = {...book, progressCloudRevision: 'a'.repeat(64),
+      reviewCloudRevision: 'b'.repeat(64), pendingProgressSync:true, pendingReviewSync:true,
+      personalTags:['Second Chance'], progressUpdatedAt:1000, personalReviewUpdatedAt:1000};
+    const confirmed = {...initial, pendingProgressSync:false, pendingReviewSync:false,
+      progressUpdatedAt:900, personalReviewUpdatedAt:900};
+    const [result] = reconcileCompletedCloudRefresh([initial],[confirmed],[initial]);
+    expect(result).toMatchObject({pendingProgressSync:false,pendingReviewSync:false,
+      progressCloudRevision:initial.progressCloudRevision,reviewCloudRevision:initial.reviewCloudRevision,
+      personalTags:['Second Chance'],progressUpdatedAt:900,personalReviewUpdatedAt:900});
+  });
+  it('preserves new pending edits during same-revision acknowledgement', () => {
+    const initial = {...book, progressCloudRevision:'a'.repeat(64),reviewCloudRevision:'b'.repeat(64),
+      pendingProgressSync:true,pendingReviewSync:true};
+    const confirmed = {...initial,pendingProgressSync:false,pendingReviewSync:false};
+    const live = {...initial,progress:30,progressUpdatedAt:101,
+      personalTags:['New tag'],personalReviewUpdatedAt:101};
+    const [result] = reconcileCompletedCloudRefresh([initial],[confirmed],[live]);
+    expect(result).toMatchObject({progress:30,pendingProgressSync:true,pendingReviewSync:true,personalTags:['New tag']});
+  });
+  it('retains pending edits when a refresh fails to acknowledge them', () => {
+    const initial = {...book,progressCloudRevision:'a'.repeat(64),reviewCloudRevision:'b'.repeat(64),
+      pendingProgressSync:true,pendingReviewSync:true};
+    const [result] = reconcileCompletedCloudRefresh([initial],[initial],[initial]);
+    expect(result).toMatchObject({pendingProgressSync:true,pendingReviewSync:true});
+  });
   it('does not resurrect deleted books or discard a new local import', () => {
     const newBook: LibraryBook = { ...book, id: addedId, title: 'New offline import', cloud: false };
     const results = reconcileCompletedCloudRefresh([book], [book], [newBook]);
