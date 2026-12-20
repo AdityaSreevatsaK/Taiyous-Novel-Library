@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectHomeBooks, selectHomeGalleryCovers, selectHomeHeroCover, selectHomeShelves } from '../src/lib/home-curation';
+import { selectHomeBooks, selectHomeGalleryCovers, selectHomeHeroCover, selectHomeShelves, settleHomeGallery } from '../src/lib/home-curation';
 import type { LibraryBook } from '../src/types';
 
 const book = (n: number, extra: Partial<LibraryBook> = {}): LibraryBook => ({
@@ -114,6 +114,36 @@ describe('curated private library homepage', () => {
     expect(selectHomeHeroCover(covers.slice(0, 2))).toBe(covers[1]);
     expect(selectHomeHeroCover([covers[0], covers[2]], covers[1].id)).toBe(covers[2]);
     expect(selectHomeHeroCover(covers)).toBe(covers[1]);
+  });
+
+  it('publishes no provisional title or slots and never replaces a settled gallery on late decodes', () => {
+    const candidates = ['a', 'b', 'c', 'd', 'e'];
+    const outcomes = new Map<string, boolean>([['d', true], ['e', true]]);
+    expect(settleHomeGallery(null, candidates, outcomes, false)).toBeNull();
+    outcomes.set('b', true);
+    const published = settleHomeGallery(null, candidates, outcomes, false);
+    expect(published).toEqual(['b', 'd', 'e']);
+    outcomes.set('a', true);
+    outcomes.set('c', true);
+    expect(settleHomeGallery(published, candidates, outcomes, true)).toBe(published);
+    expect(settleHomeGallery(published, [...candidates].reverse(), outcomes, false)).toBe(published);
+  });
+
+  it('settles partial and empty galleries on terminal failures or deadline without later substitution', () => {
+    const candidates = ['a', 'b', 'c'];
+    const outcomes = new Map<string, boolean>([['b', true], ['a', false]]);
+    expect(settleHomeGallery(null, candidates, outcomes, false)).toBeNull();
+    const partial = settleHomeGallery(null, candidates, outcomes, true);
+    expect(partial).toEqual(['b']);
+    outcomes.set('c', false);
+    expect(settleHomeGallery(null, candidates, outcomes, false)).toEqual(['b']);
+    outcomes.set('a', true);
+    outcomes.set('c', true);
+    expect(settleHomeGallery(partial, candidates, outcomes, false)).toBe(partial);
+    const empty = settleHomeGallery(null, ['a'], new Map([['a', false]]), false);
+    expect(empty).toEqual([]);
+    expect(settleHomeGallery(empty, ['a'], new Map([['a', true]]), false)).toBe(empty);
+    expect(settleHomeGallery(null, [], new Map(), false)).toEqual([]);
   });
 
   it('handles empty and one-novel libraries gracefully', () => {

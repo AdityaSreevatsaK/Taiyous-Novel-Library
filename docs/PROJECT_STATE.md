@@ -122,3 +122,7 @@ First candidate CI [49271919917](https://github.com/AdityaSreevatsaK/Taiyous-Nov
 ## 14 December 2026: direct sign-in entry candidate
 
 Owner requested Anime Library-style direct sign-in instead of the unauthenticated Novel Library dashboard. Production-only entry guard checks authenticated session, automatically initiates OAuth on HTTP 401 with per-tab loop guard, and shows a minimal recovery screen on failure/sign-out. Existing backend permission checks, private data, offline stores and local/synthetic preview remain unchanged. Candidate tests use synthetic responses at intercepted production origin; actual HF owner acceptance pending. Prior personal-state fix PR #164 merged; master deployment and actual data recovery still pending at candidate creation.
+
+## Home gallery stability (20 December 2026 candidate)
+
+The owner recording showed a provisional featured title followed by two different titles as image decodes completed. `EditorialHome` previously filtered the entire shortlist by loaded IDs on each render and took the first three, displacing visible jackets. The candidate settles a fixed visit shortlist once, reveals matching title/actions together, and bounds missing-image waiting to six seconds. No changes to catalogue, progress, private storage or OAuth. Unit regression coverage added; CI, publication and owner device acceptance pending. Base: `137cd77b3e948bf8afc051dbf8a873b49d245b34` (PR #169 merged).

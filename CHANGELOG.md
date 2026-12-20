@@ -90,3 +90,5 @@ These entries describe historical candidates, not current Cloudflare production 
 Corrected cross-repository visibility guidance and recorded exact-commit publication evidence in [Project State](docs/PROJECT_STATE.md).
 
 - Bound legacy personal writes to the target sidecar, preserve existing atomic index semantics, avoid redundant identical commits, improve safe sync diagnostics and alphabetise tag navigation.
+
+- Prevent Home hero cover/title changes caused by out-of-order image decoding; reveal a stable per-visit gallery and matching actions only after settlement.
