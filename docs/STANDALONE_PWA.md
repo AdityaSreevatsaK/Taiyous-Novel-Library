@@ -1,13 +1,13 @@
 # Standalone Cloudflare PWA — production operations
 
-Taiyou's Personal Library runs as a public static **app shell** on Cloudflare Pages and uses the **private** Hugging Face Dataset `AdityaSreevatsaK/Taiyous-Novels` for novels and selected synced personal metadata.
+Taiyou's Novel Library runs as a public static **app shell** on Cloudflare Pages and uses the **private** Hugging Face Dataset `AdityaSreevatsaK/Taiyous-Novels` for novels and selected synced personal metadata.
 
-## Current configuration (19 November 2026)
+## Current configuration (reconciled 20 December 2026)
 
 - **Permanent application URL:** https://taiyous-novel-library.pages.dev
 - **Cloudflare Pages project:** `taiyous-novel-library`
 - **Cloudflare production branch:** `master`. Updated from `main` through the Pages API; production build published successfully on 10 November 2026.
-- **GitHub source:** `AdityaSreevatsaK/Taiyous-Novel-Library`, single active branch `master`; former GitHub `dev` branch deleted.
+- **GitHub source:** `AdityaSreevatsaK/Taiyous-Novel-Library`, production source branch `master`; former GitHub `dev` branch deleted. Other feature/design branches are not production.
 - **Automatic deployment after merge:** [Auto deploy verified master](../.github/workflows/auto-deploy-verified-master.yml) runs when a push-based Verify workflow on `master` succeeds, checks the same commit's CodeQL result and that the commit is still current, then dispatches [Deploy Application](../.github/workflows/deploy-standalone.yml) with Publish enabled. Manual dispatch remains a fallback.
 - **GitHub environment:** `standalone-staging` is an inherited environment *name* retaining the Cloudflare secrets. It still deploys production from `master`.
 - **CI:** `.github/workflows/verify.yml` validates pushes to master; standalone publishing additionally verifies types, tests, dependency audit, package privacy and synthetic EPUB offline browser cold-start before uploading.
@@ -41,9 +41,11 @@ Any person who can access an already-unlocked local browser profile may read its
 
 - First-time private Dataset connection and novel downloads require internet access and Hugging Face sign-in, or the legacy manual dataset token.
 - Cloud sync of some personal metadata requires a connected session. Personal tags and custom summaries sync for hosted novels through revisioned private notes; display preferences remain device-local.
-- Concurrent edits on different devices use timestamp reconciliation, not transactional conflict resolution.
+- Concurrent edits use revision-checked v1 CAS and explicit conflict resolution; see [architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md).
 - Bulk offline caching currently lacks cancellation and robust storage quota handling.
 
 ## Production target preflight and missing project recovery
 
-The migration candidate targets `taiyous-novel-library` with exact hostname `taiyous-novel-library.pages.dev` and production branch `master`. Retry 49012199246 attempt 2 returned HTTP 404 for the old project and an identity mismatch for the new project. Owner confirmed updating GitHub environment `standalone-staging` variable `CF_PAGES_PROJECT` to `taiyous-novel-library` on 13 December. Before upload, the authenticated preflight must confirm the exact hostname and master production branch and the presence of encrypted `HF_OAUTH_SESSION_KEY` and `TAIYOU_OWNER_PASSPHRASE` in production metadata. Never print secret values or provider responses. Presence/type is not proof of valid secret contents; real sign-in and protected owner access remain separate acceptance checks. A guarded source merge may precede this read-only preflight because any mismatch blocks publication. Retain existing CF credentials. Preflight identifies mismatch fields and rejects unexpected identities without uploading. Keep GitHub Actions as guarded publisher; avoid independent Git-triggered releases bypassing CI. Verify OAuth metadata, anonymous API denial, real sign-in and device-local storage. Browser storage does not follow a hostname change; preserve old data.
+The completed 13 December hostname migration targets `taiyous-novel-library` with exact hostname `taiyous-novel-library.pages.dev` and production branch `master`. Retry 49012199246 attempt 2 returned HTTP 404 for the old project and an identity mismatch for the new project. Owner confirmed updating GitHub environment `standalone-staging` variable `CF_PAGES_PROJECT` to `taiyous-novel-library` on 13 December. Before upload, the authenticated preflight must confirm the exact hostname and master production branch and the presence of encrypted `HF_OAUTH_SESSION_KEY` and `TAIYOU_OWNER_PASSPHRASE` in production metadata. Never print secret values or provider responses. Presence/type is not proof of valid secret contents; real sign-in and protected owner access remain separate acceptance checks. A guarded source merge may precede this read-only preflight because any mismatch blocks publication. Retain existing CF credentials. Preflight identifies mismatch fields and rejects unexpected identities without uploading. Keep GitHub Actions as guarded publisher; avoid independent Git-triggered releases bypassing CI. Verify OAuth metadata, anonymous API denial, real sign-in and device-local storage. Browser storage does not follow a hostname change; preserve old data.
+
+The old `taiyous-personal-library.pages.dev` production origin is also retired. Owner confirmed new project and retirement of the legacy project; 13 December deployment [49015779381](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49015779381) attempt 3 passed. The 20 December audited deployment is in [Project State](PROJECT_STATE.md). Recheck live target before releases. Secret metadata is not secret validity.

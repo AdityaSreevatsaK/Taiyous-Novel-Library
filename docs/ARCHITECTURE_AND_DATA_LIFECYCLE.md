@@ -1,6 +1,6 @@
 # Architecture and Data Lifecycle
 
-Last reconciled: 21 November 2026. Current code and tests are authoritative for schemas and behaviour.
+Last reconciled: 20 December 2026 against the audited base in [Project State](PROJECT_STATE.md). Current code and tests are authoritative for schemas and behaviour.
 
 ## System topology
 
@@ -65,18 +65,27 @@ The browser's existing flat LibraryBook record is a compatibility view composed 
 5. Owner mode is separate privileged authorisation for sensitive whole-novel/collection operations.
 6. Progress, reviews and collections use personal-state API. Device-local preferences and personal metadata have separate persistence rules; inspect current state layer before promising synchronisation.
 
-## Personal state after PR #110
+## Active personal-state protocol (v1)
 
-Personal tags and custom synopsis overrides extend the existing version-1 review record with optional fields. Older cached clients' omitted fields are preserved by the CAS gateway. On first sync, legacy device-only tags are merged without truncation; different non-empty summaries or over-limit tag unions require an explicit conflict decision. No catalogue or EPUB migration is required.
+#110 established revision-safe personal state. #164, #167–169 and #171 supersede original bootstrap/refresh behaviour. Validated v1 sidecars and, when present, `data/personal/state.json` remain authoritative. Index limit 8 MiB; legacy snapshot ceiling 950 records; collection document limit 640 KiB, 500 collections, 5,000 members per collection. Check actual constants before changing.
 
-Merged to master on 21 November 2026 (d774b9121999c15d233b144e522fee5959305cd1):
-- GET /api/library?action=personal-bulk returns a validated compact index of existing progress, reviews and collections in one request.
-- If the index is absent, GET enumerates legacy v1 sidecars at an immutable HF revision and returns the validated snapshot without a write. The browser never requires a bootstrap POST to read it. A real revision-checked PATCH materialises the index and updates the affected sidecar atomically. Existing sidecars are retained, but are not immutable historical backups. Keep an independently restorable backup for recovery. Failed automatic refreshes pause until explicit retry or a new login/page session; automatic OAuth rediscovery on reconnect preserves the pause and warning. Transient GETs have three attempts per cycle.
-- Selective PATCH updates a document and aggregate index with a revision-bound parent commit. Stale competing updates are rejected with conflict information for explicit resolution.
-- Normal refresh avoids per-novel probes for absent records. Individual reads remain for deliberate reconciliation paths.
-- Client wall-clock timestamps are not concurrency authority. A fresh checked remote revision takes priority over stale local timestamps while genuinely concurrent edits remain resolvable.
+### Read path
 
-The isolated integration used a disposable private dataset and two authenticated browser contexts against shipping Pages Functions running locally over HTTPS. It covered offline edits, reconnect, competing revisions, explicit approval and recovery. It did not run interactive Hugging Face consent/PKCE redirect.
+- OAuth-gated GET `/api/library?action=personal-bulk&mode=bounded-v1` verifies private dataset revision and pinned index. Valid index: one request. Unreadable/malformed index fails closed, not a reason for legacy fallback.
+- Absent index: enumerate actual existing allowlisted paths at immutable revision (follow tree pagination); return inventory/revision/batch size. Client reads at most ten paths per request, two concurrent browser batches, with no speculative missing-ID probes.
+- Each batch checks current dataset revision; 409 revision race restarts complete snapshot once. Validate exact keys, revisions, count, aggregate bytes and complete coverage before reconciliation. Partial data never implies deletion. At most two transient attempts per read.
+- Old clients retain historical unbounded GET/POST compatibility. New clients never require bootstrap POST for reads; legacy full scan can exceed Worker budgets.
+
+### Write path
+
+- `action=personal` GET reads validated record at current immutable revision. PATCH uses observed content revision and parent commit CAS. New clients send `selectiveLegacy: true`: absent index permits target-only sidecar update, with inventory capacity check on creation. Existing index requires atomic sidecar/index update; never materialise a partial index.
+- Review field-domain revisions merge disjoint rating, comments, tags, summary and shelf edits. Same-field conflicts need explicit choice; unknown baseline/new record/older client uses conservative whole-document CAS.
+- Confirm ambiguous writes by fresh pinned read-back. Exact identical content avoids duplicate commit; #168 preserves verified same-revision acknowledgements while retaining newer local edits. Wall-clock timestamps are not overwrite authority.
+- Catalogue loads independently; reconcile complete personal snapshot sequentially to avoid self-induced CAS contention. Preserve local pending edits/conflicts until confirmed. Failure pauses auto-refresh even across automatic OAuth rediscovery; explicit refresh/new session may retry. Distinguish catalogue success from personal-state failure. Allowlisted read stage/reason and write phase/status diagnostics must not reveal private values, paths or credentials.
+
+### Scope
+
+Progress/CFI, completion, rating/comments, Trying state, personal tags, synopsis overrides and collections sync for hosted books; preferences (including dialogue overrides), usage and explicit offline downloads stay local. Preserve old omitted review fields and immutable IDs. Sidecars, index and browser metadata are not independent backups. See [Project State](PROJECT_STATE.md) for exact evidence; isolated real HF/two-browser acceptance does not prove owner production account or interactive consent.
 
 ## Security and recovery
 
@@ -113,19 +122,6 @@ The authenticated `personal-v2-preview` GET route can inspect an explicitly stag
 
 `personal-v2-write.ts` validates a manifest, reads only the selected domain/hash bucket (up to 16 shards and 8 MiB), checks whole-record or independent review-domain revisions, and emits the affected shards, original sidecar and revised manifest for one atomic provider commit. Unrelated descriptors remain unchanged; unreferenced old bucket pages are not deleted. `scripts/personal-v2-disposable-write.ts` checks the staged dataset SHA, verifies the original sidecar revision, commits the update and reads back all written bytes. A small existing v1 aggregate is maintained in the same transaction; a large index without v1 is not forced to create one. The adapter is restricted to disposable datasets and is not exposed to production. Tests cover 5,000 books/10,000 records, selective reads, disjoint fields, stale revisions, new records and corruption. Production activation, v2 browser consumption, and larger skewed-bucket handling remain outstanding.
 
-## Current implementation boundaries (6 December)
+## Current implementation boundaries
 
-`src/lib/collection-edits.ts` owns deterministic collection mutations; `src/lib/catalogue-page.ts` owns bounded pagination and history-state validation. `NovelMasterDialog.tsx` and `NovelMasterEditor.tsx` share per-record protected UI; privileged catalogue operations and ordinary revisioned personal writes remain distinct server contracts. `src/lib/progress-admin.ts` and reading-status implement explicit completedAt=0 reversal; preserve position and revision. `src/lib/dialogue.ts` and dialogue-rendering implement balanced quotation recognition and reversible source/rendered CFI mapping. `functions/_lib/request-body.ts` bounds streamed JSON; logout revocation uses manual redirect handling. Hosted delete uses a single revision-bound commit including v1 index removal. See [security](ECOSYSTEM_SECURITY.md) and [UX](UX_BEHAVIOUR_CONTRACT.md).
-
-The older staged review-domain section is historical: field-level v1 PATCH is now active (PR #127/#130 and #141); v2 remains staged/read-only preview for production, with disposable-only writes. Type separation (#146) does not imply physical IndexedDB migration. See [project state](PROJECT_STATE.md).
-
-### 20 December 2026: personal sync incident candidate
-Bulk refresh uses the already loaded snapshot sequentially for personal record reconciliation to avoid simultaneous index CAS writes from one refresh. No new per-novel reads or blind write retries. Group failure counts by safe reason (allowlisted HF code/phase/status or fixed validation category), retaining pending records and the existing retry pause. The production cause of the owner's missing Second Chance tag and reading-progress failures is not yet verified; one confirmed visibility defect was the combined 50-tag display cap. Remove that cap without changing persisted tag limits. Shared cloud settings on novel details and dashboard. Candidate CI pending; no production personal-data access.
-
-A successfully adopted private record can acknowledge an unchanged cloud revision (e.g. an earlier write was committed but acknowledgement was interrupted). The completed-refresh merge must not reinstate a pending flag solely because the local edit timestamp equals or exceeds the confirmed remote timestamp. Only a verified revision with an explicit cleared flag qualifies; actual newer local edits and unconfirmed records remain pending. Regression tests cover both domains and concurrent edits.
-
-### Bounded legacy personal writes (20 December 2026)
-New clients send `selectiveLegacy: true`. A pinned absent index permits only a target sidecar CAS, with a pinned directory capacity check for creation, not a full scan or partial index materialisation. An existing index always requires an atomic sidecar+index commit. A concurrent index creation changes the parent and forces re-evaluation; malformed existing indexes still fail closed. Exact already-confirmed content avoids another commit. Individual GET and ambiguous-write confirmation read only the requested record when no index exists. Legacy bulk GET remains a complete validated snapshot; old clients retain existing bootstrap compatibility. This addresses a concrete request-amplification defect and reduces a plausible Cloudflare free-tier subrequest exhaustion failure, not a verified live account root cause. CI and private-session acceptance pending.
-
-### Bounded legacy snapshot reads (20 December 2026 candidate)
-Indexed personal state retains its one-request fast path. The bounded-v1 GET protocol returns only an immutable inventory when the index is absent, then reads at most ten allowlisted existing paths per invocation (two browser batches concurrently). Each batch checks the current private dataset revision; changed revision restarts the snapshot once. Validate exact inventory coverage, revisions and aggregate limits before reconciliation. No bootstrap writes or per-novel speculative reads. Legacy full GET/POST remains for old clients; malformed indexes fail closed. Safe stage/reason codes expose neither paths nor contents.
+V1 field-level PATCH active; v2 staged/read-only preview in production with disposable-only writes. Type separation (#146) is not physical storage migration. See [Operations](OPERATIONS_DECISIONS_AND_BACKLOG.md) and [Project State](PROJECT_STATE.md) for incident and release evidence. Historical notes remain in Git.

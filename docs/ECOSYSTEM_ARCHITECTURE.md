@@ -30,17 +30,17 @@ Do not copy this entire architecture into other media applications without separ
 The owner chose five repositories:
 1. Shared Core + optional Personal Hub, `Taiyous-Shared-Core`.
 2. **This Novel Library**: remain independent, production-first.
-3. Manga: future image/chapter reader.
-4. Anime: future seasons/episodes tracker.
-5. Movies & TV: future film/TV tracking in one app.
+3. Manga: independent image/chapter library.
+4. Anime: independent seasons/episodes library.
+5. Movies & TV: independent film/TV library. Verify implementation/availability in their own repositories; this guide is not their status authority.
 
-The Hub will link to known live app URLs, not host each app or own their private data. All media apps must continue to function if the hub or Shared Core repository is inaccessible. Shared packages are build-time only after versioned opt-in.
+The Hub links to known app URLs, not host each app or own their private data. All media apps must continue to function if the hub or Shared Core repository is inaccessible. Shared packages are build-time only after versioned opt-in.
 
 ## Migration discipline
 No mass 'move all common utilities' refactor. Begin with stateless UI tokens/components that have two genuine consumers, propose a minimal API, test a staged import in a NON-production consumer first, then consider Novel adoption on a short-lived PR. Preserve old behaviour and lockfile with easy rollback.
 
 ## Known technical debt
-Some older docs and `PROJECT_HANDOVER.md` describe retired Hugging Face Spaces and former branch patterns; treat them as history. There are numerous single-purpose historical deployment workflows in `.github/workflows`; do not copy them into new repos or delete them without an audit. Closed, unmerged PR #57 proposed revision-aware personal sync; reassess its proposals rather than assuming they shipped.
+Some older docs and `PROJECT_HANDOVER.md` describe retired Hugging Face Spaces and former branch patterns; treat them as history. Some historical workflows were retired; inspect current `.github/workflows` and history before copying or removing workflows. Closed, unmerged PR #57 proposed revision-aware personal sync; reassess its proposals rather than assuming they shipped.
 
 ## Decision boundary
 The novel data contract, OAuth cookie scope, owner mode, chapter progress and local offline semantics are Novel Library-owned. Cross-media media identity and personal rating interfaces in Shared Core are experimental and MUST NOT override live novel schemas without an ADR and migration validation.

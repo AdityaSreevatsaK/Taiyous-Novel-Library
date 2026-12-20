@@ -146,7 +146,7 @@ A GitHub Actions deploy success does not bypass Cloudflare Zero Trust.
 
 **Cloudflare settings fix:** Open the Cloudflare dashboard -> **Zero Trust** ->
 **Access controls** -> **Applications**. Find the Access application whose
-public hostname covers `taiyous-personal-library.pages.dev`. Remove that
+public hostname covers `taiyous-novel-library.pages.dev`. Remove that
 specific production hostname from Access protection, or delete the relevant
 Access application if it exists only for that hostname. Do **not** remove
 protection from preview deployment hostnames unless desired. This is a

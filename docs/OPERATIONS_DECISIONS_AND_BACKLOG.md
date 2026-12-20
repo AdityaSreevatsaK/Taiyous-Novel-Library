@@ -1,6 +1,6 @@
 # Operations, Decisions and Backlog
 
-Last reconciled: 29 November 2026, against base master commit 122b597873609ea5c2f0bf299bff2ee800616107. Recheck subsequent CI and deployment for the latest SHA. Recheck live issues, workflows and code before acting; this is not live telemetry.
+Last reconciled: 20 December 2026. See [Project State](PROJECT_STATE.md) for audited SHA, release evidence, capability classifications and prioritised roadmap. This guide contains procedures and incident history, not live telemetry.
 
 ## Operational invariants
 
@@ -24,19 +24,7 @@ Last reconciled: 29 November 2026, against base master commit 122b597873609ea5c2
 
 ## Current implementation state
 
-| Area | State | Evidence / boundary |
-| --- | --- | --- |
-| Novel catalogue, EPUB import/read, metadata and covers | Implemented | Current source and regression suite; private HF data not audited here |
-| PWA/offline shell and local EPUB cache | Implemented | Verify browser/offline checks; device quota varies |
-| OAuth gateway and owner-only operations | Implemented | Pages Functions and gateway tests; interactive provider consent redirect not covered by isolated two-browser test |
-| Bulk personal-state GET | Implemented | PR #110 merged; one bulk snapshot replaces speculative per-ID GETs |
-| Legacy sidecar bootstrap | Implemented | Revision-bound, non-destructive index; old sidecars retained |
-| Revision-safe PATCH and conflict handling | Implemented | PR #110 merged; disposable HF two-browser acceptance passed |
-| Real Hugging Face hosted OAuth consent/PKCE E2E | Owner-reported pass | Owner confirmed 29 November 2026 Incognito HF sign-in and private novel reading; isolated mock-provider browser/PKCE suite remains distinct |
-| Sync of every local preference | Not implemented by this change | Verify current code; do not promise universal sync |
-| Real-device mobile acceptance | Unverified | Synthetic viewports are not physical-device acceptance |
-| Dataset-wide independent backup and local restore drill | Local read-only capture and synthetic integrity checks delivered in this workstream; live production backup remains unverified | Independent encrypted production archive and verified restore drill required before destructive migration/deletion |
-| Historical HF Spaces/staging docs | Deprecated | Retain as history only |
+The canonical inventory is [Project State](PROJECT_STATE.md). See [architecture](ARCHITECTURE_AND_DATA_LIFECYCLE.md) for active v1 protocol and staged v2 boundaries; avoid copying time-sensitive tables here.
 
 ## PR #110 and Issue #34 outcome
 
@@ -139,11 +127,7 @@ Before any destructive request, identify its exact scope: local cached EPUB, one
 
 ## Backlog and follow-up
 
-1. Completed by owner report, 29 November: Incognito HF sign-in and private novel access. Repeat only if real-provider login regresses.
-2. High: owner-device acceptance for mobile layout, offline launch and real reading/storage behaviour; use [manual acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md).
-3. High: independently encrypt, capture and verify a real private HF production dataset backup, then perform the local restore drill. Synthetic CI and utility implementation are already delivered.
-4. Medium: historical synthetic checks exercised 840 progress/review records; later bounded catalogue and staged v2 tests exercise 5,000 books and browser offline continuity; see [acceptance matrix](SCALE_MOBILE_RECOVERY_ACCEPTANCE_2026-11-29.md). Reassess local-only preference/metadata sync only if requested.
-5. Low: continue reconciling stale historical documentation. Recheck open issues and current code before claiming an item remains open.
+Use [Project State](PROJECT_STATE.md#roadmap-and-open-gates) and [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128) for priorities, findings and closure evidence. Immediate focus is actual owner sync and recovery; independently verified backup and physical-device acceptance remain important. Do not revive resolved issues or activate staged v2 merely to conceal a failure.
 
 ## Troubleshooting
 
@@ -165,7 +149,7 @@ The shipping v1 gateway explicitly disables the Hub SDK Xet and web-worker paths
 
 See [Project State](PROJECT_STATE.md) for exact deployed security #154 evidence, [Changelog](../CHANGELOG.md) for delivered features and [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128) for live closure criteria. Security backlog remains: durable rate limiting, replay registry, sensitive personal mutation policy, legacy token removal, historical secret scan and verified dashboard protections. Independent production backup and owner-device acceptance remain separate. On sign-out, cookies clear even if provider revocation is unconfirmed; cached EPUBs intentionally remain. Malformed personal-state index blocks hosted deletion. Do not test destructive operations against production.
 
-Smart Reader #150 is a draft, not production; long-chapter mobile-simulated p99 still exceeds budget. Follow [validation](SMART_READER_VALIDATION.md), reconcile master and obtain explicit owner post-benchmark approval before merge.
+Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) merged on 14 December 2026 at `c40263fcc5cdff8285ae923454f32b61ef8393d6` with explicit owner approval. Quotation-only remains the default; disabled, structural and smart contextual detection are opt-in, with local per-novel overrides. Local rules only, no external AI service. Representative real-novel accuracy and physical-device latency remain unverified. See [Smart Reader validation](SMART_READER_VALIDATION.md).
 
 ### 20 December 2026: sync incident follow-up
 PR #167 deployed at `bedfa0a3` ([50593108585](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50593108585)). The previous disposable HF workflow [49273335060](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/49273335060), attempt 2, passed real migration/PATCH, two-browser recovery and large-index writes on predecessor `b1a9dfbe`; this is not production OAuth acceptance. Code review found same-revision successful acknowledgement could be overwritten by the unchanged local pending flags during completed-refresh reconciliation. Fix retains explicit verified acknowledgements while protecting live edits. Actual production write failure code/phase and missing-tag presence are still unknown. Obtain current private browser diagnostics without sharing tokens, raw records or credentials; do not perform a blind restore, reset or storage deletion.
@@ -175,3 +159,7 @@ Owner screenshot: 361 hosted novels, zero pending notes/tags, four pending readi
 
 ### 20 December 2026: bulk read 502
 Owner screenshot now reports Cannot read bulk personal state (502), distinct from commit-stage failure. Full legacy enumeration plus every sidecar in one Worker remains a concrete request-budget defect. New bounded read candidate eliminates that full scan per invocation; actual private dataset mode and exact live failure remain unverified. Indexed validation errors must not fall back to partial data. Catalogue success no longer labelled as a total library outage when personal sync fails.
+
+### 20 December 2026: release reconciliation and continued troubleshooting
+
+#169–171 deployed; see [Project State](PROJECT_STATE.md). The owner observed catalogue success (778 ms), three bulk 502s (~9 s) and the old protocol's generic response before #171. The bounded protocol fixes a concrete unbounded-request design; actual owner failure mode and latency remain unverified. Browser CI initially failed because the old three-attempt assertion conflicted with the new two-attempt contract; the corrected fixture exercises bounded manifest/batch GETs, failure pause and local preservation. Never weaken checks for a green run. After publication, inspect current Network request mode and safe stage/reason, catalogue time, batch counts/timing and pending writes. If the client still calls the unqualified endpoint, check asset/service-worker version and reload without clearing site data. Index validation failure: preserve data, investigate read-only and do not fall back to partial data. Provider 502 alone is not proof of subrequest exhaustion. Never request tokens or unredacted private records.

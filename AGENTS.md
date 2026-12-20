@@ -2,19 +2,19 @@
 
 These rules apply only to this repository, the production EPUB/novel library. They do not authorise changes to Manga, Shared Core, Anime, Movies & TV, or Storage Controller repositories.
 
-## Mandatory dynamic project-state preflight
+## Mandatory dynamic project-state preflight (EVERY substantial task)
 
-Before every substantial task, inspect the live repository. Historical notes, previous assistant messages, old PR descriptions and this file are not live telemetry.
+Before implementation, investigation, review or documentation, establish live evidence. This file, old PRs, prior agent claims and dated status snapshots are not live telemetry.
 
-1. Confirm repository identity, default branch, current master SHA, working-tree status in any local checkout, and whether uncommitted/untracked changes exist. Never overwrite user work.
-2. Inspect recent commits and changed paths, open PRs, relevant issues, branch heads, and latest Verify, CodeQL, auto-deploy and Deploy Application workflow runs. Check conclusions and exact SHAs, not just run names.
-3. Read this file and README, then relevant maintained docs in docs/. Core references: AI Agent Playbook, Architecture and Data Lifecycle, UX Behaviour Contract, Testing and Release Runbook, Operations/Decisions/Backlog.
-4. Inspect actual implementation, imports/call sites, tests, configuration, workflows and deployment settings governing the requested behaviour. Do not infer implementation from filenames or docs alone.
-5. Classify relevant features as Implemented, Partially implemented, Planned, Deprecated/historical, or Unknown/unverified. Cite current code/tests or dated workflow evidence.
-6. Compare current production deployment with current branch. A merged commit is not proof of deployment; a successful deployment is not proof of manual OAuth/device acceptance.
-7. Only then make changes. Update relevant docs in the same PR. Record evidence and uncertainty, not assumptions.
+1. Identify the exact repo, user scope and risk class. Read this file, README, Project State, Architecture, UX, Testing/Release, Operations and applicable topic contracts.
+2. Establish live Git state: identity/visibility, default branch, remote master, current branch and HEAD. In local checkouts run `git status --short --branch`, `git remote -v`, `git fetch --prune`, `git rev-parse HEAD origin/master`, `git log --oneline -15`, and inspect staged/unstaged diffs. Preserve user changes. Connector-only sessions must inspect repository/ref/commit/PR data and explicitly state no local working tree was inspected.
+3. Inspect recent commits and changed paths, open PRs/issues (including #128), branch heads and overlapping work; reuse appropriate active PRs. Confirm exact-SHA Verify, CodeQL, relevant provider integration, dispatcher and final Deploy Application job. Identify superseded or failed releases.
+4. Trace actual source, imports/call sites, types, stored schemas, runtime configuration, dependencies, tests and workflows. Read package.json/lockfile and CI commands before changing them. Check actual behaviour; do not infer it from a filename, PR title or unrelated green test.
+5. Classify each relevant capability as **Implemented**, **Partially implemented**, **Planned**, **Deprecated/historical**, or **Unknown/unverified**. Separately record candidate/merged/deployed state and evidence scope (synthetic, isolated real provider, owner-reported, physical-device). Staged code and previews are not active production functionality.
+6. Resolve contradictions: current code/tests establish implementation, exact deployment/runtime evidence establishes live behaviour, approved UX/security contracts establish intent. Historical docs/conversations supply rationale, not current truth. Investigate gaps; never invent success.
+7. Set acceptance criteria, implement a focused change from current master, review diff, run checks, and reconcile the relevant current docs in the same PR. Maintain Project State as the single dated status inventory and changelog as change history. Avoid repetitive status copies.
 
-If GitHub, local runtime, secrets, private HF data or Cloudflare telemetry cannot be accessed, state exactly what could not be inspected. Never claim to have checked a working tree, live deployment, private dataset or credentialed path without doing so.
+If GitHub, local runtime, secrets, private HF data, Cloudflare telemetry or owner devices cannot be accessed, state what was not inspected. Never claim a working-tree, production, backup or real-device check that did not occur. Continue routine approved work without repetitive approvals; stop only the specific unsafe action.
 
 ## Project identity and boundaries
 
@@ -49,20 +49,11 @@ Main areas: src/App.tsx (orchestration); src/components/ (UI); src/lib/ (routing
 
 The app shell is public. OAuth tokens and owner credentials remain server-side. HF dataset access is authenticated and server-enforced. Owner authorisation is separate from ordinary sign-in.
 
-## Personal-state foundation: PR #110 (historical milestone)
+## Personal state and current feature boundaries
 
-PR #110, “Bulk personal state and revision-safe PATCH migration”, merged to master on 21 November 2026. Merge commit: d774b9121999c15d233b144e522fee5959305cd1. That SHA is historical; repeat the dynamic preflight for the current master and deployment.
+Read [architecture](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md), [Project State](docs/PROJECT_STATE.md) and [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128). #110 established v1 CAS; #164, #167–169 and #171 superseded original bootstrap, acknowledgement and request budgeting. Do not reintroduce automatic bootstrap writes, unbounded legacy scans, per-missing-ID requests, blind retries or timestamp-based conflict resolution. Keep pending records until confirmed; incomplete snapshots cannot imply deletion. V2 is staged, not production authority.
 
-Implemented:
-- One authenticated bulk personal-state GET for existing progress, reviews and collections, replacing speculative per-novel GETs.
-- First-use, revision-bound, non-destructive migration of existing v1 sidecars to data/personal/state.json. Bootstrap retains existing sidecars without deletion; subsequent selective PATCH operations update the relevant sidecar and index together. Sidecars are not substitutes for an independent historical backup.
-- Selective PATCH with content revisions and compare-and-set conflict handling.
-- Explicit reconciliation of competing edits, offline recovery and protection against client clock skew.
-- Tests for bulk loading, migration, malformed input, races and two isolated authenticated browser contexts.
-
-The isolated acceptance exercised shipping Pages Functions locally over HTTPS, two separate encrypted HttpOnly browser sessions, a disposable private HF dataset, offline edits/reconnection, conflicting writes, conflict approval and second-browser recovery. The test dataset was deleted. See docs/ISOLATED_TWO_BROWSER_ACCEPTANCE.md and the release runbook.
-
-Known boundary: the test did not drive Hugging Face's interactive consent/authorisation redirect and PKCE token-exchange journey. Do not describe the complete interactive sign-in journey as end-to-end tested. No production dataset mutation was part of the acceptance.
+Smart Reader #150 is owner-approved experimental opt-in; quotes remain default. Preserve source CFI and local-only rules/settings/overrides. Run applicable performance/functional acceptance for changes; see [validation](docs/SMART_READER_VALIDATION.md). Real-book accuracy and physical-device performance remain separate.
 
 ## Data and security invariants
 
@@ -107,8 +98,8 @@ Standing authorisation excludes destructive production data operations, bulk ass
 - Keep a current-state document with last-verified SHA/date and explicit implemented/partial/planned/deprecated/unverified labels.
 - Never claim private data, OAuth, mobile hardware or production behaviour was tested unless evidence covers it.
 
-## Current release exceptions and documentation authority
+## Documentation authority and release boundaries
 
-Read [Project State](docs/PROJECT_STATE.md), [Smart Reader validation](docs/SMART_READER_VALIDATION.md) and live issue #128. Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains a draft on `feature/smart-reader-formatting`. Do not merge without explicit owner post-benchmark approval. Production supports quoted dialogue only. The isolated preview uses fictional/local EPUBs, no private API. Feature head `b92cad7c01c4d115e1c00dce48bdf656c6928302` passed Verify [47639793252](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793252) and CodeQL [47639793233](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/47639793233), including Windows Chromium/Firefox, macOS WebKit and Linux Chromium. Long-chapter throttled-mobile p99 remains above the +100 ms overhead budget. Reconcile with master/security release and rerun gates.
+Maintain [Project State](docs/PROJECT_STATE.md) with actual SHA, tests, deployment and outstanding acceptance. Keep historical evidence in Git and dated incident/validation logs, not stale copies in every guide. Never replace security/release gates with old handovers.
 
 Preserve protected owner operations and explicit completion override (completedAt=0); ordinary personal edits and privileged catalogue operations have different server boundaries. Inspect actual publish/probe and provider execution steps. Update snapshot, changelog and relevant contracts in each substantial PR; preserve dated historical evidence. Inspect GitHub About separately from README. Never invent account settings or private acceptance evidence.

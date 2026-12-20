@@ -1,7 +1,7 @@
 # Integration Contract for Novels with Personal Hub
 
 ## Today
-**The Novel Library does not depend on Shared Core or Personal Hub.** Its existing live URL is https://taiyous-personal-library.pages.dev. Shared Core's hub may link to this URL as a verified navigation destination; it may not read novel catalogue data, progress, ratings, notes or cookies merely by linking.
+**The Novel Library does not depend on Shared Core or Personal Hub.** Its canonical production URL is https://taiyous-novel-library.pages.dev. Shared Core's hub may link to this URL as a verified navigation destination; it may not read novel catalogue data, progress, ratings, notes or cookies merely by linking.
 
 ## Permitted immediate integration
 - Hub tile labelled 'Novels' with verified URL, accessible link and no token-bearing parameters.

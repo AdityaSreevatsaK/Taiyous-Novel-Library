@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 20 December 2026 - merged and deployed changes (not a tagged release)
+
+See [Project State](docs/PROJECT_STATE.md) for audited SHA and master deployment/provider evidence. Real owner sync and device acceptance remain unverified.
+
+- #167–168: shared cloud controls, full tag visibility, grouped failures and verified same-revision acknowledgements.
+- #169: bounded legacy writes, idempotent acknowledgement, linear validation and alphabetical Tags.
+- #170: settle genuine gallery and matching text/actions together; late images cannot replace chosen slots during a Home visit.
+- #171: pinned bounded legacy reads, two-attempt retry, complete coverage and distinct catalogue/personal-sync status. Updated browser regression to exercise new protocol.
+
+## 7–19 December 2026 - delivered changes
 
 - Enable existing sorting options on tag, author, collection and global-search result pages; apply the selected sort to the full filtered list before pagination.
 
@@ -10,7 +19,7 @@
 
 - Compact shared theme selector on library, novel details and reader headers: current swatch/name, explicit two-step choice, focus restoration, outside dismissal and responsive palette grid. Preserve all eight IDs and device preferences. Browser regression coverage includes theme persistence and menu geometry.
 
-- Candidate production hostname migration: align explicit Pages identity, OAuth metadata, same-origin gateway, preview and maintenance guards; report specific identity mismatch fields without exposing credentials. Deployment pending verified project configuration.
+- #161: production hostname migration to `taiyous-novel-library.pages.dev`, exact Pages identity, OAuth, gateway, preview and retention guards; verified publication 13 December.
 
 - Reading-first split-screen novel details (701–1100px): synopsis, tags and comments before chapters, with bottom-aligned novel management; preserve phone and full-width desktop layouts. Add breakpoint geometry regression checks.
 
@@ -31,7 +40,7 @@ Verified baseline, 6 December 2026: `3adc01687243f1fae5c8aa249602c7e9cd806d4e`. 
 - [#153](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/153): protected Undo completion without resetting cursor, consistent hero action typography/icons, remove routine saved captions.
 - [#154](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/154): bounded JSON, logout credential-revocation request and cookie clearing, private-response isolation, atomic personal-index deletion, deployment credential isolation and live anonymous probes.
 
-Static preview infrastructure [#151](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/151) is delivered; Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) remains unmerged. See [validation](docs/SMART_READER_VALIDATION.md).
+Static preview infrastructure [#151](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/151) was delivered; Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/150) subsequently merged on 14 December as owner-approved opt-in. See [validation](docs/SMART_READER_VALIDATION.md).
 
 ## Historical candidate versions (retired Space-era records)
 
@@ -85,12 +94,7 @@ These entries describe historical candidates, not current Cloudflare production 
 - Dedicated searchable novel chapter list and direct chapter jumping.
 - Previous reading-space, styling, metadata, genres, personal tags and empty-placeholder fixes retained.
 
-## Documentation audit, 12 December 2026
+## Documentation maintenance
 
-Corrected cross-repository visibility guidance and recorded exact-commit publication evidence in [Project State](docs/PROJECT_STATE.md).
-
-- Bound legacy personal writes to the target sidecar, preserve existing atomic index semantics, avoid redundant identical commits, improve safe sync diagnostics and alphabetise tag navigation.
-
-- Prevent Home hero cover/title changes caused by out-of-order image decoding; reveal a stable per-visit gallery and matching actions only after settlement.
-
-- Bound legacy personal snapshot reads across immutable-revision batches and distinguish catalogue success from personal-sync failure; no migration or partial reconciliation.
+- 12 December: corrected ecosystem visibility guidance and exact-commit publication evidence.
+- 20 December: reconciled current contracts, historical evidence and AI agent onboarding against deployed #171 baseline.
