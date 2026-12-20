@@ -48,6 +48,12 @@ export function tagCounts(books: LibraryBook[]): { tag: string; count: number }[
   return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/** Alphabetical catalogue navigation, independent of popularity rankings. */
+export function alphabeticalTagCounts(books: LibraryBook[]): { tag: string; count: number }[] {
+  return tagCounts(books).sort((a,b) => a.tag.localeCompare(b.tag, undefined,
+    { sensitivity: 'base', numeric: true }) || a.tag.localeCompare(b.tag));
+}
+
 /** Unicode-aware case-insensitive comparison across imported and personal tags. */
 export function tagKey(tag: string): string {
   return tag.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();

@@ -88,3 +88,5 @@ These entries describe historical candidates, not current Cloudflare production 
 ## Documentation audit, 12 December 2026
 
 Corrected cross-repository visibility guidance and recorded exact-commit publication evidence in [Project State](docs/PROJECT_STATE.md).
+
+- Bound legacy personal writes to the target sidecar, preserve existing atomic index semantics, avoid redundant identical commits, improve safe sync diagnostics and alphabetise tag navigation.

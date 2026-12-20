@@ -129,7 +129,7 @@ function validateState(value: unknown): PersonalState {
   return { version: 1, records };
 }
 
-async function readLegacyRecords(repo: string, token: string, sha: string): Promise<PersonalState> {
+async function listLegacyPaths(repo: string, token: string, sha: string): Promise<string[]> {
   const url = ORIGIN + '/api/datasets/' + repo + '/tree/' + sha + '/data/personal' +
     '?recursive=true&limit=' + TREE_LIMIT;
   // HF's tree listing is cursor-paginated. Follow every authenticated page
@@ -146,7 +146,7 @@ async function readLegacyRecords(repo: string, token: string, sha: string): Prom
       headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
     });
     if (tree.status === 404 && visited.size === 1) {
-      return { version: 1, records: Object.create(null) };
+      return [];
     }
     if (!tree.ok) throw new Error('Cannot list existing private personal documents');
     const listing: unknown = await tree.json();
@@ -180,10 +180,15 @@ async function readLegacyRecords(repo: string, token: string, sha: string): Prom
   }
   const paths = [...new Set(pathsFound)];
   if (paths.length > LEGACY_LIMIT) throw new Error('Too many private personal documents');
+  return paths;
+}
+
+async function readLegacyRecords(repo: string, token: string, sha: string): Promise<PersonalState> {
+  const paths = await listLegacyPaths(repo, token, sha);
   const records = Object.create(null) as Record<string, PersonalSnapshot>;
   let next = 0;
   let total = 0;
-  const workers = Array.from({ length: Math.min(8, paths.length) }, async () => {
+  const workers = Array.from({ length: Math.min(5, paths.length) }, async () => {
     while (next < paths.length) {
       const path = paths[next++];
       const response = await pinnedFile(repo, token, sha, path);
@@ -205,10 +210,25 @@ async function readLegacyRecords(repo: string, token: string, sha: string): Prom
   return { version: 1, records };
 }
 
-async function loadState(repo: string, token: string, sha: string): Promise<CurrentState> {
+async function loadState(repo: string, token: string, sha: string, selectivePath?: string): Promise<CurrentState> {
   const response = await pinnedFile(repo, token, sha, INDEX_PATH);
   if (response.status === 404) {
-    return { sha, materialised: false, data: await readLegacyRecords(repo, token, sha) };
+    if (!selectivePath) return { sha, materialised: false, data: await readLegacyRecords(repo, token, sha) };
+    // No index exists at this immutable parent. Read only the requested
+    // sidecar; never publish a partial index or bypass an existing index.
+    const records = Object.create(null) as Record<string, PersonalSnapshot>;
+    const sidecar = await pinnedFile(repo, token, sha, selectivePath);
+    if (sidecar.status !== 404) {
+      if (!sidecar.ok || Number(sidecar.headers.get('Content-Length') || 0) > MAX_DOCUMENT_BYTES) {
+        throw new Error('Cannot safely read requested private record');
+      }
+      const raw = await sidecar.text();
+      if (encoder.encode(raw).byteLength > MAX_DOCUMENT_BYTES) throw new Error('Private record exceeds limit');
+      const value: unknown = JSON.parse(raw);
+      if (!validDocument(selectivePath, value)) throw new Error('Invalid private document');
+      records[selectivePath] = { value, revision: await contentRevision(raw) };
+    }
+    return { sha, materialised: false, data: { version: 1, records } };
   }
   if (!response.ok || Number(response.headers.get('Content-Length') || 0) > INDEX_LIMIT) {
     throw new Error('Cannot safely read private personal-state index');
@@ -320,6 +340,7 @@ export async function personalRequest(
   let domainPatches: unknown;
   let domainUpdatedAt: unknown;
   let domainMode = false;
+  let selectiveLegacy = false;
   if (request.method === 'GET') {
     path = url.searchParams.get('path');
   } else if (request.method === 'POST' || request.method === 'PATCH') {
@@ -339,6 +360,9 @@ export async function personalRequest(
       body = parsed as Record<string, unknown>;
     } catch (reason) { return json({ error: 'Invalid personal sync request' }, reason instanceof RequestTooLarge ? 413 : 400); }
     path = body.path;
+    // New clients opt into bounded legacy sidecar writes. Legacy clients
+    // retain their original atomic full-index bootstrap contract.
+    selectiveLegacy = body.selectiveLegacy === true;
     expected = body.baseRevision;
     value = body.value;
     if (body.mode === 'review-domains-v1') {
@@ -368,14 +392,15 @@ export async function personalRequest(
   try {
     if (request.method === 'GET') {
       const sha = await datasetRevision(repo, token);
-      const state = await loadState(repo, token, sha);
+      const state = await loadState(repo, token, sha, path);
       const current = atPath(state.data, path);
       return json({ ...current, ...(path.includes('/reviews/') && current.value ? { reviewDomainsSupported: true } : {}) });
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const sha = await datasetRevision(repo, token);
-      const state = await loadState(repo, token, sha);
+      const state = await loadState(repo, token, sha, selectiveLegacy ? path : undefined);
       const current = atPath(state.data, path);
+      const sidecarOnly = selectiveLegacy && !state.materialised;
       // Older installed PWAs do not know the new optional annotation fields.
       // Preserve omitted fields from the observed revision, never interpret
       // omission as deletion. Explicit [] or "" is still a valid edit.
@@ -435,13 +460,25 @@ export async function personalRequest(
         if (current.revision === revision) return json({ saved: true, value: candidate, revision, ...capability });
         return json({ error: 'Another device changed this record', conflict: true, ...current }, 409);
       }
-      // Never commit a v1 index that its own reader would reject. Existing
-      // records remain editable at capacity; a new record stays pending locally.
-      if (current.revision === null && Object.keys(state.data.records).length >= LEGACY_LIMIT) {
+      // Exact idempotent acknowledgement also avoids a redundant write when
+      // the caller's base is already the desired revision.
+      if (current.revision === revision) return json({ saved: true, ...current, ...capability });
+      // A selective legacy write may not silently exceed the supported
+      // inventory. Only creation needs a pinned tree listing; existing
+      // sidecars can be updated without reading unrelated files.
+      const atCapacity = current.revision === null && (sidecarOnly
+        ? (await listLegacyPaths(repo, token, sha)).length >= LEGACY_LIMIT
+        : Object.keys(state.data.records).length >= LEGACY_LIMIT);
+      if (atCapacity) {
         return json({ error: 'Personal-state record capacity reached; local changes were retained' }, 413);
       }
-      const records = { ...state.data.records, [path]: { value: candidate, revision } };
-      const indexed = stateBody({ version: 1, records });
+      const operations: CommitOperation[] = [{ operation: 'addOrUpdate', path,
+        content: new Blob([content], { type: 'application/json' }) }];
+      if (!sidecarOnly) {
+        const records = { ...state.data.records, [path]: { value: candidate, revision } };
+        operations.push({ operation: 'addOrUpdate', path: INDEX_PATH,
+          content: new Blob([stateBody({ version: 1, records })], { type: 'application/json' }) });
+      }
       // Capture only an enumerated upstream phase/status, never a URL, path,
       // request body, header, exception message, or private response content.
       let phase: 'prepare' | 'preupload' | 'storage' | 'commit' = 'prepare';
@@ -457,23 +494,23 @@ export async function personalRequest(
         return response;
       };
       try {
-        // An atomic CAS commit updates both the fast index and original sidecar.
-        // Older clients cannot write individual sidecars through the old route.
+        // The immutable parent CAS prevents racing bootstrap or catalogue
+        // mutations. If an index exists, update it and its sidecar together.
+        // If absent, the bounded legacy mode leaves it absent. Never replace
+        // a complete index with a partial view.
         await commit({
           ...PERSONAL_COMMIT_TRANSPORT, fetch: observedFetch,
           repo: { type: 'dataset', name: repo }, accessToken: token,
           parentCommit: sha, title: 'Sync private personal data',
-          operations: [
-            { operation: 'addOrUpdate', path,
-              content: new Blob([content], { type: 'application/json' }) },
-            { operation: 'addOrUpdate', path: INDEX_PATH,
-              content: new Blob([indexed], { type: 'application/json' }) },
-          ],
+          operations,
         });
         return json({ saved: true, value: candidate, revision, ...capability });
       } catch (error) {
         const status = commitFailureStatus(error) ?? (lastStatus !== undefined && lastStatus >= 400 ? lastStatus : undefined);
-        const diagnostic = { phase, ...(status !== undefined ? { upstreamStatus: status } : {}) };
+        const failureKind = /too many subrequests|subrequest limit/i.test(String(error)) ? 'subrequest-limit' :
+          /timeout|timed out|abort/i.test(String(error)) ? 'timeout' : status === undefined ? 'transport-or-response' : 'upstream-http';
+        const diagnostic = { phase, stateMode: sidecarOnly ? 'legacy-sidecar' : state.materialised ? 'indexed' : 'legacy-bootstrap',
+          failureKind, ...(status !== undefined ? { upstreamStatus: status } : {}) };
         console.warn('PERSONAL_WRITE_FAILURE', diagnostic);
         const conflict = status === 409 || status === 412 ||
           (status === undefined && /409|412|parent.commit|revision|conflict/i.test(String(error)));
@@ -492,7 +529,7 @@ export async function personalRequest(
         if (status === undefined || status >= 500) {
           try {
             const observedSha = await datasetRevision(repo, token);
-            const observed = atPath((await loadState(repo, token, observedSha)).data, path);
+            const observed = atPath((await loadState(repo, token, observedSha, path)).data, path);
             if (observed.revision === revision) {
               return json({ saved: true, ...observed, ...capability });
             }
