@@ -16,11 +16,6 @@ on:
         description: 'I have paused deployments and will not deploy or roll back during cleanup'
         type: boolean
         default: false
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/maintain-pages-deployments.yml'
-      - 'scripts/pages_deployment_retention.py'
   schedule:
     - cron: '17 3 * * 1'
 permissions:

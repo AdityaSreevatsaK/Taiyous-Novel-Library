@@ -14,9 +14,9 @@ At master `8ac8ec5ea328f88e70e5134a4ed9392044b41755`: seven tracked workflows, 1
 | CodeQL | PR-only supersession; retain master and weekly scans and manual dispatch |
 | Auto deploy verified master | Exact current master Verify + CodeQL gate; retain serial dispatcher |
 | Deploy Application | Independent validation + privacy/offline and live checks; seven-day required handoff only for publish; validation-only no upload |
-| Deploy Design Preview | Isolated allowlisted static publication; seven-day required handoff; preserve credential separation |
+| Deploy Design Preview | Manual or verified allowlisted feature PR only; manual Smart Reader uses the dispatch SHA on master after branch retirement; seven-day required handoff; preserve credential separation |
 | Verify Disposable Hugging Face Dataset | Trusted provider-sensitive changes/manual; no artefact, keep actual acceptance |
-| Maintain Cloudflare Pages deployments | Separate Cloudflare policy; automatic plan logs/summary, manual seven-day sanitised report |
+| Maintain Cloudflare Pages deployments | Separate Cloudflare policy; scheduled plan logs/summary, manual seven-day sanitised report; no redundant workflow-edit push inventory |
 | Maintain GitHub Actions storage | No scheduled execution; scoped reviewed master publication and manual plan/apply; no application/provider secrets or artefact upload |
 
 Routine uploads: prefer none or one day. Diagnostics/deployment: seven days. Longer retention requires documented need. Required artefact transfers must fail closed; optional screenshots may report upload failure without bypassing functional tests. Raw Smart Reader benchmark acceptance must be retained or independently summarised before expiry; logs, PRs and Git history are evidence, not a production data backup. Do not add caches without measured benefit and scoped keys.
@@ -28,3 +28,7 @@ The reviewed master workflow runs a one-time scoped apply when its definition is
 Confirm exact successful DELETE responses and fresh remaining inventory, not just a plan or green CI. Bytes removed are known compressed artefact/cache bytes, not billing-meter savings. GitHub storage accounting and account-wide quota can lag or remain inaccessible. If the workflow/API lacks access, report blockers and use native repository Actions UI/owner-approved scoped CLI; never ask for tokens in chat. Do not remove the only rollback asset, private media or historical release evidence to reach a numeric target.
 
 The user's request to optimise does not authorise changes to Cloudflare retention, private datasets, paid settings, branch protections or unrelated repos. Review this policy after material workflow changes; keep exact PR/run evidence and privately synchronise material coordination changes.
+
+### Trigger correction after #173
+
+The workflow-edit push triggered an obsolete Smart Reader branch checkout and a simultaneous Cloudflare inventory that safely stopped on an in-flight/unknown deployment. Remove those two redundant push triggers, keep manual/scheduled/verified-feature paths and synthetic tests. No Cloudflare deletion occurred. The retired Smart Reader feature branch is not needed for a manual static preview of merged master.

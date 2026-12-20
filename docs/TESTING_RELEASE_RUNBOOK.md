@@ -146,3 +146,5 @@ Use the [retention runbook](PAGES_DEPLOYMENT_RETENTION.md). The maintenance work
 ## GitHub Actions cost and storage
 
 See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). Verify and CodeQL cancel superseded checks for the same PR only; master pushes retain exact-SHA gates. Synthetic catalogue measurements stay in logs and summaries, not duplicated ZIPs. Deployment handoffs, preview packages and specialised diagnostics retain seven days; validation-only deployment runs no longer upload an unused build. Keep independent deployment validation, private provider tests and security scans mandatory. Cloudflare deployment cleanup is separate.
+
+Manual Smart Reader static preview now builds the dispatched master revision, not the retired feature branch. Automatic preview publication remains restricted to successful allowlisted feature-PR verification. Cloudflare retention inventory runs weekly or manually; workflow edits do not start a redundant provider request during deployment.
