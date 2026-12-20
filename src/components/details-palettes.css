@@ -59,7 +59,7 @@
 .details-shell .details-progress-track i {background:var(--accent,#678dc2)}
 
 
-/* Novel details header: one functional home link and one theme control.
+/* Novel details header: one functional home link, one cloud control and one theme control.
  * The title and Start/Continue reading action already live in the hero. */
 .details-shell .details-topbar {
   justify-content:space-between; gap:12px; min-width:0;

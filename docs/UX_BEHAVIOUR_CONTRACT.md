@@ -271,3 +271,5 @@ Global defaults preserve quotation-only behaviour; Disabled, Quotes and structur
 Optimised mode-specific decoration: off skips processing, quotes skips inferred checks/spans, structure and smart include only permitted evidence. Changing detection policy reloads using source CFI; other appearance changes remain immediate.
 
 - The same cloud settings control appears on the library and novel details headers, not the EPUB chapter reader. Display pending counts and privacy-safe grouped sync failure reasons. Display all merged source/personal tags; a combined display limit must never hide saved personal tags.
+
+- The details header has exactly one cloud settings button and one theme selector, in addition to its home link and quick navigation. Both popovers must fit the viewport; chapter readers retain no cloud control. This supersedes the old theme-only details-header rule.
