@@ -655,6 +655,9 @@ export interface CloudBulkPersonalState {
   records: Record<string, CloudRevisionSnapshot<unknown>>;
   materialised: boolean;
   reviewDomainsSupported?: boolean;
+  /** Optional immutable snapshot metadata, held in the signed-in page only. */
+  datasetRevision?: string;
+  fileVersions?: Readonly<Record<string, string>>;
 }
 const PERSONAL_BULK_PATH = /^data\/personal\/(?:collections\.json|(?:progress|reviews)\/[a-f0-9]{24}\.json)$/;
 
@@ -693,7 +696,7 @@ export const bulkProgressPath = (id: string): string => readingProgressPath(id);
 export const bulkReviewPath = (id: string): string => personalReviewPath(id);
 
 export async function fetchVersionedPersonalState(
-  repo: string, session: CloudSession,
+  repo: string, session: CloudSession, previous?: CloudBulkPersonalState,
 ): Promise<CloudBulkPersonalState> {
   validateDatasetRepo(repo);
   if (session.via !== 'oauth') {
@@ -714,11 +717,23 @@ export async function fetchVersionedPersonalState(
     return raw;
   }, 2);
   const snapshot = async (): Promise<CloudBulkPersonalState> => {
-    const raw = await read(endpoint);
-    if (!raw || typeof raw !== 'object' || (raw as Record<string, unknown>).mode !== 'legacy-batches-v1') {
-      return validateBulkPersonalState(raw);
+    const known = previous?.datasetRevision;
+    const initialUrl = known && /^[a-f0-9]{40}$/.test(known)
+      ? endpoint + '&knownRevision=' + known : endpoint;
+    const raw = await read(initialUrl);
+    const info = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    if (info.mode === 'unchanged-v1') {
+      if (!previous || !known || info.version !== 1 || info.revision !== known) {
+        throw new Error('Unexpected unchanged personal-state revision');
+      }
+      return previous;
     }
-    const manifest = raw as Record<string, unknown>;
+    if (info.mode !== 'legacy-batches-v1') {
+      const state = validateBulkPersonalState(raw);
+      return { ...state, ...(typeof info.revision === 'string' && /^[a-f0-9]{40}$/.test(info.revision)
+        ? { datasetRevision: info.revision } : {}) };
+    }
+    const manifest = info;
     const { revision, paths, batchSize } = manifest;
     if (manifest.version !== 1 || manifest.materialised !== false ||
         typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision) ||
@@ -727,10 +742,26 @@ export async function fetchVersionedPersonalState(
         typeof batchSize !== 'number' || !Number.isInteger(batchSize) || batchSize < 1 || batchSize > 10) {
       throw new Error('Invalid private personal-state inventory');
     }
+    // Only reuse records whose exact path and immutable blob OID match a
+    // previously completed legacy snapshot in this authenticated page.
+    // An absent/malformed hint, mode change or new file must be fetched.
+    const hints = manifest.fileVersions && typeof manifest.fileVersions === 'object' &&
+      !Array.isArray(manifest.fileVersions) ? manifest.fileVersions as Record<string, unknown> : {};
+    const fileVersions: Record<string, string> = Object.create(null);
+    const reused: CloudBulkPersonalState['records'] = Object.create(null);
+    const required: string[] = [];
+    for (const path of paths as string[]) {
+      const oid = Object.hasOwn(hints, path) ? hints[path] : undefined;
+      if (typeof oid === 'string' && /^[a-f0-9]{40}$/.test(oid)) fileVersions[path] = oid;
+      if (previous && !previous.materialised && fileVersions[path] &&
+          previous.fileVersions?.[path] === fileVersions[path] &&
+          Object.hasOwn(previous.records, path)) reused[path] = previous.records[path];
+      else required.push(path);
+    }
     const batches: string[][] = [];
-    for (let i = 0; i < paths.length; i += batchSize) batches.push(paths.slice(i, i + batchSize));
-    // A small browser pool keeps each Worker under its own external-request
-    // budget without serialising hundreds of existing records.
+    for (let i = 0; i < required.length; i += batchSize) batches.push(required.slice(i, i + batchSize));
+    // Keep the Worker request budget unchanged. No request for unchanged or
+    // removed paths; assemble and validate the entire current inventory.
     const chunks = await mapWithConcurrency(batches, 2, async batch => {
       const query = new URLSearchParams({ revision });
       for (const path of batch) query.append('path', path);
@@ -748,14 +779,16 @@ export async function fetchVersionedPersonalState(
     const records: CloudBulkPersonalState['records'] = Object.create(null);
     const encoder = new TextEncoder();
     let bytes = 0;
-    for (const chunk of chunks) for (const [path, record] of Object.entries(chunk)) {
+    for (const chunk of [reused, ...chunks]) for (const [path, record] of Object.entries(chunk)) {
       if (Object.hasOwn(records, path)) throw new Error('Duplicate personal-state record');
       bytes += encoder.encode(JSON.stringify(record.value)).byteLength;
       if (bytes > 8 * 1024 * 1024) throw new Error('Private data exceeds snapshot safety limit');
       records[path] = record;
     }
-    if (Object.keys(records).length !== paths.length) throw new Error('Incomplete personal-state snapshot');
-    return { records, materialised: false, reviewDomainsSupported: manifest.reviewDomainsSupported === true };
+    if (Object.keys(records).length !== paths.length ||
+        (paths as string[]).some(path => !Object.hasOwn(records, path))) throw new Error('Incomplete personal-state snapshot');
+    return { records, materialised: false, reviewDomainsSupported: manifest.reviewDomainsSupported === true,
+      datasetRevision: revision, fileVersions };
   };
   // Restart once if another device committed during the pinned read. Do not
   // retry a successful batch or publish partial data to reconciliation.

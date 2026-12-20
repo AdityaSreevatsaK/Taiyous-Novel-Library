@@ -7,13 +7,21 @@ export async function mapWithConcurrency<T, R>(
   }
   const results = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
+  let failure: unknown;
   const workers = Array.from({ length: Math.min(requestedLimit, items.length) }, async () => {
-    while (next < items.length) {
+    while (!failed && next < items.length) {
       const index = next++;
-      results[index] = await operation(items[index], index);
+      try { results[index] = await operation(items[index], index); }
+      catch (error) {
+        // Drain already-started work before returning the error. Never leave
+        // a failed snapshot's worker issuing batches during a restart.
+        if (!failed) { failed = true; failure = error; }
+      }
     }
   });
   await Promise.all(workers);
+  if (failed) throw failure;
   return results;
 }
 
