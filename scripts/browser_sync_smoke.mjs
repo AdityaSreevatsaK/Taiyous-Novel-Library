@@ -81,7 +81,22 @@ async function attachMock(context, connected = () => true, bulkMode = () => 'mat
       }
       bulkReads++;
       if (bulkMode() === 'failure') return answer(502, {error: 'Synthetic bulk read failure'});
-      return answer(200, { version: 1, materialised: bulkMode() !== 'legacy',
+      if (bulkMode() === 'legacy') {
+        if (url.searchParams.get('mode') !== 'bounded-v1') throw new Error('Legacy reads must use the bounded protocol');
+        const revision = 'd'.repeat(40);
+        if (!url.searchParams.has('revision')) return answer(200, {
+          version: 1, mode: 'legacy-batches-v1', materialised: false, revision,
+          paths: [...cloud.keys()], batchSize: 10, reviewDomainsSupported: true,
+        });
+        const paths = url.searchParams.getAll('path');
+        if (url.searchParams.get('revision') !== revision || !paths.length ||
+            paths.length > 10 || paths.some(path => !cloud.has(path))) {
+          throw new Error('Invalid pinned legacy batch');
+        }
+        return answer(200, {version: 1, materialised: false, revision,
+          records: Object.fromEntries(paths.map(path => [path, cloud.get(path)]))});
+      }
+      return answer(200, { version: 1, materialised: true,
         records: Object.fromEntries(cloud) });
     }
     if (action === 'personal') {
@@ -199,7 +214,7 @@ async function waitForPersistedBook(page, predicate, message) {
 const browser = await chromium.launch({headless: true});
 try {
   // Fresh origin: legacy sidecars read successfully even when bootstrap writes
-  // would fail. A genuine failed GET gets three bounded attempts, then pauses.
+  // would fail. A genuine failed GET gets two bounded attempts, then pauses.
   const incident = await browser.newContext({viewport: {width: 390, height: 844}});
   let mode = 'legacy';
   await attachMock(incident, () => true, () => mode);
@@ -215,14 +230,14 @@ try {
     'Legacy review or shelf lost');
   await incidentPage.waitForFunction(() =>
     JSON.parse(localStorage.getItem('taiyou.personal-collections.v1') || '{}').collections?.[0]?.name === 'Cloud series');
-  assert(incidentRequests.length === 1 && incidentRequests[0] === 'GET' && writes.length === 0,
+  assert(incidentRequests.length === 2 && incidentRequests.every(method => method === 'GET') && writes.length === 0,
     'Reading legacy personal state must not bootstrap or write');
   mode = 'failure';
   await incidentPage.getByRole('button', {name:/Cloud settings, connected/}).click();
   await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
   await incidentPage.getByText(/Automatic refresh paused/).first().waitFor({timeout:15000});
   assert(incidentRequests.length === 4 && incidentRequests.every(method => method === 'GET'),
-    'Failed bulk read exceeded the three-attempt budget');
+    'Expected exactly two failed GET attempts after the two-request legacy snapshot');
   await incidentPage.waitForTimeout(5100);
   await incidentPage.evaluate(() => {
     window.dispatchEvent(new Event('focus'));
@@ -238,7 +253,7 @@ try {
   await incidentPage.getByRole('button', {name:'Refresh cloud', exact:true}).click();
   await incidentPage.waitForFunction(() =>
     !document.querySelector('.cloud-sync-warning') && document.querySelector('.cloud-sync-message')?.textContent.includes('hosted'));
-  assert(incidentRequests.length === 5 && writes.length === 0, 'Manual recovery caused unexpected requests or writes');
+  assert(incidentRequests.length === 6 && writes.length === 0, 'Manual recovery caused unexpected requests or writes');
   await incident.close();
   bulkReads = 0;
   individualGets = 0;

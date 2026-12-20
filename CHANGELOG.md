@@ -92,3 +92,5 @@ Corrected cross-repository visibility guidance and recorded exact-commit publica
 - Bound legacy personal writes to the target sidecar, preserve existing atomic index semantics, avoid redundant identical commits, improve safe sync diagnostics and alphabetise tag navigation.
 
 - Prevent Home hero cover/title changes caused by out-of-order image decoding; reveal a stable per-visit gallery and matching actions only after settlement.
+
+- Bound legacy personal snapshot reads across immutable-revision batches and distinguish catalogue success from personal-sync failure; no migration or partial reconciliation.

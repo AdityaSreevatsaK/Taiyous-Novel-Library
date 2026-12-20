@@ -394,6 +394,7 @@ export default function App() {
     syncRef.current = true;
     setCloudBusy(true);
     setCloudMessage(null);
+    let catalogueLoaded = false;
     try {
       const catalog = await fetchCloudCatalog(validateDatasetRepo(repo), session);
       cloudEntries.current = new Map(catalog.books.map(entry => [entry.id, entry]));
@@ -414,6 +415,7 @@ export default function App() {
       booksRef.current = merged;
       setBooks(merged);
       setInitialCloudLoaded(true);
+      catalogueLoaded = true;
       // Legacy manual-token sessions can read EPUBs. Only OAuth sessions have
       // the authenticated, revision-checked write boundary for personal data.
       if (session.via !== 'oauth') {
@@ -423,9 +425,9 @@ export default function App() {
         return;
       }
 
-      // One authenticated bulk GET contains only present progress/review/
-      // collection documents. Missing IDs have no speculative GET/404.
-      // A validated legacy snapshot is readable without an index write.
+      // Fetch a complete revision-pinned snapshot. Legacy inventories are
+      // read in bounded batches; absent IDs never cause speculative GETs.
+      // No reconciliation starts until all batches have been validated.
       const personal = await fetchVersionedPersonalState(repo, session);
       // All writes target the same CAS-protected dataset index. Process the
       // in-memory bulk snapshot sequentially to avoid self-induced contention.
@@ -495,7 +497,7 @@ export default function App() {
     } catch (reason) {
       automaticRefreshPaused.current = true;
       const message = reason instanceof Error ? reason.message : String(reason);
-      setCloudMessage('Cloud library unavailable: ' + message);
+      setCloudMessage((catalogueLoaded ? 'Hosted catalogue loaded; personal synchronisation unavailable: ' : 'Cloud library unavailable: ') + message);
       setLastSyncError('Cloud refresh failed: ' + message + '. Automatic refresh paused; use Refresh cloud to retry.');
       if (/Recovery required|malformed|catalogue is missing/i.test(message)) {
         setError('Private library requires recovery: ' + message);

@@ -111,6 +111,30 @@ describe('bulk personal reads do not require migration writes', () => {
       expect(request.mock.calls[0][1]?.method ?? 'GET').toBe('GET');
     });
   }
+  it('assembles a complete legacy inventory at one revision using bounded GETs', async () => {
+    const paths = Object.keys(records);
+    const revision = 'd'.repeat(40);
+    const request = vi.fn(async (url: string) => {
+      const query = new URL(url, 'https://example.test').searchParams;
+      if (!query.has('revision')) return new Response(JSON.stringify({version:1, mode:'legacy-batches-v1', materialised:false, revision, paths, batchSize:2, reviewDomainsSupported:true}));
+      expect(query.get('revision')).toBe(revision);
+      const batch = query.getAll('path');
+      return new Response(JSON.stringify({version:1, materialised:false, revision,
+        records:Object.fromEntries(batch.map(path => [path, records[path as keyof typeof records]]))}));
+    });
+    vi.stubGlobal('fetch', request);
+    expect((await fetchVersionedPersonalState('reader/private-library', oauth)).records).toEqual(records);
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+  it('rejects incomplete batches rather than interpreting absent records as deleted', async () => {
+    const revision = 'd'.repeat(40);
+    const request = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('revision=')
+      ? {version:1, materialised:false, revision, records:{}}
+      : {version:1, mode:'legacy-batches-v1', materialised:false, revision, paths:Object.keys(records), batchSize:10})));
+    vi.stubGlobal('fetch', request);
+    await expect(fetchVersionedPersonalState('reader/private-library', oauth)).rejects.toThrow('Incomplete personal-state batch');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
   it('still fails closed on an invalid snapshot without writing', async () => {
     const request = vi.fn(async () => new Response(JSON.stringify({version: 1, materialised: false, records: {'bad-path': {value: {}, revision: 'a'.repeat(64)}}})));
     vi.stubGlobal('fetch', request);
