@@ -1,10 +1,10 @@
-# GitHub Workflow and Release Policy: Taiyou's Personal Library
+# GitHub Workflow and Release Policy: Taiyou's Novel Library
 
 **Current production process: reconciled 6 December 2026.** This document replaces the retired manual-only/HF Spaces release instructions. Read [`AGENTS.md`](AGENTS.md) and the [full testing and release runbook](docs/TESTING_RELEASE_RUNBOOK.md).
 
 ## Repository and production
 - GitHub: `AdityaSreevatsaK/Taiyous-Novel-Library`, source **public**, canonical `master`.
-- Cloudflare Pages: `https://taiyous-personal-library.pages.dev`, project `taiyous-personal-library`.
+- Cloudflare Pages: `https://taiyous-novel-library.pages.dev`, project `taiyous-novel-library`.
 - Backend: protected same-origin Cloudflare Pages Functions.
 - Novel files: private HF Dataset `AdityaSreevatsaK/Taiyous-Novels`; no EPUB/ZIP or owner tokens in Git.
 - Former `dev` branch and Hugging Face Spaces staging are retired. The Hugging Face **Dataset** is not retired.
@@ -47,4 +47,4 @@ For full procedures, see [AI agent playbook](docs/AI_AGENT_PLAYBOOK.md), [testin
 
 ## Preview and release evidence
 
-See [verified baseline](docs/PROJECT_STATE.md). The static preview publisher permits only two fixed non-production aliases, validates artefacts, installs fixed Wrangler without Cloudflare secrets and scopes credentials to publishing. Smart Reader #150 remains draft pending explicit owner latency approval; a green matrix alone does not authorise merge.
+See [verified baseline](docs/PROJECT_STATE.md). The static preview publisher permits only two fixed non-production aliases, validates artefacts, installs fixed Wrangler without Cloudflare secrets and scopes credentials to publishing. Smart Reader #150 merged as owner-approved opt-in on 14 December. A green matrix alone does not establish real-device acceptance. See [Actions housekeeping](docs/ACTIONS_HOUSEKEEPING.md) for retention, audit preservation and zero-cost operation.

@@ -142,3 +142,7 @@ See [Project State](PROJECT_STATE.md) for exact master Verify, CodeQL, productio
 ## Cloudflare deployment retention
 
 Use the [retention runbook](PAGES_DEPLOYMENT_RETENTION.md). The maintenance workflow is separate from deployment and uses a reviewed exact inventory fingerprint; only manual apply can delete, without force. Do not deploy or roll back during apply.
+
+## GitHub Actions cost and storage
+
+See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). Verify and CodeQL cancel superseded checks for the same PR only; master pushes retain exact-SHA gates. Synthetic catalogue measurements stay in logs and summaries, not duplicated ZIPs. Deployment handoffs, preview packages and specialised diagnostics retain seven days; validation-only deployment runs no longer upload an unused build. Keep independent deployment validation, private provider tests and security scans mandatory. Cloudflare deployment cleanup is separate.
