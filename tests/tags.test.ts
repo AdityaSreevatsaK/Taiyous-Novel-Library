@@ -82,3 +82,10 @@ describe('library-wide personal tag suggestions', () => {
   expect(includesTag(book,'Second Chance')).toBe(true);
   expect(suggestExistingTags('Second Chance',tagCounts([book]).map(x=>x.tag))).toEqual(['Second Chance']);
 });
+
+it('sorts navigation tags alphabetically while retaining popularity counts', async () => {
+  const {alphabeticalTagCounts}=await import('../src/lib/tags');
+  const books=[novel('one',['Zebra'],['Adventure']),novel('two',['Zebra'],[])];
+  expect(alphabeticalTagCounts(books)).toEqual([{tag:'Adventure',count:1},{tag:'Zebra',count:2}]);
+  expect(tagCounts(books)[0].tag).toBe('Zebra');
+});

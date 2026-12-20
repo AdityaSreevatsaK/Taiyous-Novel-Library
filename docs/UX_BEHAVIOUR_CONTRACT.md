@@ -273,3 +273,5 @@ Optimised mode-specific decoration: off skips processing, quotes skips inferred 
 - The same cloud settings control appears on the library and novel details headers, not the EPUB chapter reader. Display pending counts and privacy-safe grouped sync failure reasons. Display all merged source/personal tags; a combined display limit must never hide saved personal tags.
 
 - The details header has exactly one cloud settings button and one theme selector, in addition to its home link and quick navigation. Both popovers must fit the viewport; chapter readers retain no cloud control. This supersedes the old theme-only details-header rule.
+
+- The Tags navigation menu and shelf tag filter list labels alphabetically (case-insensitive natural order), retaining counts. Popularity-based analytics and suggestions retain their own ranking.

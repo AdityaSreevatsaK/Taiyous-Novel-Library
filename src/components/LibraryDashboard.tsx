@@ -23,7 +23,7 @@ import PublicationCornerRibbon from './PublicationCornerRibbon';
 import { openNovelInCurrentTab, openInternalLinkInCurrentTab, revealClippedLinkTitle } from '../lib/novel-links';
 import { buildNovelRouteIndex, namedNovelUrl } from '../lib/routes';
 import { cataloguePage, readCatalogueHistoryPage, catalogueHistoryState } from '../lib/catalogue-page';
-import { bookTags, includesTag, tagCounts } from '../lib/tags';
+import { bookTags, includesTag, alphabeticalTagCounts } from '../lib/tags';
 import type { CloudSession } from '../lib/cloud';
 import { collectionAncestors, collectionChildren, collectionDescendantIds, collectionTree, type BookCollection } from '../lib/collections';
 import { libraryAuthorUrl, libraryCollectionUrl, libraryShelfUrl, libraryTagUrl, parseLibraryViewPath, type ShelfFilter } from '../lib/library-routes';
@@ -321,7 +321,7 @@ export default function LibraryDashboard({
   const [creatingSubcollection, setCreatingSubcollection] = useState(false);
   const [newSubcollectionName, setNewSubcollectionName] = useState('');
   const [collectionError, setCollectionError] = useState<string | null>(null);
-  const availableTags = useMemo(() => tagCounts(books), [books]);
+  const availableTags = useMemo(() => alphabeticalTagCounts(books), [books]);
   const novelRoutes = useMemo(() => buildNovelRouteIndex(allBooks), [allBooks]);
   const cachedIds = useMemo(() => new Set(cachedEpubIds), [cachedEpubIds]);
   // URL tag slugs are lowercase, but headings retain catalogue typography.

@@ -71,12 +71,12 @@ const bulk = (method: 'GET' | 'POST' = 'GET', validOrigin = true) =>
     } : {},
     ...(method === 'POST' ? { body: JSON.stringify({ operation: 'bootstrap' }) } : {}),
   }), repo, 'isolated-test-token', json);
-const doc = (method: 'GET' | 'PATCH', path: string, baseRevision?: string | null, value?: unknown) =>
+const doc = (method: 'GET' | 'PATCH', path: string, baseRevision?: string | null, value?: unknown, selectiveLegacy = false) =>
   personalRequest(new Request(origin + '/api/library?action=personal' +
     (method === 'GET' ? '&path=' + encodeURIComponent(path) : ''), {
     method, ...(method === 'PATCH' ? {
       headers: { Origin: origin, 'X-Taiyou-Request': 'personal-sync', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path, baseRevision, value }),
+      body: JSON.stringify({ path, baseRevision, value, ...(selectiveLegacy ? {selectiveLegacy:true} : {}) }),
     } : {}),
   }), repo, 'isolated-test-token', json);
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -207,6 +207,58 @@ describe('bulk personal-state migration and selective PATCH', () => {
       .toEqual([progressPath, statePath].sort());
   });
 
+  it('updates a legacy record without a full legacy scan or partial index', async () => {
+    const unrelated = Object.fromEntries(Array.from({length:60}, (_,i) => {
+      const key=(i+1).toString(16).padStart(24,'0');
+      return ['data/personal/progress/'+key+'.json',progress(key,10)];
+    }));
+    fixture({...unrelated,[progressPath]:progress(id,10),[reviewPath]:review});
+    const before = new Map(files);
+    const base = await (await doc('GET',progressPath)).json() as {revision:string};
+    urls=[];
+    const saved=await doc('PATCH',progressPath,base.revision,progress(id,60),true);
+    expect(saved.status).toBe(200);
+    expect(commitCount).toBe(1);
+    expect(files.has(statePath)).toBe(false);
+    expect(urls.filter(url=>url.includes('/resolve/'))).toHaveLength(2);
+    expect(urls.some(url=>url.includes('/tree/'))).toBe(false);
+    expect(JSON.parse(files.get(progressPath)!).progress).toBe(60);
+    for(const [key,value] of before) if(key!==progressPath) expect(files.get(key)).toBe(value);
+    expect((await doc('PATCH',progressPath,base.revision,progress(id,80),true)).status).toBe(409);
+    expect(commitCount).toBe(1);
+  });
+  it('retains atomic index and sidecar writes for selective clients when an index exists', async () => {
+    fixture({[progressPath]:progress(id,10),[reviewPath]:review});
+    expect((await bulk('POST')).status).toBe(200);
+    const base=await (await doc('GET',progressPath)).json() as {revision:string};
+    const saved=await doc('PATCH',progressPath,base.revision,progress(id,60),true);
+    expect(saved.status).toBe(200);
+    const index=JSON.parse(files.get(statePath)!);
+    expect(index.records[progressPath].value.progress).toBe(60);
+    expect(index.records[reviewPath].value).toEqual(review);
+    expect(vi.mocked(commit).mock.calls.at(-1)?.[0].operations.map(op=>op.path).sort()).toEqual([progressPath,statePath].sort());
+    const current=await saved.json() as {revision:string};
+    const count=commitCount;
+    expect((await doc('PATCH',progressPath,current.revision,progress(id,60),true)).status).toBe(200);
+    expect(commitCount).toBe(count);
+  });
+  it('keeps selective legacy writes revision-safe during concurrent index creation', async () => {
+    fixture({[progressPath]:progress(id,10),[reviewPath]:review});
+    const base=await (await doc('GET',progressPath)).json() as {revision:string};
+    const original=vi.mocked(commit).getMockImplementation()!;
+    vi.mocked(commit).mockImplementationOnce(async input=>{
+      // A concurrent bootstrap wins the first CAS. Its complete snapshot
+      // must remain intact when the next attempt observes the new parent.
+      const snapshot=await (await bulk()).json() as {version:number;records:Record<string,unknown>};
+      await original({...input,operations:[{operation:'addOrUpdate',path:statePath,
+        content:new Blob([JSON.stringify({version:1,records:snapshot.records})])}]});
+      throw new Error('409 parentCommit conflict');
+    });
+    expect((await doc('PATCH',progressPath,base.revision,progress(id,60),true)).status).toBe(200);
+    const state=JSON.parse(files.get(statePath)!);
+    expect(state.records[progressPath].value.progress).toBe(60);
+    expect(state.records[reviewPath].value).toEqual(review);
+  });
   it('fails closed on malformed or oversized PATCH payloads without touching private data', async () => {
     fixture({ [progressPath]: progress(id, 10), [reviewPath]: review });
     expect((await bulk('POST')).status).toBe(200);

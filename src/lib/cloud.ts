@@ -666,7 +666,9 @@ function validateBulkPersonalState(value: unknown): CloudBulkPersonalState {
     throw new Error('Invalid bulk personal-state version');
   }
   const entries = Object.create(null) as Record<string, CloudRevisionSnapshot<unknown>>;
-  for (const [path, item] of Object.entries(raw.records as Record<string, unknown>)) {
+  const items = Object.entries(raw.records as Record<string, unknown>);
+  if (items.length > 950) throw new Error('Bulk personal state exceeds safety limit');
+  for (const [path, item] of items) {
     const record = item as Record<string, unknown> | null;
     if (!PERSONAL_BULK_PATH.test(path) || !record || typeof record !== 'object' ||
         typeof record.revision !== 'string' || !/^[a-f0-9]{64}$/.test(record.revision) ||
@@ -674,7 +676,6 @@ function validateBulkPersonalState(value: unknown): CloudBulkPersonalState {
       throw new Error('Invalid bulk personal record or revision');
     }
     entries[path] = { value: record.value, revision: record.revision };
-    if (Object.keys(entries).length > 950) throw new Error('Bulk personal state exceeds safety limit');
   }
   return { records: entries, materialised: raw.materialised, ...(raw.reviewDomainsSupported === true ? { reviewDomainsSupported: true } : {}) };
 }
@@ -707,8 +708,8 @@ export async function fetchVersionedPersonalState(
   };
   // A validated pinned legacy snapshot is just as usable as the materialised
   // index. Reading must never require an HF write or discard a successful GET.
-  // The existing revision-checked personal PATCH materialises the index and
-  // updates its sidecar atomically when a real edit needs saving.
+  // New writes use a bounded sidecar CAS while the index is absent;
+  // an existing index and its sidecar are always updated atomically.
   return retryTransientRead(read);
 }
 
@@ -780,11 +781,11 @@ async function sendPersonalPatch<T>(
   const response = await fetch('/api/library?action=personal', {
     method: 'PATCH', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Taiyou-Request': 'personal-sync' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, selectiveLegacy: true }),
   });
   const result = await response.json().catch(() => ({})) as {
     conflict?: boolean; value?: unknown; revision?: unknown; error?: string; reviewDomainsSupported?: boolean;
-    code?: unknown; phase?: unknown; upstreamStatus?: unknown;
+    code?: unknown; phase?: unknown; upstreamStatus?: unknown; stateMode?: unknown; failureKind?: unknown;
   };
   if (response.status === 409 && result.conflict === true &&
       (result.revision === null || (typeof result.revision === 'string' &&
@@ -799,8 +800,11 @@ async function sendPersonalPatch<T>(
     const code = SYNC_CODES.find(value => value === result.code);
     const phase = SYNC_PHASES.find(value => value === result.phase);
     const status = typeof result.upstreamStatus === 'number' && Number.isInteger(result.upstreamStatus) && result.upstreamStatus >= 400 && result.upstreamStatus <= 599 ? result.upstreamStatus : undefined;
+    const stateMode = ['legacy-sidecar','indexed','legacy-bootstrap'].find(value => value === result.stateMode);
+    const failureKind = ['subrequest-limit','timeout','transport-or-response','upstream-http'].find(value => value === result.failureKind);
     throw new PersonalSyncWriteError(result.error || 'Private cloud write failed (' + response.status + ')',
-      [code || 'private write failed', 'HTTP ' + response.status, phase, status === undefined ? undefined : 'upstream ' + status].filter(Boolean).join(', '));
+      [code || 'private write failed', 'HTTP ' + response.status, phase, status === undefined ? undefined : 'upstream ' + status,
+        stateMode, failureKind].filter(Boolean).join(', '));
   }
   if (typeof result.revision !== 'string' || !REVISION_PATTERN.test(result.revision)) {
     throw new Error('Cloud write returned an invalid revision; local change remains pending');
