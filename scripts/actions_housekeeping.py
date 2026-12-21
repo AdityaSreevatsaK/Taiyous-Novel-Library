@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from collections import Counter
 
 REPO = "AdityaSreevatsaK/Taiyous-Novel-Library"
@@ -32,14 +33,29 @@ def api(path, *, pages=False, delete=False):
     return None if delete else json.loads(result.stdout)
 
 def inventory(path, key):
-    pages = api(path + ("&" if "?" in path else "?") + "per_page=100", pages=True)
-    if not pages or not all(isinstance(p.get(key), list) for p in pages):
-        raise RuntimeError("Incomplete inventory: " + key)
-    rows = [row for p in pages for row in p[key]]
-    unique = {row["id"]: row for row in rows}
-    if len(unique) != pages[0]["total_count"] or len(rows) != len(unique):
-        raise RuntimeError("Inventory changed during pagination: " + key)
-    return list(unique.values())
+    # Concurrent CI can add runs while pagination is in progress. Retry only
+    # this read, never a DELETE or an ambiguous write.
+    for attempt in range(3):
+        pages = api(path + ("&" if "?" in path else "?") + "per_page=100", pages=True)
+        if not pages or not all(isinstance(p.get(key), list) for p in pages):
+            raise RuntimeError("Incomplete inventory: " + key)
+        rows = [row for p in pages for row in p[key]]
+        unique = {row["id"]: row for row in rows}
+        if (len(unique) == pages[0]["total_count"] == pages[-1]["total_count"]
+                and len(rows) == len(unique)):
+            return list(unique.values())
+        if attempt < 2:
+            print("Read-only inventory retry:", key)
+            time.sleep(attempt + 1)
+    raise RuntimeError("Inventory changed during pagination: " + key)
+
+def branch_refs():
+    result = subprocess.run(["git", "ls-remote", "--heads", "origin"],
+                            check=True, capture_output=True, text=True)
+    refs = {line.split()[1] for line in result.stdout.splitlines()}
+    if "refs/heads/master" not in refs or any(not r.startswith("refs/heads/") for r in refs):
+        raise RuntimeError("Incomplete live branch inventory")
+    return refs
 
 def referenced(identifier):
     # Never remove a directly cited ID in the current tracked source/docs.
@@ -83,13 +99,17 @@ def artifact_candidates(artifacts, runs, now, is_referenced):
             continue
         yield a
 
-def cache_candidates(caches, now, closed_pr):
+def cache_candidates(caches, now, closed_pr, live_branches=None):
     for c in caches:
         ref = c.get("ref", "")
         match = re.fullmatch(r"refs/pull/([0-9]+)/merge", ref)
-        # Only old, reconstructible caches for confirmed closed PRs. Preserve
-        # master, active branches, unknown refs and recent caches.
-        if match and age(c["last_accessed_at"], now) >= 7 * DAY and closed_pr(int(match[1])):
+        if age(c["last_accessed_at"], now) < 7 * DAY:
+            continue
+        if match and closed_pr(int(match[1])):
+            yield c
+        elif (live_branches is not None and ref.startswith("refs/heads/")
+              and ref != "refs/heads/master" and ref not in live_branches):
+            # An independently verified, absent branch has no live consumer.
             yield c
 
 def run_candidates(runs, artifacts, now, is_referenced):
@@ -121,8 +141,17 @@ def main():
     for a in artifact_candidates(artifacts, runs, now, referenced):
         planned.append(("artifacts", a["id"], a["size_in_bytes"] if not a["expired"] else 0,
                         (a.get("workflow_run") or {})["id"]))
-    for c in cache_candidates(caches, now, closed_pr):
-        planned.append(("caches", c["id"], c["size_in_bytes"], int(c["ref"].split("/")[2])))
+    live_branches = branch_refs()
+    for c in caches:
+        # Do not expose cache keys or content; ref type, ID, age and size are enough.
+        ref = c.get("ref", "")
+        state = ("live-branch" if ref in live_branches else
+                 "absent-branch" if ref.startswith("refs/heads/") else
+                 "pull-request" if re.fullmatch(r"refs/pull/[0-9]+/merge", ref) else "unknown")
+        print("cache inventory", c["id"], state, c["last_accessed_at"], c["size_in_bytes"])
+    for c in cache_candidates(caches, now, closed_pr, live_branches):
+        if not referenced(c["id"]):
+            planned.append(("caches", c["id"], c["size_in_bytes"], c["ref"]))
     for r in run_candidates(runs, artifacts, now, referenced):
         # Refuse deletion if any job exists: even a cancelled deployment
         # may have executed a side effect or retained useful logs.
@@ -135,6 +164,7 @@ def main():
     for kind, identifier, size, _ in planned:
         print("candidate", kind, identifier, size)
     removed = Counter()
+    removed_ids = {kind: set() for kind in ('artifacts', 'caches', 'runs')}
     reclaimed = 0
     try:
         if args.apply:
@@ -146,13 +176,11 @@ def main():
                     if api(f"actions/runs/{guard}")["status"] != "completed":
                         continue
                 elif kind == "caches":
-                    if not closed_pr(guard):
-                        continue
-                    # Re-read current cache metadata before deleting; stale
-                    # inventory or recent access must not cause deletion.
+                    # Re-read current cache and branch metadata before deletion.
                     current = next((c for c in inventory("actions/caches", "actions_caches")
                                     if c["id"] == identifier), None)
-                    if not current or not list(cache_candidates([current], now, closed_pr)):
+                    if (not current or current.get("ref") != guard
+                            or not list(cache_candidates([current], now, closed_pr, branch_refs()))):
                         continue
                 else:
                     fresh = api(f"actions/runs/{identifier}")
@@ -163,6 +191,7 @@ def main():
                         continue
                 api(f"actions/{kind}/{identifier}", delete=True)
                 removed[kind] += 1
+                removed_ids[kind].add(identifier)
                 reclaimed += size
                 print("deleted", kind, identifier, size)
     finally:
@@ -176,6 +205,9 @@ def main():
         remaining_a = inventory("actions/artifacts", "artifacts")
         remaining_c = inventory("actions/caches", "actions_caches")
         remaining_r = inventory("actions/runs", "workflow_runs")
+        for kind, rows in (("artifacts", remaining_a), ("caches", remaining_c), ("runs", remaining_r)):
+            if removed_ids[kind].intersection(row["id"] for row in rows):
+                raise RuntimeError("Deletion still visible in fresh inventory: " + kind)
         print("After:", len(remaining_r), "runs;", len(remaining_a), "artefacts;",
               sum(a["size_in_bytes"] for a in remaining_a if not a["expired"]), "unexpired artefact bytes;",
               len(remaining_c), "caches;", sum(c["size_in_bytes"] for c in remaining_c), "cache bytes")

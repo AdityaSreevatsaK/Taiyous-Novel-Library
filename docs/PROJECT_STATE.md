@@ -57,7 +57,7 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 
 | #172 | Canonical docs, dynamic preflight and private coordination duty merged at `8ac8ec5e` |
 | #173 | Actions storage policy merged/deployed; 61 artefacts and 62 cancelled runs deleted, 6,854,479 known bytes; final run inventory check failed on concurrent pagination |
-| #174 | Housekeeping retry/cache verification and redundant trigger fixes: open PR, candidate Verify [50609011457](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50609011457) and CodeQL [50609011543](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50609011543) passed; not merged or deployed |
+| #174 | Housekeeping retry/cache verification and redundant trigger fixes: open PR, original candidate Verify [50609011457](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50609011457) and CodeQL [50609011543](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50609011543) passed; reconcile against current master; renewed CI and live apply required |
 | #175 | Revision-aware incremental reads, failure drain, 60-second foreground cooldown; deployed and disposable-HF verified as above |
 
 ## Roadmap and open gates

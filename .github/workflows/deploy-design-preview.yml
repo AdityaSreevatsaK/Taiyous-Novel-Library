@@ -1,9 +1,6 @@
 name: Deploy Design Preview
 on:
-  # Changes to the allowlisted preview pipeline refresh the reader preview.
-  push:
-    branches: [master]
-    paths: [.github/workflows/deploy-design-preview.yml]
+  # Manual preview or verified update of an allowlisted feature PR only.
   workflow_dispatch:
     inputs:
       preview:
@@ -60,12 +57,12 @@ jobs:
               [[ "$VERIFIED_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
               ref="$VERIFIED_SHA" ;;
             workflow_dispatch) target="$REQUESTED" ;;
-            push) target=smart-reader ;;
             *) exit 1 ;;
           esac
           case "$target" in
             design) branch='design/library-explorations-20261112' ;;
-            smart-reader) branch='feature/smart-reader-formatting' ;;
+            # Smart Reader is merged; manual preview uses the dispatch revision.
+            smart-reader) branch="$GITHUB_SHA" ;;
             *) exit 1 ;;
           esac
           echo "preview=$target" >> "$GITHUB_OUTPUT"
