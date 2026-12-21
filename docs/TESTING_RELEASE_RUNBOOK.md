@@ -150,3 +150,5 @@ See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). Verify and CodeQL cancel su
 ### Incremental personal-state acceptance
 
 Verify initial legacy batch coverage, same-revision single GET, changed-revision changed/new-file-only reads, removed-path complete inventory, missing blob-hint fallback, indexed conditional response, invalid/unauthenticated unchanged response rejection, failure drain before snapshot restart, and rapid focus/visibility no-refetch. Confirm no cache reuse across repository/session identity and no persistent remote snapshot or bootstrap write. Keep read/write CAS and failure-pause tests. Real owner request counts and latency are separate from synthetic evidence.
+
+#175 executed real disposable integration and exact production publication; see [Project State](PROJECT_STATE.md) for evidence. For documentation-only PRs use the normal mandatory Verify/CodeQL flow; never claim an untriggered provider workflow ran. Keep [Actions housekeeping](ACTIONS_HOUSEKEEPING.md) status and private coordination current.
