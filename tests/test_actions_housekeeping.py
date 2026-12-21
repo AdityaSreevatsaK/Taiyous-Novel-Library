@@ -40,6 +40,26 @@ class HousekeepingTests(unittest.TestCase):
                                      (3,"refs/heads/active",20),(4,"refs/heads/master",40)]]
         self.assertEqual([c["id"] for c in cache_candidates(
             rows, NOW, lambda n:False, {"refs/heads/master","refs/heads/active"})], [1])
+    def test_redundant_master_traps_keep_recent_distinct_keys_and_versions(self):
+        def trap(i, created, accessed, ref="refs/heads/master", family="codeql-trap-1-2.27.7-javascript", version="v1", sha=None):
+            return {"id":i, "ref":ref, "key":family+"-"+(sha or format(i, "040x")),
+                    "version":version, "created_at":date(created), "last_accessed_at":date(accessed)}
+        rows = [
+            trap(1,1,1), trap(2,2,2),
+            trap(3,12,12), trap(4,15,1), trap(5,3,3),
+            trap(6,20,20,version="v2"),
+            trap(7,20,20,family="codeql-trap-1-2.28.0-javascript"),
+            trap(8,20,20,ref="refs/heads/active"),
+            trap(9,20,20,family="arbitrary-cache"),
+            trap(10,20,20,sha=format(1,"040x")),
+            trap(11,20,20,version=""),
+        ]
+        self.assertEqual([c["id"] for c in cache_candidates(rows, NOW, lambda n:False,
+                         {"refs/heads/master","refs/heads/active"})], [3])
+        # With only a single remaining/newer distinct key, the fresh guard
+        # must not allow removal of either cache.
+        self.assertEqual(list(cache_candidates([rows[0],rows[2]], NOW, lambda n:False,
+                         {"refs/heads/master"})), [])
     @patch("actions_housekeeping.time.sleep")
     @patch("actions_housekeeping.api")
     def test_inventory_read_retry(self, api, sleep):

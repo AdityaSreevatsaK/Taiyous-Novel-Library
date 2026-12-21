@@ -4,7 +4,9 @@ on:
   # No recurring schedule or untrusted PR execution.
   push:
     branches: [master]
-    paths: [.github/workflows/actions-housekeeping.yml]
+    paths:
+      - .github/workflows/actions-housekeeping.yml
+      - scripts/actions_housekeeping.py
   workflow_dispatch:
     inputs:
       mode:

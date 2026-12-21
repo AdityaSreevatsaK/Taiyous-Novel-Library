@@ -17,6 +17,8 @@ RETIRED = {
 DEPLOY = re.compile(r"standalone-pwa-[0-9a-f]{40}\Z")
 PREVIEW = re.compile(r"taiyou-design-preview-[0-9a-f]{40}\Z")
 DIAGNOSTIC = re.compile(r"dialogue-performance(?:-(?:desktop|mobile-simulated)-[12])?\Z")
+# Only the reconstructible JavaScript TRAP family observed in CodeQL logs.
+CODEQL_TRAP = re.compile(r"(codeql-trap-1-\d+\.\d+\.\d+-javascript)-[0-9a-f]{40}\Z")
 DAY = dt.timedelta(days=1)
 
 def age(value, now):
@@ -99,7 +101,36 @@ def artifact_candidates(artifacts, runs, now, is_referenced):
             continue
         yield a
 
+def redundant_trap_ids(caches, now, live_branches):
+    # Cache versions and CLI versions are compatibility boundaries. Retain
+    # the two newest distinct commit keys in each observed master family.
+    # Unknown, PR, non-master and incomplete metadata cannot qualify.
+    if live_branches is None or "refs/heads/master" not in live_branches:
+        return set()
+    families = {}
+    for c in caches:
+        match = CODEQL_TRAP.fullmatch(c.get("key", ""))
+        version = c.get("version")
+        if (c.get("ref") != "refs/heads/master" or not match
+                or not isinstance(version, str) or not version
+                or not c.get("created_at") or not c.get("last_accessed_at")):
+            continue
+        families.setdefault((match[1], version), []).append(c)
+    result = set()
+    for family in families.values():
+        ordered = sorted(family, key=lambda c: (age(c["created_at"], now), -c["id"]))
+        protected_keys = set()
+        for c in ordered:
+            if len(protected_keys) < 2:
+                protected_keys.add(c["key"])
+            elif (c["key"] not in protected_keys
+                  and age(c["created_at"], now) >= 7 * DAY
+                  and age(c["last_accessed_at"], now) >= 7 * DAY):
+                result.add(c["id"])
+    return result
+
 def cache_candidates(caches, now, closed_pr, live_branches=None):
+    redundant_traps = redundant_trap_ids(caches, now, live_branches)
     for c in caches:
         ref = c.get("ref", "")
         match = re.fullmatch(r"refs/pull/([0-9]+)/merge", ref)
@@ -110,6 +141,8 @@ def cache_candidates(caches, now, closed_pr, live_branches=None):
         elif (live_branches is not None and ref.startswith("refs/heads/")
               and ref != "refs/heads/master" and ref not in live_branches):
             # An independently verified, absent branch has no live consumer.
+            yield c
+        elif c["id"] in redundant_traps:
             yield c
 
 def run_candidates(runs, artifacts, now, is_referenced):
@@ -177,10 +210,11 @@ def main():
                         continue
                 elif kind == "caches":
                     # Re-read current cache and branch metadata before deletion.
-                    current = next((c for c in inventory("actions/caches", "actions_caches")
-                                    if c["id"] == identifier), None)
-                    if (not current or current.get("ref") != guard
-                            or not list(cache_candidates([current], now, closed_pr, branch_refs()))):
+                    fresh_caches = inventory("actions/caches", "actions_caches")
+                    current = next((c for c in fresh_caches if c["id"] == identifier), None)
+                    if (not current or current.get("ref") != guard or referenced(identifier)
+                            or identifier not in {c["id"] for c in cache_candidates(
+                                fresh_caches, dt.datetime.now(dt.timezone.utc), closed_pr, branch_refs())}):
                         continue
                 else:
                     fresh = api(f"actions/runs/{identifier}")
