@@ -1,6 +1,6 @@
 # Operations, Decisions and Backlog
 
-Last reconciled: 20 December 2026. See [Project State](PROJECT_STATE.md) for audited SHA, release evidence, capability classifications and prioritised roadmap. This guide contains procedures and incident history, not live telemetry.
+Last reconciled: 21 December 2026. See [Project State](PROJECT_STATE.md) for audited SHA, release evidence, capability classifications and prioritised roadmap. This guide contains procedures and incident history, not live telemetry.
 
 ## Operational invariants
 
@@ -108,7 +108,7 @@ Cloudflare Access previously redirected the public `/oauth-client.json` metadata
 ### Cross-device progress, review or collection conflict
 
 1. Preserve the current local record, pending marker, last observed content revision and both competing remote values.
-2. Determine whether the affected field is sync-supported progress/CFI/Finished, review/notes/Trying out or collections. Personal tags, custom synopsis, typography and usage analytics remain device-local.
+2. Determine whether the affected field is sync-supported progress/CFI/Finished, review/notes/Trying out or collections. Personal tags and custom synopsis sync through revisioned private notes; typography and usage analytics remain device-local.
 3. Refresh the authenticated snapshot and compare opaque **content revisions**, not clocks. An unseen third-device write must require a fresh comparison.
 4. Resolve through the app's explicit **cloud** or **device** choice. Keep edits pending if a write fails or the result is ambiguous; never reset a revision to force a successful save.
 5. Use a disposable private dataset for concurrency/failure injection. PR #110's isolated test establishes the shipping API boundary, not interactive provider consent or live production state.
@@ -163,3 +163,7 @@ Owner screenshot now reports Cannot read bulk personal state (502), distinct fro
 ### 20 December 2026: release reconciliation and continued troubleshooting
 
 #169–171 deployed; see [Project State](PROJECT_STATE.md). The owner observed catalogue success (778 ms), three bulk 502s (~9 s) and the old protocol's generic response before #171. The bounded protocol fixes a concrete unbounded-request design; actual owner failure mode and latency remain unverified. Browser CI initially failed because the old three-attempt assertion conflicted with the new two-attempt contract; the corrected fixture exercises bounded manifest/batch GETs, failure pause and local preservation. Never weaken checks for a green run. After publication, inspect current Network request mode and safe stage/reason, catalogue time, batch counts/timing and pending writes. If the client still calls the unqualified endpoint, check asset/service-worker version and reload without clearing site data. Index validation failure: preserve data, investigate read-only and do not fall back to partial data. Provider 502 alone is not proof of subrequest exhaustion. Never request tokens or unredacted private records.
+
+### 21 December: incremental refresh and housekeeping
+
+#175 is merged and deployed; actual disposable HF/two-browser acceptance executed. See [Project State](PROJECT_STATE.md). Repeated successful bulk calls after #171 reflected bounded batches and repeated full retrieval, not proof of an infinite loop. Check cold vs warm refresh separately; unchanged warm personal state should need one GET, changed legacy data only necessary batches when OIDs match. A full browser reload loses the in-memory snapshot by design. Do not clear local storage to improve counts. Inspect safe stage/reason, response mode, batch counts and actual timings without recording private payloads. #173 cleanup acknowledged deletions but its final inventory changed during pagination; #174 is the separate reviewed follow-up, not yet active. See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md).

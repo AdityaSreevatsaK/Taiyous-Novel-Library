@@ -126,6 +126,71 @@ describe('bulk personal reads do not require migration writes', () => {
     expect((await fetchVersionedPersonalState('reader/private-library', oauth)).records).toEqual(records);
     expect(request).toHaveBeenCalledTimes(3);
   });
+  it('uses one authenticated revision check for unchanged state and only fetches changed legacy records', async () => {
+    const paths = Object.keys(records);
+    const rev1 = 'd'.repeat(40), rev2 = 'e'.repeat(40);
+    let revision = rev1;
+    let current: Record<string, {revision:string; value:unknown}> = { ...records };
+    let fileVersions: Record<string, string> = Object.fromEntries(paths.map((path, i) => [path, String(i + 1).repeat(40)]));
+    const request = vi.fn(async (url: string) => {
+      const query = new URL(url, 'https://example.test').searchParams;
+      if (!query.has('revision')) {
+        if (query.get('knownRevision') === revision) return new Response(JSON.stringify({version:1, mode:'unchanged-v1', revision}));
+        return new Response(JSON.stringify({version:1, mode:'legacy-batches-v1', materialised:false, revision,
+          paths:Object.keys(current), fileVersions, batchSize:2, reviewDomainsSupported:true}));
+      }
+      expect(query.get('revision')).toBe(revision);
+      const batch = query.getAll('path');
+      return new Response(JSON.stringify({version:1, materialised:false, revision,
+        records:Object.fromEntries(batch.map(path => [path,current[path]]))}));
+    });
+    vi.stubGlobal('fetch', request);
+    const initial = await fetchVersionedPersonalState('reader/private-library', oauth);
+    expect(request).toHaveBeenCalledTimes(3);
+    request.mockClear();
+    const unchanged = await fetchVersionedPersonalState('reader/private-library', oauth, initial);
+    expect(unchanged).toBe(initial);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0]).toContain('knownRevision=' + rev1);
+    revision = rev2;
+    current = { ...current, [paths[0]]: {revision:'f'.repeat(64), value:{progress:67}} };
+    delete current[paths[2]];
+    fileVersions = {...fileVersions, [paths[0]]:'9'.repeat(40)};
+    delete fileVersions[paths[2]];
+    request.mockClear();
+    const changed = await fetchVersionedPersonalState('reader/private-library', oauth, initial);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(new URL(request.mock.calls[1][0], 'https://example.test').searchParams.getAll('path')).toEqual([paths[0]]);
+    expect(changed.records).toEqual(current);
+    expect(changed.datasetRevision).toBe(rev2);
+    // An inventory with unknown blob metadata must re-read rather than trust old data.
+    revision = 'f'.repeat(40);
+    fileVersions = {};
+    request.mockClear();
+    const safeFallback = await fetchVersionedPersonalState('reader/private-library', oauth, changed);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(safeFallback.records).toEqual(current);
+  });
+  it('rejects unexpected unchanged responses without a matching cached snapshot', async () => {
+    const revision = 'd'.repeat(40);
+    const request = vi.fn(async () => new Response(JSON.stringify({version:1, mode:'unchanged-v1', revision})));
+    vi.stubGlobal('fetch', request);
+    await expect(fetchVersionedPersonalState('reader/private-library', oauth)).rejects.toThrow('Unexpected unchanged');
+    await expect(fetchVersionedPersonalState('reader/private-library', oauth, {
+      materialised:false, records, datasetRevision:'e'.repeat(40),
+    })).rejects.toThrow('Unexpected unchanged');
+  });
+  it('conditionally reuses indexed state but fetches it when the revision changes', async () => {
+    const first = 'd'.repeat(40), second = 'e'.repeat(40);
+    const request = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({version:1, materialised:true, revision:first, records})))
+      .mockResolvedValueOnce(new Response(JSON.stringify({version:1, mode:'unchanged-v1', revision:first})))
+      .mockResolvedValueOnce(new Response(JSON.stringify({version:1, materialised:true, revision:second, records})));
+    vi.stubGlobal('fetch', request);
+    const initial = await fetchVersionedPersonalState('reader/private-library', oauth);
+    expect((await fetchVersionedPersonalState('reader/private-library', oauth, initial))).toBe(initial);
+    expect((await fetchVersionedPersonalState('reader/private-library', oauth, initial)).datasetRevision).toBe(second);
+    expect(request).toHaveBeenCalledTimes(3);
+  });
   it('rejects incomplete batches rather than interpreting absent records as deleted', async () => {
     const revision = 'd'.repeat(40);
     const request = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('revision=')

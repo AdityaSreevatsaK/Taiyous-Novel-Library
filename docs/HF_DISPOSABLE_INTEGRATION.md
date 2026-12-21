@@ -28,3 +28,7 @@ For local use, install huggingface_hub in an isolated Python environment and pro
 Never point this workflow at the production dataset. Never weaken owner validation, Secure cookie handling, TLS verification, path validation or revision checks to make the test pass.
 
 See docs/ISOLATED_TWO_BROWSER_ACCEPTANCE.md for test architecture and limitations, docs/ISSUE_34_REVISION_SAFE_SYNC.md for the delivered change, and docs/TESTING_RELEASE_RUNBOOK.md for release gates.
+
+## Incremental refresh acceptance
+
+#175 real disposable acceptance executed successfully in [50660370862](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370862). The shipping gateway test checks private Hub tree blob OIDs, exact unchanged revision and changed indexed response, in addition to existing CAS and two-browser coverage. The blocked-secret step was skipped. This is not owner-account or interactive consent acceptance; see [Project State](PROJECT_STATE.md).

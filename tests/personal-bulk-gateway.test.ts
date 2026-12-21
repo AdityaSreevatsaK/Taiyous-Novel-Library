@@ -181,6 +181,34 @@ describe('bulk personal-state migration and selective PATCH', () => {
     expect((await read('&' + safe)).status).toBe(409);
     expect(commitCount).toBe(0);
   });
+  it('returns unchanged only after verifying the current private dataset revision', async () => {
+    fixture({ [progressPath]: progress(id, 42) });
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/tree/' + sha + '/data/personal?')) {
+        urls.push(url);
+        return asResponse([{type:'file', path:progressPath, oid:shaOf('f')}]);
+      }
+      return baseFetch(input);
+    }));
+    const read = (query: string) => personalBulkRequest(new Request(origin + '/api/library?action=personal-bulk&mode=bounded-v1' + query), repo, 'isolated-test-token', json);
+    const initial = await (await read('')).json();
+    expect(initial).toMatchObject({revision:sha, fileVersions:{[progressPath]:shaOf('f')}});
+    const known = '&knownRevision=' + sha;
+    urls = [];
+    expect(await (await read(known)).json()).toEqual({version:1, mode:'unchanged-v1', revision:sha});
+    expect(urls).toEqual(['https://huggingface.co/api/datasets/' + repo]);
+    expect((await read('&knownRevision=invalid')).status).toBe(400);
+    expect((await read(known + '&revision=' + sha + '&path=' + progressPath)).status).toBe(400);
+    privateRepo = false;
+    expect((await read(known)).status).toBe(502);
+    privateRepo = true;
+    sha = shaOf('b');
+    const changed = await (await read(known)).json();
+    expect(changed).toMatchObject({mode:'legacy-batches-v1', revision:sha, paths:[progressPath]});
+    expect(commitCount).toBe(0);
+  });
   it('preserves the indexed fast path and fails closed on an invalid index', async () => {
     fixture({ [progressPath]: progress(id, 42) });
     expect((await bulk('POST')).status).toBe(200);

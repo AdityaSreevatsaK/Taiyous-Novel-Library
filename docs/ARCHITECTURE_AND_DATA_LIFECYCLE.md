@@ -1,6 +1,6 @@
 # Architecture and Data Lifecycle
 
-Last reconciled: 20 December 2026 against the audited base in [Project State](PROJECT_STATE.md). Current code and tests are authoritative for schemas and behaviour.
+Last reconciled: 21 December 2026 against the audited base in [Project State](PROJECT_STATE.md). Current code and tests are authoritative for schemas and behaviour.
 
 ## System topology
 
@@ -67,13 +67,14 @@ The browser's existing flat LibraryBook record is a compatibility view composed 
 
 ## Active personal-state protocol (v1)
 
-#110 established revision-safe personal state. #164, #167–169 and #171 supersede original bootstrap/refresh behaviour. Validated v1 sidecars and, when present, `data/personal/state.json` remain authoritative. Index limit 8 MiB; legacy snapshot ceiling 950 records; collection document limit 640 KiB, 500 collections, 5,000 members per collection. Check actual constants before changing.
+#110 established revision-safe personal state. #164, #167–169, #171 and #175 supersede original bootstrap/refresh behaviour. Validated v1 sidecars and, when present, `data/personal/state.json` remain authoritative. Index limit 8 MiB; legacy snapshot ceiling 950 records; collection document limit 640 KiB, 500 collections, 5,000 members per collection. Check actual constants before changing.
 
 ### Read path
 
 - OAuth-gated GET `/api/library?action=personal-bulk&mode=bounded-v1` verifies private dataset revision and pinned index. Valid index: one request. Unreadable/malformed index fails closed, not a reason for legacy fallback.
 - Absent index: enumerate actual existing allowlisted paths at immutable revision (follow tree pagination); return inventory/revision/batch size. Client reads at most ten paths per request, two concurrent browser batches, with no speculative missing-ID probes.
-- Each batch checks current dataset revision; 409 revision race restarts complete snapshot once. Validate exact keys, revisions, count, aggregate bytes and complete coverage before reconciliation. Partial data never implies deletion. At most two transient attempts per read.
+- A completed authenticated snapshot is retained in page memory only, scoped to the exact repository and session. A later GET supplies its known immutable revision; an exact match returns a small unchanged response after live private-dataset validation, with no tree/index/body downloads. A changed legacy revision enumerates the complete current tree with optional Git blob OIDs. Reuse only exact path/OID matches from the prior validated snapshot; fetch changed/new/missing-hint records in existing bounded batches. Removed paths are absent only after full current inventory validation. Missing provider hints safely fall back to normal reads. The OID is a read optimisation, never the content SHA-256 CAS token. No extra persistent private-data copy or bootstrap write.
+- Each batch checks current dataset revision; 409 revision race restarts complete snapshot once. Already-started workers drain and stop scheduling on failure before any restart. Validate exact keys, revisions, count, aggregate bytes and complete coverage before reconciliation. Partial data never implies deletion. At most two transient attempts per read.
 - Old clients retain historical unbounded GET/POST compatibility. New clients never require bootstrap POST for reads; legacy full scan can exceed Worker budgets.
 
 ### Write path
@@ -125,3 +126,5 @@ The authenticated `personal-v2-preview` GET route can inspect an explicitly stag
 ## Current implementation boundaries
 
 V1 field-level PATCH active; v2 staged/read-only preview in production with disposable-only writes. Type separation (#146) is not physical storage migration. See [Operations](OPERATIONS_DECISIONS_AND_BACKLOG.md) and [Project State](PROJECT_STATE.md) for incident and release evidence. Historical notes remain in Git.
+
+Foreground automatic refresh is throttled to 60 seconds from completion; manual refresh and reconnect remain available, and failure pause is retained. Cold page loads still need a complete first snapshot. Real disposable HF acceptance confirmed blob OIDs and conditional reads on the #175 release; actual owner request counts and latency remain unverified. See [Project State](PROJECT_STATE.md).

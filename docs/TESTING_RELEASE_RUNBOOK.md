@@ -147,4 +147,10 @@ Use the [retention runbook](PAGES_DEPLOYMENT_RETENTION.md). The maintenance work
 
 See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). Verify and CodeQL cancel superseded checks for the same PR only; master pushes retain exact-SHA gates. Synthetic catalogue measurements stay in logs and summaries, not duplicated ZIPs. Deployment handoffs, preview packages and specialised diagnostics retain seven days; validation-only deployment runs no longer upload an unused build. Keep independent deployment validation, private provider tests and security scans mandatory. Cloudflare deployment cleanup is separate.
 
-Manual Smart Reader static preview now builds the dispatched master revision, not the retired feature branch. Automatic preview publication remains restricted to successful allowlisted feature-PR verification. Cloudflare retention inventory runs weekly or manually; workflow edits do not start a redundant provider request during deployment.
+### Incremental personal-state acceptance
+
+Verify initial legacy batch coverage, same-revision single GET, changed-revision changed/new-file-only reads, removed-path complete inventory, missing blob-hint fallback, indexed conditional response, invalid/unauthenticated unchanged response rejection, failure drain before snapshot restart, and rapid focus/visibility no-refetch. Confirm no cache reuse across repository/session identity and no persistent remote snapshot or bootstrap write. Keep read/write CAS and failure-pause tests. Real owner request counts and latency are separate from synthetic evidence.
+
+#175 executed real disposable integration and exact production publication; see [Project State](PROJECT_STATE.md) for evidence. For documentation-only PRs use the normal mandatory Verify/CodeQL flow; never claim an untriggered provider workflow ran. Keep [Actions housekeeping](ACTIONS_HOUSEKEEPING.md) status and private coordination current.
+
+Manual Smart Reader static preview builds the dispatched master revision after #174; automatic preview publication remains restricted to successful allowlisted feature-PR verification. Cloudflare retention runs weekly or manually; workflow edits no longer start a second provider inventory. Verify merged-head execution before marking these changes active.
