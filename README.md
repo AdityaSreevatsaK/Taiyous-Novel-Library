@@ -22,6 +22,7 @@ A responsive, installable EPUB reader and personal novel library for desktop and
 | [Operations, Decisions and Backlog](docs/OPERATIONS_DECISIONS_AND_BACKLOG.md) | Recovery procedures, known incidents, decisions and current follow-up work |
 | [Product Vision and Evolution](docs/PRODUCT_VISION_AND_EVOLUTION.md) | Historical design decisions and maintainer reading order |
 | [Smart Reader validation](docs/SMART_READER_VALIDATION.md) | Experimental feature status, p95/p99 evidence and explicit merge gate |
+| [Actions housekeeping](docs/ACTIONS_HOUSEKEEPING.md) | Zero-cost retention, safe cleanup and verified outcomes |
 | [Project State Snapshot](docs/PROJECT_STATE.md) | Dated implementation status, release evidence and explicit unverified gaps |
 | [Comprehensive Repository Audit (20 November 2026)](docs/COMPREHENSIVE_REPOSITORY_AUDIT_2026-11-20.md) | Evidence-based security, performance and correctness findings, fixes, tests and remaining risks |
 | [Session Handover Prompt](docs/SESSION_HANDOVER_PROMPT.md) | Copyable brief to initialise a fresh assistant session |
@@ -61,7 +62,7 @@ For complete behaviour, see [Capabilities and offline behaviour](docs/CAPABILITI
 
 **Novel catalogue integrity:** The production code already guards imports with revision-checked commits and refuses unsafe catalogue overwrites. The web upload limit is about **70 MiB per file / 75 MiB per request**; use the separate Storage Controller for larger archives.
 
-**Personal sync:** V1 remains the production authority. Indexed data uses one authenticated bulk GET. With no index, the current client uses `mode=bounded-v1`: enumerate existing paths at one immutable revision, fetch at most ten allowlisted paths per request with two browser batches concurrently, validate complete coverage before reconciliation, and restart once on a snapshot revision race. Each read has at most two transient attempts. Reads never require bootstrap writes. New selective legacy PATCHes update only the target sidecar with parent CAS; an existing index and sidecar update atomically. Old clients retain their compatibility route. Tags and custom summaries sync as revisioned notes; display preferences remain local. See [architecture](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md) and [Project State](docs/PROJECT_STATE.md).
+**Personal sync:** V1 is authoritative. First authenticated snapshot uses one indexed GET or a pinned legacy inventory plus batches of at most ten paths (two concurrent). #175 reuses the last complete snapshot in page memory, scoped to the exact repository/session: an unchanged dataset revision needs only one personal-state GET; changed legacy revisions reuse exact path/blob-OID matches and fetch changed/new/missing-hint records only. Changed indexed state is retrieved in full. Complete inventory validation, CAS, bounded retries and failure pause remain mandatory; no bootstrap write or additional persistent cache. Foreground refresh has a 60-second post-completion cooldown; manual refresh/reconnect remain available. Cold reload still needs the initial snapshot. See [architecture](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md) and [Project State](docs/PROJECT_STATE.md). Tags and custom summaries sync as revisioned notes; display preferences remain local.
 
 **Backups:** Browser storage can be cleared or evicted. Keep EPUB/ZIP backups separately. Offline storage from the historical `dev.taiyous-personal-library.pages.dev` hostname does not transfer automatically to the permanent URL.
 
@@ -102,7 +103,7 @@ Smart Reader [#150](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pu
 
 V1 remains authoritative; v2 production activation and physical domain migration remain outstanding. App orchestration, catalogue position and independent revision domains are incremental, not fully closed. Bookmarks/highlights, fractional changed-edition recovery, independent encrypted production backup, owner-device acceptance, real provider revocation, distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy token removal, historical credential scanning and dashboard protection verification remain open.
 
-The dedicated disposable HF workflow executed real isolated acceptance on the 20 December baseline; this does not establish current owner OAuth writes, physical-device or backup acceptance. See [Project State](docs/PROJECT_STATE.md). Do not change visibility or permissions in documentation work.
+The dedicated disposable HF workflow executed real isolated acceptance for #175; current exact release evidence and owner acceptance gaps are in [Project State](docs/PROJECT_STATE.md). Do not change visibility or permissions in documentation work.
 
 ## Hosting maintenance
 

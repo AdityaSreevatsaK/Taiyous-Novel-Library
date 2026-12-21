@@ -8,7 +8,7 @@ This repository owns the production Novel Library application, its private-data 
 Future AI agents must read the [end-to-end playbook](docs/AI_AGENT_PLAYBOOK.md), [UX contract](docs/UX_BEHAVIOUR_CONTRACT.md), [architecture and data](docs/ARCHITECTURE_AND_DATA_LIFECYCLE.md), [testing/release](docs/TESTING_RELEASE_RUNBOOK.md) and [operations/backlog](docs/OPERATIONS_DECISIONS_AND_BACKLOG.md). The current code and exact CI SHA take precedence over historical notes; update relevant docs when behaviour changes.
 
 ## Starting a task
-1. Inspect latest `master`, branches, open PRs and CI; identify whether a previous session is already modifying these files.
+1. Follow the full dynamic preflight in AGENTS.md (working-tree status or explicit connector-only limitation, current refs, commits, PRs, actual code/tests, exact release evidence); identify overlapping work.
 2. Read `README.md`, `AGENTS.md`, architecture, data contracts, security, roadmap and the dedicated session handover.
 3. Reproduce the real issue, write precise acceptance criteria, estimate data/privacy/performance effects and identify affected users.
 4. Create a short-lived branch from latest master. Keep the diff focused.
@@ -33,4 +33,6 @@ Always distinguish scaffold from implemented product, unverified from tested, co
 
 ## Documentation and preview exceptions
 
-Read [Project State](docs/PROJECT_STATE.md), [Changelog](CHANGELOG.md) and [security contract](docs/ECOSYSTEM_SECURITY.md). Smart Reader #150 requires explicit owner post-benchmark approval; routine merge authority does not override it. Verify the deployed anonymous API probe and actual disposable HF execution step. Update relevant docs, not historical facts.
+Read [Project State](docs/PROJECT_STATE.md), [Changelog](CHANGELOG.md) and [security contract](docs/ECOSYSTEM_SECURITY.md). Smart Reader #150 merged with explicit owner approval; retain opt-in defaults and applicable benchmark gates for future changes. Verify the deployed anonymous API probe and actual disposable HF execution step. Update relevant docs, not historical facts.
+
+Follow the standing private coordination and zero-cost housekeeping duties in AGENTS.md before closing substantial work.

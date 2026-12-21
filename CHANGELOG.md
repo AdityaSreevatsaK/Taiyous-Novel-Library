@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 20–21 December 2026 - verified delivery (not a tagged release)
 
-- Optimise personal refresh using a session-scoped validated snapshot, immutable revision checks and changed legacy file batches; stop failed batch workers before retry and coalesce rapid foreground events. No new persistent data or migration.
+- #172: consolidated agent onboarding, architecture, current state and coordination duty.
+- #173: seven-day diagnostic/deployment retention, redundant upload removal and PR supersession. First live cleanup deleted 61 artefacts and 62 cancelled historical runs; final inventory verification failed on concurrent pagination. See [housekeeping](docs/ACTIONS_HOUSEKEEPING.md).
+- #175: optimise personal refresh using a session-scoped validated snapshot, immutable revision checks and changed legacy file batches; stop failed batch workers before retry and coalesce rapid foreground events. No new persistent data or migration. Exact deployment and disposable HF verification passed; see [Project State](docs/PROJECT_STATE.md). #174 remains an open follow-up, not a delivered change.
 
 ## 20 December 2026 - merged and deployed changes (not a tagged release)
 

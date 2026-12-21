@@ -1,6 +1,6 @@
 # Architecture and Data Lifecycle
 
-Last reconciled: 20 December 2026 against the audited base in [Project State](PROJECT_STATE.md). Current code and tests are authoritative for schemas and behaviour.
+Last reconciled: 21 December 2026 against the audited base in [Project State](PROJECT_STATE.md). Current code and tests are authoritative for schemas and behaviour.
 
 ## System topology
 
@@ -67,7 +67,7 @@ The browser's existing flat LibraryBook record is a compatibility view composed 
 
 ## Active personal-state protocol (v1)
 
-#110 established revision-safe personal state. #164, #167–169 and #171 supersede original bootstrap/refresh behaviour. Validated v1 sidecars and, when present, `data/personal/state.json` remain authoritative. Index limit 8 MiB; legacy snapshot ceiling 950 records; collection document limit 640 KiB, 500 collections, 5,000 members per collection. Check actual constants before changing.
+#110 established revision-safe personal state. #164, #167–169, #171 and #175 supersede original bootstrap/refresh behaviour. Validated v1 sidecars and, when present, `data/personal/state.json` remain authoritative. Index limit 8 MiB; legacy snapshot ceiling 950 records; collection document limit 640 KiB, 500 collections, 5,000 members per collection. Check actual constants before changing.
 
 ### Read path
 
@@ -127,4 +127,4 @@ The authenticated `personal-v2-preview` GET route can inspect an explicitly stag
 
 V1 field-level PATCH active; v2 staged/read-only preview in production with disposable-only writes. Type separation (#146) is not physical storage migration. See [Operations](OPERATIONS_DECISIONS_AND_BACKLOG.md) and [Project State](PROJECT_STATE.md) for incident and release evidence. Historical notes remain in Git.
 
-Foreground automatic refresh is throttled to 60 seconds from completion; manual refresh and reconnect remain available, and failure pause is retained. Cold page loads still need a complete first snapshot. Actual provider OID availability and owner latency remain to be verified.
+Foreground automatic refresh is throttled to 60 seconds from completion; manual refresh and reconnect remain available, and failure pause is retained. Cold page loads still need a complete first snapshot. Real disposable HF acceptance confirmed blob OIDs and conditional reads on the #175 release; actual owner request counts and latency remain unverified. See [Project State](PROJECT_STATE.md).

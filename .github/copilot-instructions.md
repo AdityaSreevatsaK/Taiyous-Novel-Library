@@ -8,4 +8,6 @@ This is a **real production EPUB Novel Library**, not a demo or the Shared Core/
 
 Work on a short-lived branch from current master, add targeted regression tests, open a PR, wait for Verify+CodeQL, merge routine approved changes, then verify the final guarded Cloudflare deployment. See root AGENTS for approval boundaries. Distinguish code committed, PR merged, release dispatched and production published.
 
-Read [current state](../docs/PROJECT_STATE.md) and [Smart Reader validation](../docs/SMART_READER_VALIDATION.md). Do not merge draft #150 without explicit owner post-benchmark approval. Verify actual production publication and anonymous private-API probe before claiming release.
+Read [current state](../docs/PROJECT_STATE.md) and [Smart Reader validation](../docs/SMART_READER_VALIDATION.md). Smart Reader #150 is already merged as owner-approved experimental opt-in; quotes remain default. Apply the current validation requirements to subsequent changes. Verify actual production publication and anonymous private-API probe before claiming release.
+
+Follow the root AGENTS.md dynamic preflight before every substantial task, including live Git state, implementation and exact release evidence. Its standing private coordination and Actions housekeeping responsibilities apply; do not duplicate private records in public source.

@@ -14,4 +14,6 @@ Always inspect current `master`, PRs and workflow status. Never use historical H
 
 Routine, verified PR merges and guarded automatic deployment are owner-approved; deleting/migrating production data, changing auth/security policy, exposing private material and creating GitHub version tags are **not**. Verify actual deployment before reporting success.
 
-Read [current state](docs/PROJECT_STATE.md) and [Smart Reader validation](docs/SMART_READER_VALIDATION.md). Do not merge draft #150 without explicit owner post-benchmark approval. Verify actual production publication and anonymous private-API probe before claiming release.
+Read [current state](docs/PROJECT_STATE.md) and [Smart Reader validation](docs/SMART_READER_VALIDATION.md). Smart Reader #150 is already merged as owner-approved experimental opt-in; quotes remain default. Apply the current validation requirements to subsequent changes. Verify actual production publication and anonymous private-API probe before claiming release.
+
+Follow the root AGENTS.md dynamic preflight before every substantial task, including live Git state, implementation and exact release evidence. Its standing private coordination and Actions housekeeping responsibilities apply; do not duplicate private records in public source.
