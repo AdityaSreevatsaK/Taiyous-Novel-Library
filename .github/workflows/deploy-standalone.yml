@@ -41,20 +41,8 @@ jobs:
         run: npm run build
       - name: Check build contains no private data
         run: python scripts/check_deployment_package.py
-      - name: Install Chromium
-        run: |
-          npm install --no-save --package-lock=false playwright
-          # Avoid apt-get --with-deps: runner mirror DNS failures should not break browser checks.
-          # ubuntu-24.04 hosted runners already include shared browser runtime libraries.
-          npx playwright install chromium
-      - name: Prove offline reload and reading with no network
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/taiyou-preview.log 2>&1 &
-          for i in $(seq 1 30); do
-            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then break; fi
-            sleep 1
-          done
-          node scripts/browser_smoke.mjs
+      # Hand over the checked build before any browser tooling is installed, so
+      # those packages cannot alter it. Deploy still needs this whole job.
       - name: Stage security headers for standalone hosting only
         run: |
           cp scripts/standalone-headers.txt dist/_headers
@@ -67,6 +55,20 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+      - name: Install Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.0
+          # Avoid apt-get --with-deps: runner mirror DNS failures should not break browser checks.
+          # ubuntu-24.04 hosted runners already include shared browser runtime libraries.
+          npx playwright install chromium
+      - name: Prove offline reload and reading with no network
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/taiyou-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/browser_smoke.mjs
 
   deploy:
     needs: validate

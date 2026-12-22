@@ -18,7 +18,7 @@ Build performs TypeScript project compilation, Vite production bundling, icon ge
 
 ## Verification workflow
 
-.github/workflows/verify.yml runs on PRs to master and pushes to master. Inspect the live workflow for exact steps. It currently includes TypeScript/Vitest, production build and privacy checks, OAuth metadata and fail-closed API checks, Pages Functions compilation, CSP/security headers, production dependency audit, Chromium desktop/mobile/offline smoke, simulated two-context sync/conflict checks, CSP and hostile EPUB security checks, and public OAuth metadata diagnostics.
+.github/workflows/verify.yml runs on PRs to master and pushes to master. Inspect the live workflow for exact steps. It currently includes TypeScript/Vitest, production build and privacy checks, OAuth metadata and fail-closed API checks, Pages Functions compilation, CSP/security headers, production dependency audit, Chromium desktop/mobile/offline smoke, simulated two-context sync/conflict checks, failed-chapter recovery and expired sign-in checks (`scripts/reader_recovery_browser.mjs`), CSP and hostile EPUB security checks, and public OAuth metadata diagnostics.
 
 CodeQL is separate. A green Verify alone does not mean CodeQL passed.
 

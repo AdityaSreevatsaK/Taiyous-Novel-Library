@@ -1,5 +1,6 @@
 import { MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_PERSONAL_DOCUMENT_BYTES } from './collection-limits';
 import type { CloudSession } from './cloud';
+import { privateApiFetch } from './session-expiry';
 import { assertPrivateDataset, uploadPrivateDatasetFiles, validateDatasetRepo, readRevisionedPersonal, writeRevisionedPersonal, CloudPersonalConflict, type CloudRevisionSnapshot } from './cloud';
 
 export interface BookCollection {
@@ -110,7 +111,7 @@ export function writeLocalCollections(items: BookCollection[]): void {
 export async function fetchCloudCollections(repo: string, session: CloudSession): Promise<BookCollection[]> {
   const id = validateDatasetRepo(repo);
   const response = session.via === 'oauth'
-    ? await fetch('/api/library?action=file&path=' + encodeURIComponent(CLOUD_PATH),
+    ? await privateApiFetch('/api/library?action=file&path=' + encodeURIComponent(CLOUD_PATH),
         { credentials: 'same-origin', cache: 'no-store' })
     : await fetch(`https://huggingface.co/datasets/${id}/resolve/main/${CLOUD_PATH}?v=${Date.now()}`, {
         headers: { Authorization: `Bearer ${session.accessToken}` }, cache: 'no-store',

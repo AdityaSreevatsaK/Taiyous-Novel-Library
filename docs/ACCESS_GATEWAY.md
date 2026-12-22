@@ -10,6 +10,7 @@ Taiyou's Personal Library uses **Cloudflare Pages** for its React PWA and privat
 4. Cloudflare Pages encrypts the HF access token (and optional refresh token) into a **Secure, HttpOnly, SameSite=Lax** browser cookie. The cookie is not readable by frontend JavaScript.
 5. On subsequent launches, `GET /api/library?action=session` reads the cookie and reconnects automatically. No token is placed in localStorage or the public JavaScript bundle.
 6. A cookie is renewed on token refresh if the provider issues a refresh token. Otherwise the browser asks you to sign in with Hugging Face again when the access token expires. This avoids repeatedly pasting tokens, but is not a promise of permanent sessions.
+7. If the session expires during a visit, private API calls return HTTP 401. The page stays open with a slim "Sign-in expired" notice and a **Sign in again** button that returns to the same route. Local edits stay queued on the device. The notice clears after a private call succeeds. The server still rejects every request without a valid session.
 
 All novel fetches, writes, EPUBs, personal reviews, progress and collections stay scoped to the one private HF dataset in the **backend**. Offline reading still uses the existing locally cached EPUBs without login or internet.
 

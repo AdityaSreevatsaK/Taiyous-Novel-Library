@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           cp scripts/standalone-headers.txt dist/_headers
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8790 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-headers-pages.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8790 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-headers-pages.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 35); do
@@ -64,12 +64,12 @@ jobs:
           JS
       - name: Compile private Cloudflare Pages Functions
         run: |
-          npx --yes wrangler@4 pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat
+          npx --yes wrangler@4.170.0 pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat
           test -s /tmp/taiyou-functions.mjs
       - name: Prove Cloudflare Pages serves client metadata as small JSON (not SPA HTML)
         shell: bash
         run: |
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8789 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-metadata-pages.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8789 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-metadata-pages.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           ok=0
@@ -98,7 +98,7 @@ jobs:
       - name: Prove the OAuth API fails closed without a session
         shell: bash
         run: |
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-pages-dev.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8788 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-pages-dev.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           code=""
@@ -135,12 +135,13 @@ jobs:
       - name: Test cross-device conflicts in two isolated simulated browsers
         run: |
           node scripts/auth_entry_browser.mjs
+          node scripts/reader_recovery_browser.mjs
           node scripts/browser_sync_smoke.mjs
       - name: Browser-test the actual CSP-protected Cloudflare Pages app
         shell: bash
         run: |
           cp scripts/standalone-headers.txt dist/_headers
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8791 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-csp-browser.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8791 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-csp-browser.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 35); do
@@ -246,7 +247,7 @@ jobs:
       - name: Install browser harness without touching application lockfile
         shell: bash
         run: |
-          npm install --prefix "$RUNNER_TEMP/taiyou-preview-tools" --no-fund --no-audit --save-exact playwright
+          npm install --prefix "$RUNNER_TEMP/taiyou-preview-tools" --no-fund --no-audit --save-exact playwright@1.66.0
           node "$RUNNER_TEMP/taiyou-preview-tools/node_modules/playwright/cli.js" install "$PREVIEW_BROWSERS"
           git diff --exit-code -- package.json package-lock.json
       - name: Test compiled preview in desktop and mobile viewports

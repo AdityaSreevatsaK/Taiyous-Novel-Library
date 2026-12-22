@@ -163,6 +163,7 @@ Source: `src/components/Reader.tsx`, `src/styles.css`, `src/lib/chapters.ts`.
 - Ensure the chapter footer does not cover the end of readable content. Do not reintroduce a persistent horizontal page scrollbar.
 - Wait for local metadata and initial OAuth/catalogue restoration before attempting a hosted reader bookmark. A delayed session response must not replace the reader URL with novel details. Offline EPUBs remain available without a session. Never bypass server authentication.
 - Preserve deep links to `/novels/<slug>/read/chapter-N`, legacy ID paths, Back/Forward, explicit chapter override and remembered CFI progress.
+- A chapter that fails to open offers **Try again**, **Back to chapter** (the last position that opened, when there is one) and **Return to library**, all usable by keyboard. Escape closes Contents, Appearance and the chapter picker wherever focus is.
 - Keep reader full-screen/focused, with purposeful return links to novel details and main library, rather than duplicating a large site header.
 
 ### Themes and typography
@@ -195,6 +196,7 @@ Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contra
 ## 7. Offline and personal data controls
 
 - Online production entry requires the existing private OAuth session before rendering the library dashboard. Confirmed HTTP 401 starts the official OAuth flow automatically once per tab; failures, explicit logout and blocked browser storage use a minimal manual sign-in/retry screen, not a dummy catalogue. Network/provider failures must not be mistaken for an unauthenticated response. Preserve the requested local route on successful sign-in and true offline reading without network/authentication.
+- A sign-in that expires during a visit must not close the reader or library. Show one slim, non-blocking notice with **Sign in again**; keep local edits, and clear the notice only after a private call succeeds. HTTP 403 remains a permission problem.
 
 - Offline tab displays real downloaded/cached EPUBs, PWA state and bulk Save all offline action. It can become the default tab when offline where applicable.
 - Removing a local downloaded EPUB is a **cache-only** action with confirmation and a hosted replacement existence check; it does **not** require Owner mode.
