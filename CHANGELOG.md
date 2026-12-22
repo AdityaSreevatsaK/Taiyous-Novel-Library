@@ -6,6 +6,7 @@
 - Sign-in: an expired session shows a slim Sign in again notice without closing the reader or library; HTTP 403 is still reported as a permission problem.
 - CI: upload the checked production build before installing browser test tooling, pin Wrangler in Verify, and check the exact `img-src` photo source.
 - CI: move setup-node to v7.2.0 (Node 24 action runtime) with automatic package-manager caching off. The Cloudflare retention plan now reports the source, environment, stage, status and age of a deployment it stops on; it still fails closed.
+- CI: the Cloudflare retention plan accepts an `idle` deployment only when Cloudflare explicitly marks it as skipped, and always keeps it. That such records caused the stopped plan is a hypothesis until a real plan run confirms it.
 
 ## 20–21 December 2026 - verified delivery (not a tagged release)
 

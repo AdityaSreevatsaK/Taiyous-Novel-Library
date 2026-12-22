@@ -63,17 +63,50 @@ class RetentionTests(unittest.TestCase):
                 m.record(raw, "inventory")
             return str(caught.exception)
         prefix = "Deployment is in flight or has unknown state (source=inventory, environment=preview, "
-        self.assertEqual(error("active"), prefix + "stage=deploy, status=active, age=50h)")
+        self.assertEqual(error("active"), prefix + "stage=deploy, status=active, skipped=missing, age=50h)")
         # Provider text that is not a short plain word must not reach public logs.
         for bad in ["a" * 25, "a" * 31 + "1", "https://x.example", "ok\n::warning::x", "active\n", {"k": "SECRET"}, ["SECRET"]]:
-            self.assertEqual(error(bad, bad, "SECRET"), prefix + "stage=invalid, status=invalid, age=unknown)")
-        self.assertEqual(error(None, None), prefix + "stage=missing, status=missing, age=50h)")
+            self.assertEqual(error(bad, bad, "SECRET"), prefix + "stage=invalid, status=invalid, skipped=missing, age=unknown)")
+        self.assertEqual(error(None, None), prefix + "stage=missing, status=missing, skipped=missing, age=50h)")
 
     def test_unsettled_state_names_project_pointer(self):
         for pointer, source in [("canonical_deployment", "canonical"), ("latest_deployment", "latest")]:
             project = dict(self.project, **{pointer: deployment(15, status="idle")})
             with self.assertRaisesRegex(m.Unsafe, f"source={source}, .*status=idle"):
                 m.project_identity(project)
+
+    def test_provider_skipped_placeholder_kept_without_displacing_real_deployment(self):
+        # Rows 10 and 11 are the only real "dev" previews; 15 and 16 are newer placeholders.
+        placeholders = [dict(deployment(15, "preview", "dev", "idle"), is_skipped=True),
+                        dict(deployment(16, status="idle"), is_skipped=True)]
+        before = {d["id"]: d["keep"] for d in self.report()["deployments"]}
+        project = dict(self.project, latest_deployment=placeholders[1])
+        report = m.plan(project, self.rows + placeholders, self.account)
+        kept = {d["id"]: d["keep"] for d in report["deployments"]}
+        self.assertEqual(kept[placeholders[0]["id"]], ["provider-skipped"])
+        self.assertEqual(kept[placeholders[1]["id"]], ["project-latest", "provider-skipped"])
+        # Real deployments keep the same protection, apart from the moved pointer.
+        before[self.rows[-1]["id"]].remove("project-latest")
+        self.assertEqual({d["id"]: kept[d["id"]] for d in self.rows}, before)
+
+    def test_unsettled_state_needs_exact_provider_skip(self):
+        for value, word in [(False, "no"), (None, "missing"), ("true", "invalid"), (1, "invalid"), ({"k": "SECRET"}, "invalid")]:
+            with self.assertRaisesRegex(m.Unsafe, f"status=idle, skipped={word}, age="):
+                m.record(dict(deployment(15, status="idle"), is_skipped=value), "inventory")
+        with self.assertRaisesRegex(m.Unsafe, "status=active, skipped=yes, age="):
+            m.record(dict(deployment(15, status="active"), is_skipped=True), "inventory")
+
+    def test_changed_skip_state_is_detected(self):
+        report = self.report()
+        target = m.candidates(report)[-1]
+        rows = [dict(d, is_skipped=True) if d["id"] == target["id"] else d for d in self.rows]
+        self.assertNotEqual(m.plan(self.project, rows, self.account)["fingerprint"], report["fingerprint"])
+        api = Mock()
+        api.project.return_value = self.project
+        api.get.return_value = next(d for d in rows if d["id"] == target["id"])
+        with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(m.Unsafe, "Candidate changed"):
+            m.apply(api, report, report["fingerprint"], Path(temp) / "audit.json")
+        api.delete.assert_not_called()
 
     def test_pagination(self):
         api = object.__new__(m.Api)

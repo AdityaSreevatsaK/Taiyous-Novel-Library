@@ -58,6 +58,15 @@ def stage_word(value):
     return value if isinstance(value, str) and STAGE_WORD.fullmatch(value) else "invalid"
 
 
+def skipped_word(value):
+    """Describe is_skipped in our own words; never echo the provider value."""
+    if value is None:
+        return "missing"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return "invalid"
+
+
 def age(created_on):
     try:
         created = dt.datetime.fromisoformat(timestamp(created_on))
@@ -79,10 +88,12 @@ def record(raw, source):
     stage = raw.get("latest_stage")
     stage = stage if isinstance(stage, dict) else {}
     status = stage.get("status")
-    require(isinstance(status, str) and status in TERMINAL,
+    provider_skipped = raw.get("is_skipped") is True
+    # Idle alone can mean a build that has not started, so it is not TERMINAL.
+    require(isinstance(status, str) and (status in TERMINAL or (status == "idle" and provider_skipped)),
             "Deployment is in flight or has unknown state "
             f"(source={source}, environment={env}, stage={stage_word(stage.get('name'))}, "
-            f"status={stage_word(status)}, age={age(raw.get('created_on'))})")
+            f"status={stage_word(status)}, skipped={skipped_word(raw.get('is_skipped'))}, age={age(raw.get('created_on'))})")
     aliases = raw.get("aliases")
     # Null is a documented/observed no-alias representation. Missing is not.
     require("aliases" in raw and (aliases is None or isinstance(aliases, list)), "Missing alias information")
@@ -91,7 +102,7 @@ def record(raw, source):
                 and all(ord(c) >= 32 and ord(c) != 127 for c in a) for a in aliases), "Invalid alias")
     return {"id": identifier(raw.get("id")), "environment": env, "branch": branch,
             "created_on": timestamp(raw.get("created_on")), "status": status,
-            "aliases": sorted(set(aliases))}
+            "provider_skipped": provider_skipped, "aliases": sorted(set(aliases))}
 
 
 def project_identity(raw):
@@ -130,7 +141,11 @@ def plan(project, deployments, account):
     seen = set()
     for d in rows:
         key = (d["environment"], d["branch"])
-        if key not in seen:
+        if d["status"] not in TERMINAL:
+            # A provider-skipped placeholder must not take the branch-latest
+            # slot, or the branch's newest real deployment could be deleted.
+            keep(d, "provider-skipped")
+        elif key not in seen:
             keep(d, "branch-latest")
             seen.add(key)
         if d["aliases"]:
