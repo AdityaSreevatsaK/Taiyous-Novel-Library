@@ -1,6 +1,6 @@
 import CollectionToast, { type CollectionToastNotice } from './components/CollectionToast';
 import type { PublicationStatus } from './lib/publication-status';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type ChangeEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, useSyncExternalStore, type ChangeEvent } from 'react';
 import LibraryDashboard from './components/LibraryDashboard';
 import BookDetails from './components/BookDetails';
 import CloudSettings from './components/CloudSettings';
@@ -25,6 +25,8 @@ import { resetReadingProgress, undoReadingCompletion } from './lib/progress-admi
 import { isOngoingNovel, withUpdatedReadingPosition } from './lib/reading-status';
 import { loadChapterCatalog } from './lib/catalog';
 import BackToTop from './components/BackToTop';
+import SessionExpiredBanner from './components/SessionExpiredBanner';
+import { isSessionExpired, markSessionExpired, privateApiFetch, subscribeSessionExpiry } from './lib/session-expiry';
 import { useAppDialogs } from './components/AppDialogs';
 import './components/back-to-top.css';
 import {
@@ -112,6 +114,9 @@ export default function App() {
   const [initialCloudLoaded, setInitialCloudLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
+  const cloudSessionRef = useRef(cloudSession);
+  cloudSessionRef.current = cloudSession;
+  const sessionExpired = useSyncExternalStore(subscribeSessionExpiry, isSessionExpired);
   const [cloudRepo, setCloudRepo] = useState(readDatasetRepo);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudMessage, setCloudMessage] = useState<string | null>(null);
@@ -308,6 +313,11 @@ export default function App() {
         if (!active) return;
         if (!detected) {
           if (productionEntry) {
+            // Expiry during a visit must not eject the reader through authGate.
+            if (cloudSessionRef.current?.via === 'oauth') {
+              markSessionExpired();
+              return;
+            }
             setCloudSession(null);
             setAuthEntryError(false);
             setAuthConfirmedMissing(true);
@@ -1339,7 +1349,7 @@ export default function App() {
       if (!navigator.onLine || cloudSession?.via !== 'oauth' || !cloudRepo) {
         throw new Error('Hosted metadata corrections require the online Hugging Face Owner session.');
       }
-      const response = await fetch('/api/library?action=correct-metadata', {
+      const response = await privateApiFetch('/api/library?action=correct-metadata', {
         method:'POST', credentials:'same-origin', cache:'no-store',
         headers: { 'Content-Type':'application/json', 'X-Taiyou-Request':'owner-edit-metadata' },
         body:JSON.stringify({id, expectedTitle:current.title, expectedAuthor:current.author,
@@ -1373,7 +1383,7 @@ export default function App() {
       if (!navigator.onLine || cloudSession?.via !== 'oauth' || !cloudRepo) {
         throw new Error('Hosted publication corrections require an online Hugging Face Owner session.');
       }
-      const response = await fetch('/api/library?action=correct-publication-status', {
+      const response = await privateApiFetch('/api/library?action=correct-publication-status', {
         method:'POST', credentials:'same-origin', cache:'no-store',
         headers:{ 'Content-Type':'application/json', 'X-Taiyou-Request':'owner-edit-publication-status' },
         body:JSON.stringify({ id, expectedStatus:current.status || '', status }),
@@ -1670,6 +1680,9 @@ export default function App() {
   // scrolling never floods the browser history with hundreds of entries.
   const currentRoute = parseLibraryRoute(window.location.pathname);
   const requestedChapter = currentRoute.page === 'reader' ? currentRoute.chapter : undefined;
+  const readerOpen = libraryReady && !!activeBook && readerFile?.id === activeBook.id;
+  const sessionBanner = sessionExpired && cloudSession?.via === 'oauth' && libraryReady
+    ? <SessionExpiredBanner theme={settings.theme} inReader={readerOpen} onSignIn={() => startSignIn(false)} /> : null;
   return <>
     {authGate ? (
       <main className={`library-bootstrap theme-${settings.theme}`} aria-label="Private library sign-in">
@@ -1694,6 +1707,7 @@ export default function App() {
     ) : activeBook ? (
       <Suspense fallback={<main className="reader-route-loading" role="status">Opening your reader…</main>}>
       <Reader key={activeBook.id} book={activeBook} epub={readerFile!.epub} settings={settings} onSettings={setSettings}
+        sessionNotice={sessionBanner}
         initialChapterHref={startChapterHref || undefined}
         initialChapterNumber={requestedChapter}
         onChapterChange={chapter => {
@@ -1794,6 +1808,7 @@ export default function App() {
       {collectionToasts.map(toast => <CollectionToast key={toast.id} toast={toast}
         onDismiss={() => setCollectionToasts(current => current.filter(item => item.id !== toast.id))} />)}
     </div>}
+    {!readerOpen && sessionBanner}
     {!authGate && !readingId && <BackToTop theme={settings.theme} />}
     {ownerRequest && <OwnerActionDialog theme={settings.theme} request={ownerRequest}
       initialBackupExported={ownerRequest.fromMaster === true && masterExportedEpubs.current.has(ownerRequest.id)}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import ePub from 'epubjs';
 import {
   ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, List, Minus,
@@ -35,6 +35,8 @@ interface Props {
   /** URL is updated only after a verified EPUB relocation. */
   onChapterChange: (chapter: number) => void;
   onProgress: (patch: Partial<LibraryBook>) => void;
+  /** Slim in-flow notice, such as an expired sign-in. */
+  sessionNotice?: ReactNode;
 }
 
 // Serif for extended fiction reading, with a high-legibility sans option.
@@ -115,7 +117,7 @@ function applyAppearance(rendition: any, settings: ReaderSettings) {
   rendition.themes.fontSize(`${settings.fontSize}%`);
 }
 
-export default function Reader({ book, epub, settings, onSettings, onBack, collections, onBrowseLibrary, onNovelDetails, onProgress, initialChapterHref, initialChapterNumber, onChapterChange }: Props) {
+export default function Reader({ book, epub, settings, onSettings, onBack, collections, onBrowseLibrary, onNovelDetails, onProgress, initialChapterHref, initialChapterNumber, onChapterChange, sessionNotice }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const bookRef = useRef<any>(null);
   const renditionRef = useRef<any>(null);
@@ -143,6 +145,29 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const [error, setError] = useState<string | null>(null);
   const [positionNotice, setPositionNotice] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
+  // The chapter being opened, until EPUB.js confirms it. "Try again" repeats it.
+  const requestedTarget = useRef<string | null>(null);
+  const recoveryTarget = useRef<string | null>(null);
+  const [openAttempt, setOpenAttempt] = useState(0);
+  const fail = useCallback((message: string) => {
+    setError(message);
+    setLoading(false);
+    setMoving(false);
+    // Panels cover the page, so close them to leave the recovery buttons reachable.
+    setPanel(null);
+    setChapterPickerOpen(false);
+  }, []);
+  // EPUB.js may leave a failed display unsettled, which blocks its queue and
+  // every later chapter. Rebuild the rendition instead of reusing it. With no
+  // target, the reader resumes at the last position that opened correctly.
+  const reopen = (target: string | null) => {
+    recoveryTarget.current = target;
+    setError(null);
+    setLoading(true);
+    setPanel(null);
+    setChapterPickerOpen(false);
+    setOpenAttempt(attempt => attempt + 1);
+  };
 
   useEffect(() => { progressRef.current = onProgress; }, [onProgress]);
   useEffect(() => { chapterChangeRef.current = onChapterChange; }, [onChapterChange]);
@@ -151,7 +176,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   useEffect(() => {
     let cancelled = false;
     const sameEdition = openedEdition.current?.id === book.id && openedEdition.current?.epub === epub;
-    const modeResume = sameEdition ? currentCfi.current || activeHref || undefined : undefined;
+    const recovery = sameEdition ? recoveryTarget.current : null;
+    recoveryTarget.current = null;
+    requestedTarget.current = recovery;
+    const modeResume = recovery || (sameEdition ? currentCfi.current || activeHref || undefined : undefined);
     const modeFallback = sameEdition ? activeHref || undefined : undefined;
     openedEdition.current = { id:book.id, epub };
     let renderer: any = null;
@@ -350,7 +378,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           if (chapterNumber > 0) chapterChangeRef.current(chapterNumber);
         });
         renderer.on('displayError', (reason: unknown) => {
-          if (!cancelled) setError(`Unable to display this section: ${String(reason)}`);
+          if (!cancelled) fail(`Unable to display this section: ${String(reason)}`);
         });
         const frontMatterOffset = firstRealChapterIndex(actualToc, book.chapterCount);
         const readableChapters = actualToc.slice(frontMatterOffset);
@@ -376,9 +404,9 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
             await renderer.display(resumeFallback);
           } else throw previousPositionError;
         }
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { requestedTarget.current = null; setLoading(false); }
       } catch (reason) {
-        if (!cancelled) { setError(reason instanceof Error ? reason.message : String(reason)); setLoading(false); }
+        if (!cancelled) fail(reason instanceof Error ? reason.message : String(reason));
       }
     }
     void open();
@@ -407,9 +435,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         else destroyBook();
       }
     };
-    // Rebuild only on edition or detection-policy changes, preserving source CFI.
+    // Rebuild only on edition or detection-policy changes, or an explicit
+    // recovery, preserving source CFI.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.id, epub, formatMode, formatSensitivity]);
+  }, [book.id, epub, formatMode, formatSensitivity, openAttempt]);
 
   // In scrolled-doc mode, each EPUB spine section is a vertically scrolling document.
   // Navigate via table-of-contents targets, not page turns, so each new chapter
@@ -418,28 +447,35 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const chapters = useMemo(() => toc.slice(frontMatterOffset), [toc, frontMatterOffset]);
   const currentChapterIndex = chapterIndexForHref(chapters, activeHref);
   const turn = useCallback(async (direction: 'next' | 'prev') => {
-    if (!renditionRef.current || moving || loading) return;
+    if (!renditionRef.current || moving || loading || error) return;
     // Previously saved EPUB positions can point to an old title page. In that
     // case, Next Chapter should still take the reader to Chapter 1.
     const href = direction === 'next' && chapterIndexForHref(chapters, activeHref) < 0
       ? chapters[0]?.href : nextChapterHref(chapters, activeHref, direction);
     if (!href) return;
     setMoving(true);
+    requestedTarget.current = href;
     try {
       await renditionRef.current.display(href);
+      requestedTarget.current = null;
     } catch (reason) {
-      setError(`Could not open ${direction === 'next' ? 'next' : 'previous'} chapter: ${String(reason)}`);
+      fail(`Could not open ${direction === 'next' ? 'next' : 'previous'} chapter: ${String(reason)}`);
     } finally { setMoving(false); }
-  }, [chapters, activeHref, moving, loading]);
+  }, [chapters, activeHref, moving, loading, error, fail]);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
+      // Focus is usually on a button or search field while a panel is open.
+      if (event.key === 'Escape') {
+        setPanel(null);
+        setChapterPickerOpen(false);
+        return;
+      }
       const node = event.target as HTMLElement | null;
       if (node && (node.tagName === 'INPUT' || node.tagName === 'SELECT' || node.tagName === 'BUTTON' || node.isContentEditable)) return;
       if (panel || chapterPickerOpen) return;
       if (event.key === 'ArrowRight') { event.preventDefault(); void turn('next'); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); void turn('prev'); }
-      if (event.key === 'Escape') setPanel(null);
     }
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
@@ -472,10 +508,13 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   }, []);
 
   async function jump(href: string) {
-    if (!href || !renditionRef.current || moving || loading) return false;
+    if (!href || moving || loading) return false;
+    if (error) { reopen(href); return true; }
+    if (!renditionRef.current) return false;
     setMoving(true);
-    try { await renditionRef.current.display(href); setPanel(null); setChapterPickerOpen(false); return true; }
-    catch (reason) { setError(`Could not open chapter: ${String(reason)}`); return false; }
+    requestedTarget.current = href;
+    try { await renditionRef.current.display(href); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
+    catch (reason) { fail(`Could not open chapter: ${String(reason)}`); return false; }
     finally { setMoving(false); }
   }
 
@@ -539,8 +578,13 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           <div style={{ width: `${Math.max(0, Math.min(progress, 100))}%` }} />
         </div>
       </header>
+      {sessionNotice}
       {positionNotice && <div className="reader-position-notice" role="status"><span>{positionNotice}</span><button type="button" className="icon-button" aria-label="Dismiss position notice" onClick={() => setPositionNotice(null)}><X size={16} /></button></div>}
-      <div className="reader-main"><div className="reader-content"><div className="reader-page" ref={viewportRef} />{loading && <div className="reader-loading"><div className="loader-icon"><BookOpen size={30} /></div><strong>Opening your story…</strong><p>Preparing the pages of {book.title}</p></div>}{error && <div className="reader-error" role="alert"><strong>Something went wrong</strong><p>{error}</p><button className="secondary-button" onClick={onBack}>Return to library</button></div>}</div></div>
+      <div className="reader-main"><div className="reader-content"><div className="reader-page" ref={viewportRef} />{loading && <div className="reader-loading"><div className="loader-icon"><BookOpen size={30} /></div><strong>Opening your story…</strong><p>Preparing the pages of {book.title}</p></div>}{error && <div className="reader-error" role="alert"><strong>Something went wrong</strong><p>{error}</p><div className="reader-error-actions">
+        <button type="button" className="primary-button" autoFocus onClick={() => reopen(requestedTarget.current)}>Try again</button>
+        {activeHref && <button type="button" className="secondary-button" onClick={() => reopen(null)}>Back to chapter</button>}
+        <button type="button" className="secondary-button" onClick={onBack}>Return to library</button>
+      </div></div>}</div></div>
       <nav className="reader-chapter-footer" aria-label="Chapter navigation">
         <button className="reader-chapter-button reader-chapter-previous" type="button"
           disabled={loading || moving || !!error || currentChapterIndex <= 0}

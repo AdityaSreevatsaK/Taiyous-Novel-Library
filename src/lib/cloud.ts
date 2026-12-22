@@ -1,6 +1,7 @@
 import { validEpubPosition, validPreviousEpubPosition, type EpubPosition, type PreviousEpubPosition } from './epub-position';
 import type { DomainPatch } from './review-domains';
 import { mapWithConcurrency, retryTransientRead } from './network-pool';
+import { markSessionActive, privateApiFetch, SessionExpiredError } from './session-expiry';
 import type { LibraryBook, ImportedBook } from '../types';
 import { isOngoingNovel } from './reading-status';
 import { coverPathForEntry, novelFolderFromEpubPath, parseNovelFilePath, readableNovelFolder, verifiedNovelFolder } from './novel-paths';
@@ -84,6 +85,7 @@ export async function discoverHostedOAuthSession(strict = false): Promise<{ repo
       return null;
     }
     const repo = validateDatasetRepo(value.repo);
+    markSessionActive();
     return { repo, session: { via: 'oauth', accessToken: '', expiresAt: Number.MAX_SAFE_INTEGER, username: 'Hugging Face' } };
   } catch (error) {
     if (strict) throw error;
@@ -111,7 +113,7 @@ export async function uploadPrivateDatasetFiles(
     data.append('path', item.path);
     data.append('file', item.content, item.path.split('/').at(-1) || 'file');
   }
-  const response = await fetch('/api/library?action=upload', {
+  const response = await privateApiFetch('/api/library?action=upload', {
     method: 'POST', credentials: 'same-origin', body: data, cache: 'no-store',
     headers: { 'X-Taiyou-Request': 'dataset-upload' },
   });
@@ -139,7 +141,7 @@ export async function assertPrivateDataset(repo: string, session: CloudSession):
   const repoId = validateDatasetRepo(repo);
   if (session.expiresAt <= Date.now() + 30_000) throw new Error('Hugging Face authorisation expired. Sign in again.');
   const result = session.via === 'oauth'
-    ? await fetch('/api/library?action=info', { credentials: 'same-origin', cache: 'no-store' })
+    ? await privateApiFetch('/api/library?action=info', { credentials: 'same-origin', cache: 'no-store' })
     : await fetch(`https://huggingface.co/api/datasets/${repoId}`, {
         headers: { Authorization: `Bearer ${session.accessToken}` }, cache: 'no-store',
       });
@@ -151,7 +153,7 @@ export async function assertPrivateDataset(repo: string, session: CloudSession):
 async function privateGet(repo: string, path: string, session: CloudSession): Promise<Response> {
   if (session.expiresAt <= Date.now() + 30_000) throw new Error('Hugging Face authorisation expired. Sign in again.');
   const response = session.via === 'oauth'
-    ? await fetch(proxyFileUrl(path), { credentials: 'same-origin', cache: 'no-store' })
+    ? await privateApiFetch(proxyFileUrl(path), { credentials: 'same-origin', cache: 'no-store' })
     : await fetch(resolveUrl(repo, path), {
         headers: { Authorization: `Bearer ${session.accessToken}` }, cache: 'no-store',
       });
@@ -224,7 +226,8 @@ async function privateGetAfterPossibleMove(
   let refreshed: CloudCatalog;
   try {
     refreshed = await fetchCloudCatalog(repo, session);
-  } catch {
+  } catch (error) {
+    if (error instanceof SessionExpiredError) throw error;
     // If refreshing fails, retain the original 404 outcome. Never guess a
     // different folder or bypass catalogue and authentication validation.
     return initial;
@@ -317,7 +320,7 @@ export async function fetchCloudCover(repo: string, book: Pick<LibraryBook, 'id'
  */
 export async function deleteCloudNovel(book: Pick<LibraryBook, 'id' | 'title'>): Promise<void> {
   if (!/^[a-f0-9]{24}$/.test(book.id)) throw new Error('Invalid novel identifier');
-  const response = await fetch('/api/library?action=delete-novel', {
+  const response = await privateApiFetch('/api/library?action=delete-novel', {
     method: 'POST', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Taiyou-Request': 'owner-delete-novel' },
     body: JSON.stringify({ id: book.id, title: book.title }),
@@ -330,7 +333,7 @@ export async function deleteCloudNovel(book: Pick<LibraryBook, 'id' | 'title'>):
 
 export async function hostedEpubExists(_repo: string, entry: CloudEntry, session: CloudSession): Promise<boolean> {
   if (!validEntry(entry) || session.via !== 'oauth') return false;
-  const response = await fetch('/api/library?action=exists&path=' + encodeURIComponent(entry.epubPath), {
+  const response = await privateApiFetch('/api/library?action=exists&path=' + encodeURIComponent(entry.epubPath), {
     credentials: 'same-origin', cache: 'no-store',
   });
   if (!response.ok) return false;
@@ -704,7 +707,7 @@ export async function fetchVersionedPersonalState(
   }
   const endpoint = '/api/library?action=personal-bulk&mode=bounded-v1';
   const read = (url: string) => retryTransientRead(async () => {
-    const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    const response = await privateApiFetch(url, { credentials: 'same-origin', cache: 'no-store' });
     const raw: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const info = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
@@ -826,7 +829,7 @@ export async function readRevisionedPersonal<T>(
   // Only idempotent GETs receive backoff; POSTs must not be retried blindly
   // because a timeout may occur after Hugging Face has committed the write.
   const result = await retryTransientRead(async () => {
-    const response = await fetch('/api/library?action=personal&path=' + encodeURIComponent(path), {
+    const response = await privateApiFetch('/api/library?action=personal&path=' + encodeURIComponent(path), {
       credentials: 'same-origin', cache: 'no-store',
     });
     if (!response.ok) throw new Error('Cannot read revisioned private data (' + response.status + ')');
@@ -853,6 +856,7 @@ class PersonalSyncWriteError extends Error {
 }
 export function safePersonalSyncFailure(error: unknown): string {
   if (error instanceof PersonalSyncWriteError) return error.diagnostic;
+  if (error instanceof SessionExpiredError) return 'sign-in expired';
   if (error instanceof Error && /Invalid private reading progress fields|Invalid reading progress document/.test(error.message)) return 'invalid reading progress fields';
   if (error instanceof Error && /Invalid private record revision|invalid revision/i.test(error.message)) return 'invalid record revision';
   return 'record validation or request failed';
@@ -864,7 +868,7 @@ async function sendPersonalPatch<T>(
   if (session.via !== 'oauth') {
     throw new Error('Safe cross-device editing requires Hugging Face OAuth sign-in; your local changes are preserved.');
   }
-  const response = await fetch('/api/library?action=personal', {
+  const response = await privateApiFetch('/api/library?action=personal', {
     method: 'PATCH', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Taiyou-Request': 'personal-sync' },
     body: JSON.stringify({ ...body, selectiveLegacy: true }),
