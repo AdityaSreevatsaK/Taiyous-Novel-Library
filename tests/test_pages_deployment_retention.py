@@ -53,6 +53,28 @@ class RetentionTests(unittest.TestCase):
         with self.assertRaises(m.Unsafe):
             m.plan(self.project, changed, self.account)
 
+    def test_unsettled_state_diagnostic(self):
+        def error(status, name="deploy", created=None):
+            raw = deployment(15, "preview", "dev", status)
+            raw["latest_stage"]["name"] = name
+            raw["created_on"] = created or (m.dt.datetime.now(m.dt.timezone.utc)
+                                            - m.dt.timedelta(hours=50, minutes=5)).isoformat()
+            with self.assertRaises(m.Unsafe) as caught:
+                m.record(raw, "inventory")
+            return str(caught.exception)
+        prefix = "Deployment is in flight or has unknown state (source=inventory, environment=preview, "
+        self.assertEqual(error("active"), prefix + "stage=deploy, status=active, age=50h)")
+        # Provider text that is not a short plain word must not reach public logs.
+        for bad in ["a" * 25, "a" * 31 + "1", "https://x.example", "ok\n::warning::x", "active\n", {"k": "SECRET"}, ["SECRET"]]:
+            self.assertEqual(error(bad, bad, "SECRET"), prefix + "stage=invalid, status=invalid, age=unknown)")
+        self.assertEqual(error(None, None), prefix + "stage=missing, status=missing, age=50h)")
+
+    def test_unsettled_state_names_project_pointer(self):
+        for pointer, source in [("canonical_deployment", "canonical"), ("latest_deployment", "latest")]:
+            project = dict(self.project, **{pointer: deployment(15, status="idle")})
+            with self.assertRaisesRegex(m.Unsafe, f"source={source}, .*status=idle"):
+                m.project_identity(project)
+
     def test_pagination(self):
         api = object.__new__(m.Api)
         api.request = Mock(side_effect=[

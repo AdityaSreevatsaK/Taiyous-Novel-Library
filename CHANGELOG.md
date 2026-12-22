@@ -5,6 +5,7 @@
 - Reader: a chapter that fails to open now offers Try again and Back to chapter. Escape closes Contents and Appearance.
 - Sign-in: an expired session shows a slim Sign in again notice without closing the reader or library; HTTP 403 is still reported as a permission problem.
 - CI: upload the checked production build before installing browser test tooling, pin Wrangler in Verify, and check the exact `img-src` photo source.
+- CI: move setup-node to v7.2.0 (Node 24 action runtime) with automatic package-manager caching off. The Cloudflare retention plan now reports the source, environment, stage, status and age of a deployment it stops on; it still fails closed.
 
 ## 20–21 December 2026 - verified delivery (not a tagged release)
 
