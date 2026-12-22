@@ -23,6 +23,9 @@ MAX_PAGES = 200
 MAX_DELETE = 200
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 TERMINAL = {"success", "failure", "canceled", "skipped"}
+# Stage words only. Digits and punctuation are refused so that an ID, URL,
+# token or workflow command in a provider field cannot reach public logs.
+STAGE_WORD = re.compile(r"[A-Za-z_]{1,24}")
 
 
 class Unsafe(RuntimeError):
@@ -49,7 +52,22 @@ def timestamp(value):
     return parsed.astimezone(dt.timezone.utc).isoformat()
 
 
-def record(raw):
+def stage_word(value):
+    if value is None:
+        return "missing"
+    return value if isinstance(value, str) and STAGE_WORD.fullmatch(value) else "invalid"
+
+
+def age(created_on):
+    try:
+        created = dt.datetime.fromisoformat(timestamp(created_on))
+    except (Unsafe, OverflowError):
+        return "unknown"
+    return f"{int((dt.datetime.now(dt.timezone.utc) - created).total_seconds() // 3600)}h"
+
+
+def record(raw, source):
+    """Validate one deployment. source is our own label, never provider text."""
     require(isinstance(raw, dict), "Invalid deployment record")
     trigger = raw.get("deployment_trigger")
     meta = trigger.get("metadata") if isinstance(trigger, dict) else None
@@ -59,8 +77,12 @@ def record(raw):
     env = raw.get("environment")
     require(env in ("production", "preview"), "Unknown environment")
     stage = raw.get("latest_stage")
-    status = stage.get("status") if isinstance(stage, dict) else None
-    require(status in TERMINAL, "Deployment is in flight or has unknown state")
+    stage = stage if isinstance(stage, dict) else {}
+    status = stage.get("status")
+    require(isinstance(status, str) and status in TERMINAL,
+            "Deployment is in flight or has unknown state "
+            f"(source={source}, environment={env}, stage={stage_word(stage.get('name'))}, "
+            f"status={stage_word(status)}, age={age(raw.get('created_on'))})")
     aliases = raw.get("aliases")
     # Null is a documented/observed no-alias representation. Missing is not.
     require("aliases" in raw and (aliases is None or isinstance(aliases, list)), "Missing alias information")
@@ -80,8 +102,8 @@ def project_identity(raw):
     latest = raw.get("latest_deployment")
     require(isinstance(canonical, dict) and isinstance(latest, dict),
             "Cannot identify canonical production or latest deployment")
-    active = record(canonical)
-    newest = record(latest)
+    active = record(canonical, "canonical")
+    newest = record(latest, "latest")
     require(active["environment"] == "production" and active["status"] == "success",
             "Canonical deployment is not successful production")
     return active, newest
@@ -89,7 +111,7 @@ def project_identity(raw):
 
 def plan(project, deployments, account):
     active, latest = project_identity(project)
-    rows = sorted((record(d) for d in deployments), key=lambda d: (d["created_on"], d["id"]), reverse=True)
+    rows = sorted((record(d, "inventory") for d in deployments), key=lambda d: (d["created_on"], d["id"]), reverse=True)
     by_id = {d["id"]: d for d in rows}
     require(len(by_id) == len(rows), "Duplicate deployment IDs")
     require(by_id.get(active["id"]) == active and by_id.get(latest["id"]) == latest,
@@ -175,7 +197,7 @@ class Api:
                 expected_total = total
             require(total == expected_total, "Deployment count changed during inventory")
             for item in batch:
-                row = record(item)
+                row = record(item, "inventory")
                 require(row["id"] not in ids, "Repeated deployment in pagination")
                 ids.add(row["id"])
                 rows.append(item)
@@ -225,7 +247,7 @@ def apply(api, reviewed, fingerprint, path):
         active, latest = project_identity(api.project())
         require(active["id"] == reviewed["active_production"] and latest["id"] == reviewed["project_latest"],
                 "Active/latest deployment changed; stop and replan")
-        current = record(api.get(d["id"]))
+        current = record(api.get(d["id"]), "candidate")
         require(current == {k: v for k, v in d.items() if k != "keep"}
                 and not current["aliases"] and current["id"] not in (active["id"], latest["id"]),
                 "Candidate changed or is protected; stop and replan")
