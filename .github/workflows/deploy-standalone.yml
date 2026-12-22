@@ -57,7 +57,7 @@ jobs:
           retention-days: 7
       - name: Install Chromium
         run: |
-          npm install --no-save --package-lock=false playwright
+          npm install --no-save --package-lock=false playwright@1.66.0
           # Avoid apt-get --with-deps: runner mirror DNS failures should not break browser checks.
           # ubuntu-24.04 hosted runners already include shared browser runtime libraries.
           npx playwright install chromium

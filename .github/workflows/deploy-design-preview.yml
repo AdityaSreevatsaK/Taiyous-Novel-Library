@@ -89,7 +89,7 @@ jobs:
           python3 scripts/check_deployment_package.py
       - name: Install browser regression dependencies
         run: |
-          npm install --no-save --package-lock=false playwright
+          npm install --no-save --package-lock=false playwright@1.66.0
           npx playwright install chromium
       - name: Verify real desktop, mobile and offline reader
         run: |

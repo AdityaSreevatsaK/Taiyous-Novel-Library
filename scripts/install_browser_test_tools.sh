@@ -4,7 +4,7 @@ set -euo pipefail
 # harness is not a production dependency and must not re-resolve Babel.
 tools_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/taiyou-browser-tools.XXXXXX")"
 printf '%s\n' '{"name":"taiyou-browser-tools","private":true}' > "$tools_dir/package.json"
-npm install --prefix "$tools_dir" --no-audit --no-fund --save-exact playwright wrangler@4.170.0 electron-to-chromium@1.5.485
+npm install --prefix "$tools_dir" --no-audit --no-fund --save-exact playwright@1.66.0 wrangler@4.170.0 electron-to-chromium@1.5.485
 mkdir -p node_modules/.bin
 for entry in playwright wrangler; do
   test ! -e "node_modules/$entry"

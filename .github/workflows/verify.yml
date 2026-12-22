@@ -247,7 +247,7 @@ jobs:
       - name: Install browser harness without touching application lockfile
         shell: bash
         run: |
-          npm install --prefix "$RUNNER_TEMP/taiyou-preview-tools" --no-fund --no-audit --save-exact playwright
+          npm install --prefix "$RUNNER_TEMP/taiyou-preview-tools" --no-fund --no-audit --save-exact playwright@1.66.0
           node "$RUNNER_TEMP/taiyou-preview-tools/node_modules/playwright/cli.js" install "$PREVIEW_BROWSERS"
           git diff --exit-code -- package.json package-lock.json
       - name: Test compiled preview in desktop and mobile viewports
