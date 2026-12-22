@@ -41,6 +41,20 @@ jobs:
         run: npm run build
       - name: Check build contains no private data
         run: python scripts/check_deployment_package.py
+      # Hand over the checked build before any browser tooling is installed, so
+      # those packages cannot alter it. Deploy still needs this whole job.
+      - name: Stage security headers for standalone hosting only
+        run: |
+          cp scripts/standalone-headers.txt dist/_headers
+          test -f dist/sw.js
+          test -f dist/manifest.webmanifest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.publish == true
+        with:
+          name: standalone-pwa-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
       - name: Install Chromium
         run: |
           npm install --no-save --package-lock=false playwright
@@ -55,18 +69,6 @@ jobs:
             sleep 1
           done
           node scripts/browser_smoke.mjs
-      - name: Stage security headers for standalone hosting only
-        run: |
-          cp scripts/standalone-headers.txt dist/_headers
-          test -f dist/sw.js
-          test -f dist/manifest.webmanifest
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.publish == true
-        with:
-          name: standalone-pwa-${{ github.sha }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
 
   deploy:
     needs: validate

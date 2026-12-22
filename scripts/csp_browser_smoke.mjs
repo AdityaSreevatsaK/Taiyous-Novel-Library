@@ -11,6 +11,10 @@ zip.file('OEBPS/content.opf', '<?xml version="1.0"?><package xmlns="http://www.i
 zip.file('OEBPS/nav.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="chapter.xhtml">Chapter 1</a></li></ol></nav></body></html>');
 zip.file('OEBPS/chapter.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter 1</h1><p>Original CSP-protected offline EPUB test content.</p></body></html>');
 const bytes = Array.from(await zip.generateAsync({ type:'uint8array', compression:'DEFLATE' }));
+// Browsers honour only the first occurrence of a repeated directive.
+const cspSources = (policy, name) => policy.split(';')
+  .map(directive => directive.trim().split(/\s+/))
+  .find(([directive]) => directive.toLowerCase() === name)?.slice(1) ?? [];
 const browser = await chromium.launch({headless:true});
 try {
   for (const viewport of [{width:1366,height:768},{width:390,height:844}]) {
@@ -50,7 +54,7 @@ try {
         policy.includes("'unsafe-eval'") ||
         policy.split(/[;\s]+/).some(source => ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(source)) ||
         !policy.includes("img-src 'self' blob: data:") ||
-        !policy.includes('https://images.unsplash.com') ||
+        !cspSources(policy, 'img-src').some(source => source === 'https://images.unsplash.com') ||
         !response.headers()['strict-transport-security']?.includes('max-age=31536000')) {
       throw new Error('CSP header must allow local covers and vetted photos only');
     }

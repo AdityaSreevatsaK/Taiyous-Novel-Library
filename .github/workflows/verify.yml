@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           cp scripts/standalone-headers.txt dist/_headers
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8790 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-headers-pages.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8790 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-headers-pages.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 35); do
@@ -64,12 +64,12 @@ jobs:
           JS
       - name: Compile private Cloudflare Pages Functions
         run: |
-          npx --yes wrangler@4 pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat
+          npx --yes wrangler@4.170.0 pages functions build functions --outfile /tmp/taiyou-functions.mjs --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat
           test -s /tmp/taiyou-functions.mjs
       - name: Prove Cloudflare Pages serves client metadata as small JSON (not SPA HTML)
         shell: bash
         run: |
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8789 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-metadata-pages.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8789 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-metadata-pages.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           ok=0
@@ -98,7 +98,7 @@ jobs:
       - name: Prove the OAuth API fails closed without a session
         shell: bash
         run: |
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-pages-dev.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8788 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-pages-dev.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           code=""
@@ -140,7 +140,7 @@ jobs:
         shell: bash
         run: |
           cp scripts/standalone-headers.txt dist/_headers
-          npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8791 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-csp-browser.log 2>&1 &
+          npx --yes wrangler@4.170.0 pages dev dist --ip 127.0.0.1 --port 8791 --compatibility-date 2026-11-10 --compatibility-flags nodejs_compat > /tmp/taiyou-csp-browser.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 35); do
