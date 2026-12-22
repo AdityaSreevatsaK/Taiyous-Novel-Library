@@ -377,8 +377,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           // Front matter and unknown TOC entries do not get invented chapter URLs.
           if (chapterNumber > 0) chapterChangeRef.current(chapterNumber);
         });
-        renderer.on('displayError', (reason: unknown) => {
-          if (!cancelled) fail(`Unable to display this section: ${String(reason)}`);
+        // EPUB.js documents this event as displayError but emits it in lowercase.
+        // Its reason is often a plain object, not an Error.
+        renderer.on('displayerror', (reason: any) => {
+          if (!cancelled) fail(`Unable to display this section: ${reason?.message || String(reason)}`);
         });
         const frontMatterOffset = firstRealChapterIndex(actualToc, book.chapterCount);
         const readableChapters = actualToc.slice(frontMatterOffset);
