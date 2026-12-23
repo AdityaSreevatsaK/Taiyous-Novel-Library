@@ -1,24 +1,25 @@
 # Project State Snapshot
 
-**Evidence reconciled:** 21 December 2026.  
+**Evidence reconciled:** 23 December 2026.\
 **Repository:** AdityaSreevatsaK/Taiyous-Novel-Library (public source; private HF Dataset).  
 **Production:** https://taiyous-novel-library.pages.dev; Cloudflare Pages + Functions; `master`.  
-**Audited deployed base master:** `606a238f6712f69b5f811e0d4b73fe72bb0dd0e4` ([#175](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/175)).
+**Audited deployed base master:** `d01abcea438e131994d5b342ed700d4ae83c46b2` ([#181](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/181)).
 
-This is dated evidence, not live telemetry. Follow [AGENTS.md](../AGENTS.md) before substantial tasks. Historical snapshots remain in [Git at the audited baseline](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/blob/b04bcb3fb0ec7f38223bc4739753becc6d25fa0a/docs/PROJECT_STATE.md).
+This is dated evidence, not live telemetry. Follow [AGENTS.md](../AGENTS.md) before substantial tasks. Older snapshots remain in [Git history](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/blob/b04bcb3fb0ec7f38223bc4739753becc6d25fa0a/docs/PROJECT_STATE.md).
 
 ## Release evidence
 
-| Gate | Exact baseline result |
+| Gate | Result |
 | --- | --- |
-| Master Verify | Passed [50660370839](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370839) |
-| CodeQL | Passed [50660370842](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370842) |
-| Real disposable HF / two-browser integration | Passed [50660370862](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370862); execution step succeeded, blocked-secret gate skipped |
-| Automatic dispatcher | Passed [50660743928](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660743928) |
-| Deploy Application | Passed [50660760082](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660760082); publication, public OAuth metadata and anonymous private API rejection succeeded |
-| Owner production acceptance | Pending for #175; not implied by isolated integration |
+| Master Verify | Passed [51261545349](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51261545349) on `d01abcea`; the reader preview and dialogue latency jobs and the optional screenshot step were skipped |
+| CodeQL | Passed [51261544996](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51261544996) on `d01abcea` |
+| Real disposable HF / two-browser integration | Not run on `d01abcea`. Latest passed [51141334331](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51141334331) on the earlier `2edd35c5` ([#179](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/179)); execution step succeeded, blocked-secret gate skipped. No `src/` or `functions/` files changed from that SHA to `d01abcea` |
+| Automatic dispatcher | Passed [51262081405](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51262081405) on `d01abcea` |
+| Deploy Application | Passed [51262108381](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51262108381) on `d01abcea`; the offline reload check, Cloudflare publication, public OAuth metadata check and anonymous private API rejection steps succeeded |
+| Code and secret scanning | No open alerts on 23 December |
+| Owner production acceptance | Pending, including #175 and #178; not implied by CI or isolated integration |
 
-Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) and three failing bulk GETs (~9 seconds combined), before #171 publication. After #171, the owner reported repeated successful bulk requests. #175 addresses repeated reads and foreground overhead; the original 502 cause, current owner dataset mode and actual request/latency reduction remain unverified. No production data inspected or modified by this documentation review; no local checkout, secret values, Cloudflare dashboard or physical device inspected.
+Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) and three failing bulk GETs (~9 seconds combined), before #171 publication. After #171, the owner reported repeated successful bulk requests. #175 addresses repeated reads and foreground overhead; the original 502 cause, current owner dataset mode and actual request/latency reduction remain unverified. The 23 December review used repository contents and GitHub results only: no production data, secret values, Cloudflare dashboard or physical device was inspected.
 
 ## Current implementation inventory
 
@@ -29,10 +30,11 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 | Six destinations, Home, reading desk, details, collections, search, sort | Implemented | 120-book catalogue pages, 25-chapter details, #166 scoped sort, #170 stable gallery |
 | Eight themes, selector, responsive details, scroll spine, Hub footer | Implemented | #157/#159/#160/#163; no sibling runtime dependency |
 | Reading vs publication status, protected Undo completion/reset | Implemented | #152/#153; separate Owner and ordinary personal CAS boundaries |
-| OAuth and Owner | Implemented | #165 direct sign-in on confirmed 401; mock protocol test; 29 Nov owner-reported login; real revocation/expiry open |
+| OAuth and Owner | Implemented | #165 direct sign-in on confirmed 401; #178 expired sign-in notice that keeps the reader and library open; mock protocol and synthetic browser tests; 29 Nov owner-reported login; real revocation/expiry open |
 | V1 personal state | Implemented | #110 foundation, #164 read-only recovery, #167 diagnostics, #168 acknowledgement, #169 bounded writes, #171 bounded reads, #175 incremental revision/OID reuse; deployed and isolated real-HF verified |
 | Tags, summary, rating/notes, collections/progress | Implemented | Hosted cross-device sync with explicit conflicts; preferences/usage local; current owner read-back pending |
 | Smart Reader | Implemented, experimental opt-in | #150 released 14 Dec; quotes default; local rules; real-novel accuracy and physical latency unverified |
+| Reader error recovery and Escape handling | Implemented | #178: Try again / Back to chapter on a failed chapter, Escape closes reader panels; synthetic browser test, real-device acceptance pending |
 | In-book search and edition-aware progress | Implemented with limits | #124/#126 search (100 results), #131 fingerprint/previous CFI/chapter fallback; fractional recovery not implemented |
 | 5,000-book scale / large collections | Partially implemented | Bounded catalogue rendering; 5,000-member collections subject to byte cap; synthetic evidence |
 | V2 sharded personal state | Partially implemented | Codec, preview, recovery and disposable selective CAS; v1 active; no production migration |
@@ -41,7 +43,8 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 | Bookmarks/highlights, reader pagination, fractional edition recovery | Planned | Distinguish from current list pagination |
 | Manual-token path | Implemented, legacy | In-memory fallback; retire only after OAuth recovery/expiry/revocation acceptance |
 | HF Spaces, old Pages hostname, former dev/staging deployment | Deprecated | New origin published 13 Dec; local storage is origin-scoped |
-| Current owner refresh, missing tag read-back, Home stability | Unknown/unverified | #169–171 and #175 deployed; real account/device acceptance outstanding |
+| Weekly Cloudflare deployment retention plan | Implemented, scheduled pass unverified | #179 diagnostics, #180 provider-skipped handling; one manual plan-only pass, no scheduled pass since the fix |
+| Current owner refresh, missing tag read-back, Home stability | Unknown/unverified | #169–171, #175 and #178 deployed; real account/device acceptance outstanding |
 
 ## Recent decisions and evidence
 
@@ -54,11 +57,15 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 | #169 | Target-sidecar CAS, no redundant writes, linear validation, alphabetical tags; deployed [50600391540](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50600391540), isolated acceptance [50600144630](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50600144630) |
 | #170 | Settle hero/title/actions once per visit; deployed [50601372842](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50601372842) |
 | #171 | Bounded legacy inventory/reads, complete coverage, two attempts and clearer status; historical baseline |
-
 | #172 | Canonical docs, dynamic preflight and private coordination duty merged at `8ac8ec5e` |
 | #173 | Actions storage policy merged/deployed; 61 artefacts and 62 cancelled runs deleted, 6,854,479 known bytes; final run inventory check failed on concurrent pagination |
 | #174 | Housekeeping retry/cache verification and redundant trigger fixes merged at `af6f4347`; Verify [50870181895](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50870181895) and CodeQL [50870181865](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50870181865) passed; live apply [50870899919](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50870899919) deleted 21 artefacts, 1,949,945 known bytes, and verified their absence; no caches or runs deleted |
-| #175 | Revision-aware incremental reads, failure drain, 60-second foreground cooldown; deployed and disposable-HF verified as above |
+| #175 | Revision-aware incremental reads, failure drain, 60-second foreground cooldown; at `606a238f`, Verify [50660370839](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370839), CodeQL [50660370842](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370842), disposable HF [50660370862](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660370862) and deploy [50660760082](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50660760082) passed; owner acceptance pending |
+| #176 | Documentation reconciliation for #175, merged at `bf8cf8ba` |
+| #178 | Reader error recovery, Escape, expired sign-in notice, checked build uploaded before browser tooling and pinned test tooling; at `3c7075c9`, Verify [51134986396](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51134986396), CodeQL [51134986576](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51134986576), disposable HF [51134986571](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51134986571) and deploy [51135756793](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51135756793) passed |
+| #179 | setup-node v7 and sanitised retention stop details; at `2edd35c5`, Verify [51141334336](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51141334336), CodeQL [51141334392](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51141334392), disposable HF [51141334331](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51141334331) and deploy [51141996967](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51141996967) passed |
+| #180 | Retention keeps `idle` deployments that Cloudflare marks as skipped; at `0dd28161`, Verify [51145911724](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51145911724), CodeQL [51145911651](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51145911651) and deploy [51146571147](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51146571147) passed |
+| #181 | Housekeeping documentation, merged at `d01abcea`; gates above |
 
 ## Roadmap and open gates
 
@@ -69,6 +76,7 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 5. **P2: reader depth.** Durable bookmarks/highlights, optional reader pagination, fractional changed-edition recovery, improved long-book search and measured local Smart Reader accuracy.
 6. **Housekeeping follow-up: complete.** #174 merged and its live apply and fresh inventory were verified on 21 December; no cache was eligible for deletion. #177 (extra CodeQL cache cleanup) was closed without merging because it duplicated GitHub's documented default removal of caches unused for more than seven days; this repository's own cache setting was not checked. See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). No claim of cache savings or account billing verification.
 7. **Security follow-up:** distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy-token retirement, historical credential scan and dashboard protections; see [security contract](ECOSYSTEM_SECURITY.md).
+8. **Deployment retention: confirm a scheduled plan.** Scheduled run [50780885298](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50780885298) (`606a238f`) and manual run [51142717058](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51142717058) (`2edd35c5`) failed on an unsettled deployment. After #180, manual plan-only run [51147283324](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51147283324) on `0dd28161` passed: 79 deployments, 59 protected, 20 candidates, none deleted. Check the next weekly run (Mondays, scheduled 03:17 UTC; it can start hours later). See [retention](PAGES_DEPLOYMENT_RETENTION.md).
 
 Use live [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128) for finding-level closure. Keep open until acceptance criteria pass.
 
