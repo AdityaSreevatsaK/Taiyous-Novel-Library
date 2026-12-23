@@ -57,7 +57,7 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 
 | #172 | Canonical docs, dynamic preflight and private coordination duty merged at `8ac8ec5e` |
 | #173 | Actions storage policy merged/deployed; 61 artefacts and 62 cancelled runs deleted, 6,854,479 known bytes; final run inventory check failed on concurrent pagination |
-| #174 | Housekeeping retry/cache verification and redundant trigger fixes: open PR, original candidate Verify [50609011457](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50609011457) and CodeQL [50609011543](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50609011543) passed; reconcile against current master; renewed CI and live apply required |
+| #174 | Housekeeping retry/cache verification and redundant trigger fixes merged at `af6f4347`; Verify [50870181895](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50870181895) and CodeQL [50870181865](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50870181865) passed; live apply [50870899919](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/50870899919) deleted 21 artefacts, 1,949,945 known bytes, and verified their absence; no caches or runs deleted |
 | #175 | Revision-aware incremental reads, failure drain, 60-second foreground cooldown; deployed and disposable-HF verified as above |
 
 ## Roadmap and open gates
@@ -67,7 +67,7 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 3. **P1: real devices.** Current-origin mobile/offline/reader performance, Home stability, real OAuth expiry/revocation/recovery and owner writes.
 4. **P1: scale/maintainability.** V2 activation decision with migration/rollback plan, capacity handling, App extraction, domain isolation and stale-device recovery; preserve CAS and backwards compatibility.
 5. **P2: reader depth.** Durable bookmarks/highlights, optional reader pagination, fractional changed-edition recovery, improved long-book search and measured local Smart Reader accuracy.
-6. **P1: housekeeping follow-up.** Reconcile #174 with current master, complete its review/release and verify eligible cache cleanup and fresh inventory. See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). No claim of cache savings or account billing verification.
+6. **Housekeeping follow-up: complete.** #174 merged and its live apply and fresh inventory were verified on 21 December; no cache was eligible for deletion. #177 (extra CodeQL cache cleanup) was closed without merging because it duplicated GitHub's documented default removal of caches unused for more than seven days; this repository's own cache setting was not checked. See [Actions housekeeping](ACTIONS_HOUSEKEEPING.md). No claim of cache savings or account billing verification.
 7. **Security follow-up:** distributed rate limiting, session replay prevention, sensitive personal-write policy, legacy-token retirement, historical credential scan and dashboard protections; see [security contract](ECOSYSTEM_SECURITY.md).
 
 Use live [issue #128](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/issues/128) for finding-level closure. Keep open until acceptance criteria pass.
