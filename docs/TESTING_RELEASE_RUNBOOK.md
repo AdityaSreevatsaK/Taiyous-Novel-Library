@@ -153,4 +153,4 @@ Verify initial legacy batch coverage, same-revision single GET, changed-revision
 
 #175 executed real disposable integration and exact production publication; see [Project State](PROJECT_STATE.md) for evidence. For documentation-only PRs use the normal mandatory Verify/CodeQL flow; never claim an untriggered provider workflow ran. Keep [Actions housekeeping](ACTIONS_HOUSEKEEPING.md) status and private coordination current.
 
-Manual Smart Reader static preview builds the dispatched master revision after #174; automatic preview publication remains restricted to successful allowlisted feature-PR verification. Cloudflare retention runs weekly or manually; workflow edits no longer start a second provider inventory. Verify merged-head execution before marking these changes active.
+Manual Smart Reader static preview builds the dispatched master revision after #174; automatic preview publication remains restricted to successful allowlisted feature-PR verification. Cloudflare retention runs weekly or manually; workflow edits no longer start a second provider inventory. #174 merged at `af6f4347` on 21 December 2026.
