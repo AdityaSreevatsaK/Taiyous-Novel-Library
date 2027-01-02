@@ -11,6 +11,7 @@ import { ownerPost } from './lib/owner';
 import { extractEpubMetadata, prepareImport } from './lib/importer';
 import { bookTags, normalisePersonalTags, tagCounts, tagKey } from './lib/tags';
 import { namedNovelUrl, parseLibraryRoute, resolveNovelRoute } from './lib/routes';
+import { readerPositionState, readerReturnPath, requestedReaderChapter } from './lib/reader-history';
 import { libraryAuthorUrl, libraryTagUrl } from './lib/library-routes';
 import { novelLibraryPageTitle } from './lib/page-titles';
 import { mapWithConcurrency } from './lib/network-pool';
@@ -25,7 +26,7 @@ import { resetReadingProgress, undoReadingCompletion } from './lib/progress-admi
 import { isOngoingNovel, withUpdatedReadingPosition } from './lib/reading-status';
 import { loadChapterCatalog } from './lib/catalog';
 import BackToTop from './components/BackToTop';
-import SessionExpiredBanner from './components/SessionExpiredBanner';
+import SessionExpiredBanner, { SessionUnavailableBanner } from './components/SessionExpiredBanner';
 import { isSessionExpired, markSessionExpired, privateApiFetch, subscribeSessionExpiry } from './lib/session-expiry';
 import { useAppDialogs } from './components/AppDialogs';
 import './components/back-to-top.css';
@@ -93,6 +94,12 @@ export default function App() {
   const [localLoaded, setLocalLoaded] = useState(false);
   const [oauthChecked, setOauthChecked] = useState(!navigator.onLine);
   const productionEntry = window.location.origin === PRODUCTION_LIBRARY_ORIGIN;
+  // A page opened offline already shows this device's saved books. Reconnecting
+  // checks the sign-in in the background instead of closing what is open.
+  // Private data still needs the server's approval. Signing out ends this.
+  const [openedOffline, setOpenedOffline] = useState(!navigator.onLine);
+  const openedOfflineRef = useRef(openedOffline);
+  openedOfflineRef.current = openedOffline;
   const [authEntryError, setAuthEntryError] = useState(false);
   const [authConfirmedMissing, setAuthConfirmedMissing] = useState(false);
   const [authEntryNotice, setAuthEntryNotice] = useState<string | null>(() =>
@@ -102,7 +109,8 @@ export default function App() {
   const startSignIn = useCallback((automatic: boolean) => {
     if (signInStarting.current) return;
     let allowed = !automatic;
-    try { allowed = rememberSignIn(window.sessionStorage, window.location.pathname, automatic); }
+    try { allowed = rememberSignIn(window.sessionStorage,
+      readerReturnPath(window.location.pathname, window.history.state), automatic); }
     catch { /* unavailable browser storage must not cause automatic redirect loops */ }
     if (!allowed) {
       setAuthEntryNotice('Sign in with Hugging Face to open your private library.');
@@ -116,6 +124,7 @@ export default function App() {
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
   const cloudSessionRef = useRef(cloudSession);
   cloudSessionRef.current = cloudSession;
+  const recheckSession = useRef<() => void>(() => undefined);
   const sessionExpired = useSyncExternalStore(subscribeSessionExpiry, isSessionExpired);
   const [cloudRepo, setCloudRepo] = useState(readDatasetRepo);
   const [cloudBusy, setCloudBusy] = useState(false);
@@ -247,7 +256,7 @@ export default function App() {
       book, books, route.page === 'reader', route.page === 'reader' ? route.chapter : undefined,
     );
     if (window.location.pathname !== canonical) {
-      window.history.replaceState(null, '', canonical + window.location.search + window.location.hash);
+      window.history.replaceState(window.history.state, '', canonical + window.location.search + window.location.hash);
     }
   }, [routePath, books]);
 
@@ -314,7 +323,8 @@ export default function App() {
         if (!detected) {
           if (productionEntry) {
             // Expiry during a visit must not eject the reader through authGate.
-            if (cloudSessionRef.current?.via === 'oauth') {
+            if (cloudSessionRef.current?.via === 'oauth' || openedOfflineRef.current) {
+              setAuthEntryError(false);
               markSessionExpired();
               return;
             }
@@ -329,7 +339,7 @@ export default function App() {
         if (productionEntry) {
           let target: string | null = null;
           try { target = consumeSignInRoute(window.sessionStorage); } catch { /* unavailable */ }
-          if (target && window.location.pathname !== target) {
+          if (target && !openedOfflineRef.current && window.location.pathname !== target) {
             window.history.replaceState(null, '', target);
             window.dispatchEvent(new PopStateEvent('popstate'));
           }
@@ -353,6 +363,7 @@ export default function App() {
     };
     void connect();
     const onReconnect = () => { void connect(); };
+    recheckSession.current = onReconnect;
     window.addEventListener('online', onReconnect);
     return () => { active = false; window.removeEventListener('online', onReconnect); };
   }, [productionEntry]);
@@ -672,6 +683,7 @@ export default function App() {
         setAuthEntryNotice(result.revocationConfirmed === false
           ? 'Signed out on this device. Hugging Face revocation could not be confirmed.'
           : 'Signed out.');
+        setOpenedOffline(false);
         setCloudSession(null);
         setCloudMessage(result.revocationConfirmed === false
           ? 'Signed out on this device. Hugging Face credential revocation could not be confirmed; review your authorised apps in HF settings.'
@@ -680,6 +692,7 @@ export default function App() {
       return;
     }
     clearCloudSession();
+    setOpenedOffline(false);
     setCloudSession(null);
     setCloudMessage('Disconnected. Your cached EPUBs remain in this browser.');
   }, [cloudSession]);
@@ -831,8 +844,8 @@ export default function App() {
 
   // Bookmark loading must respect the same bootstrap gate as the shell.
   // Cached hosted metadata can arrive before OAuth session discovery.
-  const authGate = productionEntry && online && !cloudSession;
-  const libraryReady = !authGate && localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded);
+  const authGate = productionEntry && online && !cloudSession && !openedOffline;
+  const libraryReady = !authGate && localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded || openedOffline);
 
   // Deep links must work even when a book has never been saved offline.
   // Keep the returned Blob for this tab only; do not persist it to IndexedDB.
@@ -1675,14 +1688,18 @@ export default function App() {
     [collections, detailBook?.id],
   );
   const { library: visibleLibraryBooks, localBackups } = useMemo(() => partitionLocalBackups(books), [books]);
-  // A numeric reader deep link takes priority over any saved CFI position.
+  // A chapter link that was deliberately opened takes priority over any saved
+  // CFI position. Addresses the reader wrote itself resume that position.
   // Current chapter changes are written with replaceState, so routine
   // scrolling never floods the browser history with hundreds of entries.
-  const currentRoute = parseLibraryRoute(window.location.pathname);
-  const requestedChapter = currentRoute.page === 'reader' ? currentRoute.chapter : undefined;
+  const requestedChapter = requestedReaderChapter(window.location.pathname, window.history.state);
   const readerOpen = libraryReady && !!activeBook && readerFile?.id === activeBook.id;
-  const sessionBanner = sessionExpired && cloudSession?.via === 'oauth' && libraryReady
-    ? <SessionExpiredBanner theme={settings.theme} inReader={readerOpen} onSignIn={() => startSignIn(false)} /> : null;
+  const reconnecting = openedOffline && !cloudSession && online;
+  const sessionBanner = !libraryReady ? null
+    : sessionExpired && (cloudSession?.via === 'oauth' || reconnecting)
+      ? <SessionExpiredBanner theme={settings.theme} inReader={readerOpen} onSignIn={() => startSignIn(false)} />
+      : authEntryError && reconnecting
+        ? <SessionUnavailableBanner theme={settings.theme} inReader={readerOpen} onRetry={() => recheckSession.current()} /> : null;
   return <>
     {authGate ? (
       <main className={`library-bootstrap theme-${settings.theme}`} aria-label="Private library sign-in">
@@ -1715,8 +1732,9 @@ export default function App() {
           const currentBook = resolveNovelRoute(current, booksRef.current);
           if (current.page !== 'reader' || currentBook?.id !== activeBook.id) return;
           const chapterUrl = namedNovelUrl(activeBook, booksRef.current, true, chapter);
-          if (window.location.pathname !== chapterUrl) {
-            window.history.replaceState(window.history.state, '', chapterUrl + window.location.search + window.location.hash);
+          // Mark even an unchanged address: the chapter it asked for is now open.
+          if (window.location.pathname !== chapterUrl || requestedReaderChapter(chapterUrl, window.history.state)) {
+            window.history.replaceState(readerPositionState(window.history.state), '', chapterUrl + window.location.search + window.location.hash);
           }
         }}
         onBack={goLibrary} collections={collections.filter(c => !c.deleted)} onBrowseLibrary={browseLibraryFromNovel}
