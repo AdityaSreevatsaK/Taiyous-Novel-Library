@@ -132,10 +132,15 @@ function anchorTop(viewport: HTMLElement | null, fragment: string): number {
 
 /** EPUB.js measures an anchor or position before the reader's styles are applied
  * to a newly loaded file, so it can stop far from it. Showing the same target
- * again, now that the file is laid out, moves to the exact place. */
-async function displayTarget(renderer: any, target: string | undefined): Promise<void> {
-  await renderer.display(target);
-  if (target && (target.includes('#') || target.startsWith('epubcfi('))) await renderer.display(target);
+ * again, now that the file is laid out, moves to the exact place. Until then
+ * `settling` is set, so the passing place is never saved over the real one. */
+async function displayTarget(renderer: any, target: string | undefined, settling: { current: boolean }): Promise<void> {
+  const exact = !!target && (target.includes('#') || target.startsWith('epubcfi('));
+  settling.current = exact;
+  try {
+    await renderer.display(target);
+    if (exact) await renderer.display(target);
+  } finally { settling.current = false; }
 }
 
 function keepFocusInside(event: ReactKeyboardEvent<HTMLElement>) {
@@ -167,6 +172,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const [position, setPosition] = useState<ReadingPosition>({ spineIndex: -1, stop: -1 });
   // The stop most recently opened on purpose; see locateReadingPosition.
   const openedStop = useRef(-1);
+  // See displayTarget.
+  const settling = useRef(false);
   const [chapter, setChapter] = useState(book.currentChapter || 'Opening your book…');
   const [progress, setProgress] = useState(book.progress);
   const [panel, setPanel] = useState<'toc' | 'settings' | 'search' | null>(null);
@@ -400,7 +407,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         });
         applyAppearance(renderer, settingsRef.current);
         renderer.on('relocated', (location: any) => {
-          if (cancelled || !location?.start) return;
+          if (cancelled || settling.current || !location?.start) return;
           const href = location.start.href || '';
           const index = Number(location.start.index ?? 0);
           const display = location.start.displayed || { page: 1, total: 1 };
@@ -458,12 +465,12 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         }
         const resumeFallback = modeFallback || plan.fallback;
         try {
-          await displayTarget(renderer, target);
+          await displayTarget(renderer, target, settling);
         } catch (previousPositionError) {
           if (cancelled) return;
           if (target && target !== resumeFallback) {
             setPositionNotice('The saved exact position could not be opened. Resumed at an available chapter.');
-            await displayTarget(renderer, resumeFallback);
+            await displayTarget(renderer, resumeFallback, settling);
           } else throw previousPositionError;
         }
         if (!cancelled) { requestedTarget.current = null; setLoading(false); }
@@ -521,7 +528,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     setMoving(true);
     requestedTarget.current = href;
     try {
-      await displayTarget(renditionRef.current, href);
+      await displayTarget(renditionRef.current, href, settling);
       requestedTarget.current = null;
     } catch (reason) {
       fail(`Could not open ${direction === 'next' ? 'next' : 'previous'} chapter: ${String(reason)}`);
@@ -591,7 +598,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     openedStop.current = stops.findIndex(stop => stop.href === href);
     setMoving(true);
     requestedTarget.current = href;
-    try { await displayTarget(renditionRef.current, href); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
+    try { await displayTarget(renditionRef.current, href, settling); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
     catch (reason) { fail(`Could not open chapter: ${String(reason)}`); return false; }
     finally { setMoving(false); }
   }
