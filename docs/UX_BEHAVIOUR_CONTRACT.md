@@ -162,7 +162,8 @@ Source: `src/components/Reader.tsx`, `src/styles.css`, `src/lib/chapters.ts`.
 - The chapter picker also opens local EPUB text search. Search scans the current archive on demand, matches literal words/phrases across inline formatting within a paragraph, shows up to 100 CFI-linked excerpts, supports cancellation and returning to the pre-search position. No text or query is uploaded or persisted. Explicit line breaks, paragraph boundaries and separate chapters are not joined; skipped sections are reported.
 - Ensure the chapter footer does not cover the end of readable content. Do not reintroduce a persistent horizontal page scrollbar.
 - Wait for local metadata and initial OAuth/catalogue restoration before attempting a hosted reader bookmark. A delayed session response must not replace the reader URL with novel details. Offline EPUBs remain available without a session. Never bypass server authentication.
-- Preserve deep links to `/novels/<slug>/read/chapter-N`, legacy ID paths, Back/Forward, explicit chapter override and remembered CFI progress.
+- Preserve deep links to `/novels/<slug>/read/chapter-N`, legacy ID paths, Back/Forward, explicit chapter override and remembered CFI progress. An address the reader wrote itself while reading resumes the saved position on reload or Back; it is not a request for the start of that chapter.
+- Next and Previous follow the EPUB reading order, including files the contents list leaves out, and move one chapter at a time when several share a file.
 - A chapter that fails to open offers **Try again**, **Back to chapter** (the last position that opened, when there is one) and **Return to library**, all usable by keyboard. Escape closes Contents, Appearance and the chapter picker wherever focus is.
 - Keep reader full-screen/focused, with purposeful return links to novel details and main library, rather than duplicating a large site header.
 
@@ -197,6 +198,7 @@ Buttons, panels, dropdowns, tags, ribbons and progress bars need readable contra
 
 - Online production entry requires the existing private OAuth session before rendering the library dashboard. Confirmed HTTP 401 starts the official OAuth flow automatically once per tab; failures, explicit logout and blocked browser storage use a minimal manual sign-in/retry screen, not a dummy catalogue. Network/provider failures must not be mistaken for an unauthenticated response. Preserve the requested local route on successful sign-in and true offline reading without network/authentication.
 - A sign-in that expires during a visit must not close the reader or library. Show one slim, non-blocking notice with **Sign in again**; keep local edits, and clear the notice only after a private call succeeds. HTTP 403 remains a permission problem.
+- Reconnecting after an offline start checks the sign-in in the background and must not close the reader. Show a slim notice if the sign-in expired, or a **Try again** notice if the server could not be reached.
 
 - Offline tab displays real downloaded/cached EPUBs, PWA state and bulk Save all offline action. It can become the default tab when offline where applicable.
 - Removing a local downloaded EPUB is a **cache-only** action with confirmation and a hosted replacement existence check; it does **not** require Owner mode.

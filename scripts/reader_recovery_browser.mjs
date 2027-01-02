@@ -108,7 +108,8 @@ try {
       await page.locator('.app-shell').waitFor();
       await banner.waitFor();
     }
-    const expected = new URL(page.url()).pathname;
+    // The reader wrote its own chapter number, so signing in resumes the saved position.
+    const expected = new URL(page.url()).pathname.replace(/\/chapter-\d+$/, '');
     await banner.getByRole('button', { name: 'Sign in again' }).click();
     await page.getByRole('heading', { name: 'Mock HF login' }).waitFor();
     assert(await page.evaluate(() => sessionStorage.getItem('taiyou.oauth-entry-attempt.v1')) === expected,

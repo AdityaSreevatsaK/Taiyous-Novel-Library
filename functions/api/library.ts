@@ -456,6 +456,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   if (!configured(env)) return reject(503, 'OAuth session encryption is not configured');
   const auth = await authorise(request, env);
   if (!auth) return reject(401, 'Sign in with Hugging Face to connect your private library');
+  if (auth instanceof Response) return auth;
 
   const token = auth.session.access;
   const respond = (response: Response) => attachRenewal(response, auth);

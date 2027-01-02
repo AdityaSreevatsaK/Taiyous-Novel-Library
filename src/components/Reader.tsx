@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import ePub from 'epubjs';
 import {
   ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, List, Minus,
@@ -13,7 +13,10 @@ import type { DialogueDetection, DialogueSensitivity } from '../types';
 import ThemeSwitcher from './ThemeSwitcher';
 import QuickNavigation from './QuickNavigation';
 import type { BookCollection } from '../lib/collections';
-import { approximateProgress, chapterIndexForHref, findChapter, firstRealChapterIndex, flattenToc, nextChapterHref, type NavigationNode, normalizeChapterHref } from '../lib/chapters';
+import {
+  adjacentStop, approximateProgress, buildReadingStops, firstRealChapterIndex, flattenToc, locateReadingPosition,
+  resolveToc, stopTarget, tocIndexAt, type NavigationNode, type ReadingPosition, type ReadingStop, type SpineItem,
+} from '../lib/chapters';
 import { disableActiveEpubLinks } from '../lib/epub-safety';
 import { virtualChapterWindow } from '../lib/chapter-virtual';
 import ReaderTextSearch from './ReaderTextSearch';
@@ -117,6 +120,40 @@ function applyAppearance(rendition: any, settings: ReaderSettings) {
   rendition.themes.fontSize(`${settings.fontSize}%`);
 }
 
+/** Distance of an anchor below the top of the reading view. A missing anchor
+ * opens at the top of its file, so it is measured from there. */
+function anchorTop(viewport: HTMLElement | null, fragment: string): number {
+  const frame = viewport?.querySelector('iframe');
+  const view = viewport?.querySelector('.epub-container') || viewport;
+  if (!frame || !view) return 0;
+  const anchor = fragment ? frame.contentDocument?.getElementById(fragment) : null;
+  return frame.getBoundingClientRect().top - view.getBoundingClientRect().top + (anchor?.getBoundingClientRect().top || 0);
+}
+
+/** EPUB.js measures an anchor or position before the reader's styles are applied
+ * to a newly loaded file, so it can stop far from it. Showing the same target
+ * again, now that the file is laid out, moves to the exact place. Until then
+ * `settling` is set, so the passing place is never saved over the real one. */
+async function displayTarget(renderer: any, target: string | undefined, settling: { current: boolean }): Promise<void> {
+  const exact = !!target && (target.includes('#') || target.startsWith('epubcfi('));
+  settling.current = exact;
+  try {
+    await renderer.display(target);
+    if (exact) await renderer.display(target);
+  } finally { settling.current = false; }
+}
+
+function keepFocusInside(event: ReactKeyboardEvent<HTMLElement>) {
+  const dialog = event.currentTarget;
+  const controls = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
+  const first = controls[0], last = controls[controls.length - 1];
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+    event.preventDefault(); last?.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault(); first?.focus();
+  }
+}
+
 export default function Reader({ book, epub, settings, onSettings, onBack, collections, onBrowseLibrary, onNovelDetails, onProgress, initialChapterHref, initialChapterNumber, onChapterChange, sessionNotice }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const bookRef = useRef<any>(null);
@@ -131,6 +168,12 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const openedEdition = useRef<{id:string;epub:Blob}|null>(null);
   const [toc, setToc] = useState<ChapterItem[]>([]);
   const [activeHref, setActiveHref] = useState('');
+  const [stops, setStops] = useState<ReadingStop[]>([]);
+  const [position, setPosition] = useState<ReadingPosition>({ spineIndex: -1, stop: -1 });
+  // The stop most recently opened on purpose; see locateReadingPosition.
+  const openedStop = useRef(-1);
+  // See displayTarget.
+  const settling = useRef(false);
   const [chapter, setChapter] = useState(book.currentChapter || 'Opening your book…');
   const [progress, setProgress] = useState(book.progress);
   const [panel, setPanel] = useState<'toc' | 'settings' | 'search' | null>(null);
@@ -140,6 +183,9 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const [chapterPickerOpen, setChapterPickerOpen] = useState(false);
   const [chapterSearch, setChapterSearch] = useState('');
   const pickerListRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLElement>(null);
+  const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const handleKeyRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
   const [chapterScrollIndex, setChapterScrollIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -213,9 +259,14 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         const navigation = await epubBook.loaded.navigation;
         if (cancelled) return;
         const chapters = flattenToc((navigation.toc || []) as NavigationNode[]);
-        const fallback: ChapterItem[] = epubBook.spine.spineItems.map((item: any, index: number) => ({ label: `Section ${index + 1}`, href: item.href, level: 0 }));
-        const actualToc = chapters.length ? chapters : fallback;
+        const spine: SpineItem[] = epubBook.spine.spineItems;
+        const fallback: ChapterItem[] = spine.map((item, index) => ({ label: `Section ${index + 1}`, href: item.href, level: 0 }));
+        const rawToc = chapters.length ? chapters : fallback;
+        const navPath = epubBook.packaging?.navPath || epubBook.packaging?.ncxPath || '';
+        const actualToc = resolveToc(rawToc, spine, navPath);
+        const readingStops = buildReadingStops(actualToc, spine);
         setToc(actualToc);
+        setStops(readingStops);
         if (!viewportRef.current) return;
         renderer = epubBook.renderTo(viewportRef.current, {
           width: '100%', height: '100%', flow: 'scrolled-doc', manager: 'default',
@@ -239,6 +290,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
             for (const type of ['scroll', 'wheel', 'pointerdown', 'keydown', 'touchstart']) {
               doc.addEventListener(type, activity, { capture: true, passive: true });
             }
+            // Keys pressed inside the EPUB frame never reach the app's document.
+            doc.addEventListener('keydown', event => handleKeyRef.current(event));
           }
 
           if (!doc.querySelector('style[data-taiyou-hide-empty-embeds]')) {
@@ -354,16 +407,18 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         });
         applyAppearance(renderer, settingsRef.current);
         renderer.on('relocated', (location: any) => {
-          if (cancelled || !location?.start) return;
+          if (cancelled || settling.current || !location?.start) return;
           const href = location.start.href || '';
           const index = Number(location.start.index ?? 0);
           const display = location.start.displayed || { page: 1, total: 1 };
           const total = epubBook.spine.spineItems?.length || 1;
           const nextProgress = approximateProgress(index, total, display.page, display.total);
-          const match = findChapter(actualToc, href);
-          const chapterName = match?.label || `Section ${index + 1}`;
-          const offset = firstRealChapterIndex(actualToc, book.chapterCount);
-          const chapterNumber = chapterIndexForHref(actualToc.slice(offset), href) + 1;
+          const here = locateReadingPosition(readingStops, index, fragment => anchorTop(viewportRef.current, fragment),
+            viewportRef.current?.clientHeight || 0, openedStop.current);
+          const tocIndex = tocIndexAt(readingStops, here);
+          const chapterName = actualToc[tocIndex]?.label || `Section ${index + 1}`;
+          const chapterNumber = tocIndex - firstRealChapterIndex(actualToc, book.chapterCount) + 1;
+          setPosition(here);
           currentCfi.current = typeof location.start.cfi === 'string' ? location.start.cfi : null;
           setActiveHref(href);
           setChapter(chapterName);
@@ -391,19 +446,31 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         const linkedChapter = initialChapterNumber
           ? readableChapters[initialChapterNumber - 1]?.href || firstChapter
           : undefined;
-        const explicitChapter = modeResume ? undefined : initialChapterHref || linkedChapter;
+        // The details page lists links exactly as the EPUB writes them.
+        const selectedChapter = initialChapterHref
+          ? actualToc[rawToc.findIndex(item => item.href === initialChapterHref)]?.href || initialChapterHref : undefined;
+        const explicitChapter = modeResume ? undefined : selectedChapter || linkedChapter;
         const plan = planEpubResume(book, fingerprint, readableChapters, explicitChapter);
         previousEdition = plan.previous;
         setPositionNotice(plan.notice || null);
         const target = modeResume || plan.target;
+        const openedToc = explicitChapter || !book.currentChapterNumber ? undefined
+          : readableChapters[book.currentChapterNumber - 1]?.href;
+        const openedHref = target?.startsWith('epubcfi(') ? openedToc : target;
+        if (!sameEdition || !target?.startsWith('epubcfi(')) {
+          const found = readingStops.findIndex(stop => stop.href === openedHref);
+          // Retrying a chapter reopens the top of its file, without its anchor.
+          const retried = sameEdition && readingStops[openedStop.current]?.href.split('#')[0] === openedHref;
+          if (found >= 0 || !retried) openedStop.current = found;
+        }
         const resumeFallback = modeFallback || plan.fallback;
         try {
-          await renderer.display(target);
+          await displayTarget(renderer, target, settling);
         } catch (previousPositionError) {
           if (cancelled) return;
           if (target && target !== resumeFallback) {
             setPositionNotice('The saved exact position could not be opened. Resumed at an available chapter.');
-            await renderer.display(resumeFallback);
+            await displayTarget(renderer, resumeFallback, settling);
           } else throw previousPositionError;
         }
         if (!cancelled) { requestedTarget.current = null; setLoading(false); }
@@ -447,23 +514,26 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   // starts at the top instead of continuing inside a paginated chapter.
   const frontMatterOffset = firstRealChapterIndex(toc, book.chapterCount);
   const chapters = useMemo(() => toc.slice(frontMatterOffset), [toc, frontMatterOffset]);
-  const currentChapterIndex = chapterIndexForHref(chapters, activeHref);
+  const activeTocIndex = tocIndexAt(stops, position);
+  // Front matter is before the first numbered chapter.
+  const currentChapterIndex = Math.max(-1, activeTocIndex - frontMatterOffset);
+  const previousStop = adjacentStop(stops, position, 'prev');
+  const nextStop = adjacentStop(stops, position, 'next');
   const turn = useCallback(async (direction: 'next' | 'prev') => {
     if (!renditionRef.current || moving || loading || error) return;
-    // Previously saved EPUB positions can point to an old title page. In that
-    // case, Next Chapter should still take the reader to Chapter 1.
-    const href = direction === 'next' && chapterIndexForHref(chapters, activeHref) < 0
-      ? chapters[0]?.href : nextChapterHref(chapters, activeHref, direction);
-    if (!href) return;
+    const stop = direction === 'next' ? nextStop : previousStop;
+    if (stop < 0) return;
+    const href = stopTarget(stops, stop, position);
+    openedStop.current = stop;
     setMoving(true);
     requestedTarget.current = href;
     try {
-      await renditionRef.current.display(href);
+      await displayTarget(renditionRef.current, href, settling);
       requestedTarget.current = null;
     } catch (reason) {
       fail(`Could not open ${direction === 'next' ? 'next' : 'previous'} chapter: ${String(reason)}`);
     } finally { setMoving(false); }
-  }, [chapters, activeHref, moving, loading, error, fail]);
+  }, [stops, position, previousStop, nextStop, moving, loading, error, fail]);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -473,15 +543,27 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         setChapterPickerOpen(false);
         return;
       }
+      // Leave browser shortcuts such as Alt+Left (Back) alone.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const node = event.target as HTMLElement | null;
-      if (node && (node.tagName === 'INPUT' || node.tagName === 'SELECT' || node.tagName === 'BUTTON' || node.isContentEditable)) return;
+      const control = node?.tagName === 'BUTTON' && !node.closest('.reader-chapter-footer');
+      if (node && (node.tagName === 'INPUT' || node.tagName === 'SELECT' || control || node.isContentEditable)) return;
       if (panel || chapterPickerOpen) return;
       if (event.key === 'ArrowRight') { event.preventDefault(); void turn('next'); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); void turn('prev'); }
     }
+    handleKeyRef.current = handleKey;
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
   }, [panel, chapterPickerOpen, turn]);
+
+  // Before paint, so an element that takes focus as the picker closes keeps it.
+  useLayoutEffect(() => {
+    if (!chapterPickerOpen) return;
+    // Not the search field: that would open the keyboard over the list on phones.
+    pickerRef.current?.focus();
+    return () => pickerTrigger.current?.focus();
+  }, [chapterPickerOpen]);
 
   useEffect(() => {
     // EPUB.js owns its iframe dimensions. Resizing the CSS container alone is
@@ -513,9 +595,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     if (!href || moving || loading) return false;
     if (error) { reopen(href); return true; }
     if (!renditionRef.current) return false;
+    openedStop.current = stops.findIndex(stop => stop.href === href);
     setMoving(true);
     requestedTarget.current = href;
-    try { await renditionRef.current.display(href); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
+    try { await displayTarget(renditionRef.current, href, settling); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
     catch (reason) { fail(`Could not open chapter: ${String(reason)}`); return false; }
     finally { setMoving(false); }
   }
@@ -589,12 +672,12 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
       </div></div>}</div></div>
       <nav className="reader-chapter-footer" aria-label="Chapter navigation">
         <button className="reader-chapter-button reader-chapter-previous" type="button"
-          disabled={loading || moving || !!error || currentChapterIndex <= 0}
+          disabled={loading || moving || !!error || previousStop < 0}
           onClick={() => void turn('prev')} title="Previous chapter (Left arrow)" aria-label="Previous chapter">
           <ChevronLeft size={19} /><span>Previous chapter</span>
         </button>
         <button type="button" className="reader-footer-jump" aria-label="Jump to chapter"
-          aria-haspopup="dialog" aria-expanded={chapterPickerOpen}
+          ref={pickerTrigger} aria-haspopup="dialog" aria-expanded={chapterPickerOpen}
           disabled={loading || moving || !!error || !chapters.length} onClick={openChapterPicker}>
           <span>{currentChapterIndex >= 0
             ? `${displayedChapterIndex} / ${displayedChapterCount} · ${chapters[currentChapterIndex].label}`
@@ -602,7 +685,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           <ChevronDown size={15} aria-hidden="true" />
         </button>
         <button className="reader-chapter-button reader-chapter-next" type="button"
-          disabled={loading || moving || !!error || (currentChapterIndex >= chapters.length - 1 && currentChapterIndex >= 0)}
+          disabled={loading || moving || !!error || nextStop < 0}
           onClick={() => void turn('next')} title="Next chapter (Right arrow)" aria-label="Next chapter">
           <span>Next chapter</span><ChevronRight size={19} />
         </button>
@@ -613,7 +696,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         if (event.target === event.currentTarget) setChapterPickerOpen(false);
       }}>
         <section className="reader-chapter-picker" role="dialog" aria-modal="true" aria-label="Choose chapter"
-          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setChapterPickerOpen(false); } }}>
+          ref={pickerRef} tabIndex={-1} onKeyDown={event => {
+            if (event.key === 'Escape') { event.stopPropagation(); setChapterPickerOpen(false); }
+            if (event.key === 'Tab') keepFocusInside(event);
+          }}>
           <header className="reader-chapter-picker-header">
             <div>
               <h2>Chapter navigation</h2>
@@ -653,7 +739,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
       </div>}
 
       {panel === 'search' && bookRef.current ? <ReaderTextSearch book={bookRef.current}
-        chapterLabel={href => findChapter(toc, href)?.label || href}
+        chapterLabel={href => toc[tocIndexAt(stops, { spineIndex: bookRef.current.spine.get(href)?.index ?? -1,
+          stop: stops.findIndex(stop => stop.href.split('#')[0] === href) })]?.label || href}
         onClose={() => setPanel(null)}
         canReturn={!!searchReturnCfi}
         onHit={async hit => {
@@ -662,7 +749,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         }}
         onReturn={async () => {
           if (searchReturnCfi && await jump(searchReturnCfi)) setSearchReturnCfi(null);
-        }} /> : panel && <><button className="reader-panel-shade" aria-label="Close panel" onClick={() => setPanel(null)} /><aside className="reader-panel" aria-label={panel === 'toc' ? 'Table of contents' : 'Reader preferences'}><div className="panel-header"><div><span className="section-overline">{panel === 'toc' ? 'NAVIGATION' : 'MAKE IT YOUR OWN'}</span><h2>{panel === 'toc' ? 'Contents' : 'Appearance'}</h2></div><button className="icon-button" onClick={() => setPanel(null)} aria-label="Close panel"><X size={20} /></button></div>{panel === 'toc' ? <><label className="toc-search"><Search size={17} /><input placeholder="Find a chapter…" value={tocSearch} onChange={(e) => setTocSearch(e.target.value)} /></label><div className="toc-list">{filteredToc.map((item, index) => { const active = normalizeChapterHref(item.href) === normalizeChapterHref(activeHref); return <button key={`${index}-${item.href}`} onClick={() => void jump(item.href)} className={`toc-item ${active ? 'active' : ''}`} style={{ paddingLeft: `${18 + Math.min(item.level, 3) * 13}px` }}><span className="toc-chapter-icon">{active ? <BookOpen size={15} /> : <span>·</span>}</span><span>{item.label}</span>{active && <Check size={15} />}</button>; })}{!filteredToc.length && <div className="toc-no-results">No matching chapters found.</div>}</div><div className="panel-footer">{toc.length} entries in this book</div></> : <div className="settings-content"><div className="setting-group"><label className="setting-label">READING THEME</label><div className="theme-options">{THEME_OPTIONS.map(option => <button type="button" key={option.id}
+        }} /> : panel && <><button className="reader-panel-shade" aria-label="Close panel" onClick={() => setPanel(null)} /><aside className="reader-panel" aria-label={panel === 'toc' ? 'Table of contents' : 'Reader preferences'}><div className="panel-header"><div><span className="section-overline">{panel === 'toc' ? 'NAVIGATION' : 'MAKE IT YOUR OWN'}</span><h2>{panel === 'toc' ? 'Contents' : 'Appearance'}</h2></div><button className="icon-button" onClick={() => setPanel(null)} aria-label="Close panel"><X size={20} /></button></div>{panel === 'toc' ? <><label className="toc-search"><Search size={17} /><input placeholder="Find a chapter…" value={tocSearch} onChange={(e) => setTocSearch(e.target.value)} /></label><div className="toc-list">{filteredToc.map((item, index) => { const active = item === toc[activeTocIndex]; return <button key={`${index}-${item.href}`} onClick={() => void jump(item.href)} className={`toc-item ${active ? 'active' : ''}`} style={{ paddingLeft: `${18 + Math.min(item.level, 3) * 13}px` }}><span className="toc-chapter-icon">{active ? <BookOpen size={15} /> : <span>·</span>}</span><span>{item.label}</span>{active && <Check size={15} />}</button>; })}{!filteredToc.length && <div className="toc-no-results">No matching chapters found.</div>}</div><div className="panel-footer">{toc.length} entries in this book</div></> : <div className="settings-content"><div className="setting-group"><label className="setting-label">READING THEME</label><div className="theme-options">{THEME_OPTIONS.map(option => <button type="button" key={option.id}
   className={`theme-choice choice-${option.id} ${settings.theme === option.id ? 'selected' : ''}`}
   aria-label={`Use ${option.name} reading theme`} aria-pressed={settings.theme === option.id}
   onClick={() => change({ theme: option.id })}>

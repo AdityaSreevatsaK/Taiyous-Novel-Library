@@ -11,6 +11,7 @@ import { ownerPost } from './lib/owner';
 import { extractEpubMetadata, prepareImport } from './lib/importer';
 import { bookTags, normalisePersonalTags, tagCounts, tagKey } from './lib/tags';
 import { namedNovelUrl, parseLibraryRoute, resolveNovelRoute } from './lib/routes';
+import { readerPositionState, readerReturnPath, requestedReaderChapter } from './lib/reader-history';
 import { libraryAuthorUrl, libraryTagUrl } from './lib/library-routes';
 import { novelLibraryPageTitle } from './lib/page-titles';
 import { mapWithConcurrency } from './lib/network-pool';
@@ -25,7 +26,7 @@ import { resetReadingProgress, undoReadingCompletion } from './lib/progress-admi
 import { isOngoingNovel, withUpdatedReadingPosition } from './lib/reading-status';
 import { loadChapterCatalog } from './lib/catalog';
 import BackToTop from './components/BackToTop';
-import SessionExpiredBanner from './components/SessionExpiredBanner';
+import SessionExpiredBanner, { SessionUnavailableBanner } from './components/SessionExpiredBanner';
 import { isSessionExpired, markSessionExpired, privateApiFetch, subscribeSessionExpiry } from './lib/session-expiry';
 import { useAppDialogs } from './components/AppDialogs';
 import './components/back-to-top.css';
@@ -93,6 +94,12 @@ export default function App() {
   const [localLoaded, setLocalLoaded] = useState(false);
   const [oauthChecked, setOauthChecked] = useState(!navigator.onLine);
   const productionEntry = window.location.origin === PRODUCTION_LIBRARY_ORIGIN;
+  // A page opened offline already shows this device's saved books. Reconnecting
+  // checks the sign-in in the background instead of closing what is open.
+  // Private data still needs the server's approval. Signing out ends this.
+  const [openedOffline, setOpenedOffline] = useState(!navigator.onLine);
+  const openedOfflineRef = useRef(openedOffline);
+  openedOfflineRef.current = openedOffline;
   const [authEntryError, setAuthEntryError] = useState(false);
   const [authConfirmedMissing, setAuthConfirmedMissing] = useState(false);
   const [authEntryNotice, setAuthEntryNotice] = useState<string | null>(() =>
@@ -102,7 +109,8 @@ export default function App() {
   const startSignIn = useCallback((automatic: boolean) => {
     if (signInStarting.current) return;
     let allowed = !automatic;
-    try { allowed = rememberSignIn(window.sessionStorage, window.location.pathname, automatic); }
+    try { allowed = rememberSignIn(window.sessionStorage,
+      readerReturnPath(window.location.pathname, window.history.state), automatic); }
     catch { /* unavailable browser storage must not cause automatic redirect loops */ }
     if (!allowed) {
       setAuthEntryNotice('Sign in with Hugging Face to open your private library.');
@@ -116,6 +124,7 @@ export default function App() {
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
   const cloudSessionRef = useRef(cloudSession);
   cloudSessionRef.current = cloudSession;
+  const recheckSession = useRef<() => void>(() => undefined);
   const sessionExpired = useSyncExternalStore(subscribeSessionExpiry, isSessionExpired);
   const [cloudRepo, setCloudRepo] = useState(readDatasetRepo);
   const [cloudBusy, setCloudBusy] = useState(false);
@@ -130,9 +139,13 @@ export default function App() {
   // reader bookmarks use a single short-lived in-memory Blob instead.
   const [readerFile, setReaderFile] = useState<{ id: string; epub: Blob } | null>(null);
   const readerFileRef = useRef<{ id: string; epub: Blob } | null>(null);
+  const epubReads = useRef(new Map<string, Promise<Blob>>());
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineShellReady, setOfflineShellReady] = useState(false);
-  const [, setCachingId] = useState<string | null>(null);
+  const [cachingIds, setCachingIds] = useState<string[]>([]);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  // The book being prepared after a tap. Navigating elsewhere withdraws it.
+  const pendingOpen = useRef<symbol | null>(null);
   const [bulkOfflineProgress, setBulkOfflineProgress] = useState<{ done: number; total: number } | null>(null);
   const filePicker = useRef<HTMLInputElement | null>(null);
   // A successful EPUB export is required IN THIS SESSION before Master
@@ -184,12 +197,19 @@ export default function App() {
     () => onlineForUsage.current,
   ), []);
 
+  const withdrawPendingOpen = useCallback(() => {
+    if (!pendingOpen.current) return;
+    pendingOpen.current = null;
+    setOpeningId(null);
+    setLoadingBook(null);
+  }, []);
   const navigate = useCallback((path: string, replace = false) => {
+    withdrawPendingOpen();
     if (window.location.pathname !== path) {
       window.history[replace ? 'replaceState' : 'pushState'](null, '', path);
     }
     setRoutePath(path);
-  }, []);
+  }, [withdrawPendingOpen]);
   // The SPA keeps its root scrolling element across page changes.
   // A novel details page must ALWAYS open at its top, not at the previous
   // catalogue scroll position. Also reset on browser Back/Forward routes.
@@ -218,6 +238,7 @@ export default function App() {
   }, [navigate]);
   useEffect(() => {
     const updateFromURL = () => {
+      withdrawPendingOpen();
       const path = window.location.pathname;
       const route = parseLibraryRoute(path);
       const book = resolveNovelRoute(route, booksRef.current);
@@ -229,7 +250,7 @@ export default function App() {
     };
     window.addEventListener('popstate', updateFromURL);
     return () => window.removeEventListener('popstate', updateFromURL);
-  }, []);
+  }, [withdrawPendingOpen]);
 
   // A name-only deep link is resolved as soon as the local/cloud catalogue is
   // available. Legacy /book/<id> bookmarks are canonicalised without reloading.
@@ -247,7 +268,7 @@ export default function App() {
       book, books, route.page === 'reader', route.page === 'reader' ? route.chapter : undefined,
     );
     if (window.location.pathname !== canonical) {
-      window.history.replaceState(null, '', canonical + window.location.search + window.location.hash);
+      window.history.replaceState(window.history.state, '', canonical + window.location.search + window.location.hash);
     }
   }, [routePath, books]);
 
@@ -314,7 +335,8 @@ export default function App() {
         if (!detected) {
           if (productionEntry) {
             // Expiry during a visit must not eject the reader through authGate.
-            if (cloudSessionRef.current?.via === 'oauth') {
+            if (cloudSessionRef.current?.via === 'oauth' || openedOfflineRef.current) {
+              setAuthEntryError(false);
               markSessionExpired();
               return;
             }
@@ -329,7 +351,7 @@ export default function App() {
         if (productionEntry) {
           let target: string | null = null;
           try { target = consumeSignInRoute(window.sessionStorage); } catch { /* unavailable */ }
-          if (target && window.location.pathname !== target) {
+          if (target && !openedOfflineRef.current && window.location.pathname !== target) {
             window.history.replaceState(null, '', target);
             window.dispatchEvent(new PopStateEvent('popstate'));
           }
@@ -353,6 +375,7 @@ export default function App() {
     };
     void connect();
     const onReconnect = () => { void connect(); };
+    recheckSession.current = onReconnect;
     window.addEventListener('online', onReconnect);
     return () => { active = false; window.removeEventListener('online', onReconnect); };
   }, [productionEntry]);
@@ -567,13 +590,17 @@ export default function App() {
   }, [cloudRepo, cloudSession, refreshCloud]);
 
 
+  const uploadProgress = useRef<() => void>(() => undefined);
   // Persist in-reader progress periodically, avoiding one dataset commit per scroll.
   // Pending metadata stays in IndexedDB and survives offline sessions.
   useEffect(() => {
     if (!cloudRepo || !cloudSession) return;
     let busy = false;
+    let requestedAgain = false;
     const sync = async () => {
-      if (automaticRefreshPaused.current || busy || syncRef.current || !navigator.onLine) return;
+      if (automaticRefreshPaused.current || syncRef.current || !navigator.onLine) return;
+      // One upload pass at a time; a request during a pass runs straight after it.
+      if (busy) { requestedAgain = true; return; }
       busy = true;
       let syncFailures = 0;
       try {
@@ -626,11 +653,26 @@ export default function App() {
           setLastSyncError(previous => previous?.startsWith('Reading positions') ? null : previous);
         }
       } finally { busy = false; }
+      if (requestedAgain) { requestedAgain = false; void sync(); }
     };
     const timer = window.setInterval(() => { void sync(); }, 60000);
+    const onHidden = () => { if (document.visibilityState === 'hidden') void sync(); };
+    uploadProgress.current = () => { void sync(); };
     window.addEventListener('online', sync);
-    return () => { window.clearInterval(timer); window.removeEventListener('online', sync); };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.clearInterval(timer);
+      uploadProgress.current = () => undefined;
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
   }, [cloudRepo, cloudSession]);
+  // Leaving the reader, or switching novels, uploads the position without
+  // waiting for the timer.
+  useEffect(() => {
+    if (!readingId) return;
+    return () => uploadProgress.current();
+  }, [readingId]);
 
   const saveCloudRepository = useCallback((value: string) => {
     try {
@@ -672,6 +714,7 @@ export default function App() {
         setAuthEntryNotice(result.revocationConfirmed === false
           ? 'Signed out on this device. Hugging Face revocation could not be confirmed.'
           : 'Signed out.');
+        setOpenedOffline(false);
         setCloudSession(null);
         setCloudMessage(result.revocationConfirmed === false
           ? 'Signed out on this device. Hugging Face credential revocation could not be confirmed; review your authorised apps in HF settings.'
@@ -680,6 +723,7 @@ export default function App() {
       return;
     }
     clearCloudSession();
+    setOpenedOffline(false);
     setCloudSession(null);
     setCloudMessage('Disconnected. Your cached EPUBs remain in this browser.');
   }, [cloudSession]);
@@ -694,27 +738,33 @@ export default function App() {
     setNotice(null);
     let added = 0;
     let duplicate = 0;
+    let saved = 0;
     let published = 0;
     const failures: string[] = [];
     try {
-      const existing = new Set(booksRef.current.map(book => book.id));
+      // A hosted novel can be listed without its EPUB being on this device.
+      const downloaded = new Set(await getCachedEpubIds());
+      const known = new Map([...await getBooks(), ...booksRef.current].map(book => [book.id, book]));
       for (const file of selected) {
         try {
           const imported = await prepareImport(file);
           const { metadata, epub } = imported;
-          const alreadyLocal = existing.has(metadata.id);
-          if (!alreadyLocal) {
-            await saveBook(metadata, epub);
-            existing.add(metadata.id);
-            added++;
-          } else duplicate++;
+          const existing = known.get(metadata.id);
+          if (downloaded.has(metadata.id)) duplicate++;
+          else {
+            // Keep the existing record: it holds reading progress and notes.
+            await saveBook(booksRef.current.find(book => book.id === metadata.id) || existing || metadata, epub);
+            downloaded.add(metadata.id);
+            known.set(metadata.id, existing || metadata);
+            if (existing) saved++; else added++;
+          }
           if (cloudRepo && cloudSession) {
             // Cloud is the same private data folder regardless of which device
             // initiated the upload. A ZIP archive and extracted EPUB both go in.
             try {
               const result = await uploadNovelToCloud(cloudRepo, cloudSession, file, imported);
               if (result === 'added') published++;
-              const current = booksRef.current.find(book => book.id === metadata.id) || metadata;
+              const current = booksRef.current.find(book => book.id === metadata.id) || existing || metadata;
               const hasLocalNotes = !!(current.shelfStatus || current.personalRating ||
                 current.personalReview?.trim() || current.personalTags?.length || current.userDescription);
               await updateBook({
@@ -737,15 +787,15 @@ export default function App() {
       booksRef.current = visible;
       setBooks(visible);
       setCachedEpubIds(cachedIds);
-      if (added || duplicate || published) {
-        const localText = `${added} newly imported, ${duplicate} already on this device.`;
+      if (added || duplicate || saved || published) {
+        const localText = `${added} newly imported, ${saved ? `${saved} saved for offline use, ` : ''}${duplicate} already on this device.`;
         const remoteText = cloudRepo && cloudSession
           ? ` ${published} uploaded to the private cloud library.`
           : ' Local import only. Connect Hugging Face Cloud to publish novels for your other devices.';
         setNotice(localText + remoteText);
       }
       if (failures.length) setError(failures.slice(0, 3).join(' | ') + (failures.length > 3 ? ` (+${failures.length - 3} more)` : ''));
-      if (cloudRepo && cloudSession && (published || duplicate)) await refreshCloud(cloudRepo, cloudSession);
+      if (cloudRepo && cloudSession && (published || duplicate || saved)) await refreshCloud(cloudRepo, cloudSession);
     } catch (reason) { setError(`Unable to save novels: ${String(reason)}`); }
     finally {
       setImporting(false);
@@ -795,9 +845,13 @@ export default function App() {
   // Reading a hosted EPUB is not an opt-in download. Prefer any existing
   // offline copy, otherwise fetch a VERIFIED cloud EPUB into memory only.
   // Never call saveBook(), and never change the Available offline shelf here.
-  const getReadableEpub = useCallback(async (book: LibraryBook): Promise<Blob> => {
-    if (readerFileRef.current?.id === book.id) return readerFileRef.current.epub;
-    return readEpubWithoutCaching(book,
+  // Everything that needs the same EPUB shares one read, and the last hosted
+  // copy stays in memory, so the chapter list and the reader download it once.
+  const getReadableEpub = useCallback((book: LibraryBook): Promise<Blob> => {
+    if (readerFileRef.current?.id === book.id) return Promise.resolve(readerFileRef.current.epub);
+    const reading = epubReads.current.get(book.id);
+    if (reading) return reading;
+    const read = readEpubWithoutCaching(book,
       getBookFile,
       async () => {
         if (!cloudRepo || !cloudSession) {
@@ -812,9 +866,13 @@ export default function App() {
         if (!entry) {
           throw new Error(`No matching hosted EPUB was found for "${book.title}" after refreshing the private catalogue. Check the catalogue and original files; do not re-upload or delete anything yet.`);
         }
-        return fetchCloudEpub(cloudRepo, entry, cloudSession);
+        const epub = await fetchCloudEpub(cloudRepo, entry, cloudSession);
+        readerFileRef.current = { id: book.id, epub };
+        return epub;
       },
-    );
+    ).finally(() => { epubReads.current.delete(book.id); });
+    epubReads.current.set(book.id, read);
+    return read;
   }, [cloudRepo, cloudSession]);
 
   // ONLY these explicit Save offline operations persist an EPUB. A previous
@@ -831,8 +889,8 @@ export default function App() {
 
   // Bookmark loading must respect the same bootstrap gate as the shell.
   // Cached hosted metadata can arrive before OAuth session discovery.
-  const authGate = productionEntry && online && !cloudSession;
-  const libraryReady = !authGate && localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded);
+  const authGate = productionEntry && online && !cloudSession && !openedOffline;
+  const libraryReady = !authGate && localLoaded && oauthChecked && (!cloudSession || initialCloudLoaded || openedOffline);
 
   // Deep links must work even when a book has never been saved offline.
   // Keep the returned Blob for this tab only; do not persist it to IndexedDB.
@@ -863,8 +921,9 @@ export default function App() {
   }, [libraryReady, readingId, books, readerFile?.id, getReadableEpub, navigate]);
 
   const makeAvailableOffline = useCallback(async (book: LibraryBook) => {
-    setCachingId(book.id);
+    setCachingIds(ids => [...ids, book.id]);
     setError(null);
+    setNotice(null);
     try {
       if (!online && !cachedEpubIds.includes(book.id)) throw new Error('Connect to the internet and the private novel dataset to cache this EPUB.');
       await ensureCached(book);
@@ -877,7 +936,7 @@ export default function App() {
         : 'Browser storage may be cleared automatically. Export an EPUB backup.'}`);
     } catch (reason) {
       setError(`Unable to prepare offline EPUB: ${String(reason)}`);
-    } finally { setCachingId(null); }
+    } finally { setCachingIds(ids => ids.filter(id => id !== book.id)); }
   }, [online, cachedEpubIds, ensureCached]);
 
   const saveAllOffline = useCallback(async () => {
@@ -991,41 +1050,6 @@ export default function App() {
     return () => { cancelled = true; clearTimeout(handle); };
   }, [detailsId, readingId, cachedEpubIds]);
 
-  const markNovelCompleted = useCallback(async (bookId: string) => {
-    const current = booksRef.current.find(book => book.id === bookId);
-    if (!current) throw new Error('Novel no longer exists');
-    if (isOngoingNovel(current)) throw new Error('This novel is still ongoing. Reaching its latest chapter means Caught up, not Finished.');
-    if (current.completedAt) return;
-    const updatedAt = Math.max(Date.now(), (current.progressUpdatedAt || 0) + 1);
-    const updated: LibraryBook = { ...current, progress:100, completedAt:updatedAt, progressUpdatedAt:updatedAt,
-      pendingProgressSync:!!current.cloud, shelfStatus:undefined };
-    await updateBook(updated);
-    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
-    setBooks(booksRef.current);
-    if (updated.cloud && cloudSession && cloudRepo) {
-      const entry = findCloudEntryForBook([...cloudEntries.current.values()], updated);
-      if (!entry) throw new Error('Marked as completed locally; remote novel is not listed for cloud sync.');
-      try {
-        const result = await syncReadingRecord(cloudRepo, cloudSession, entry.id, updated);
-        const latest = booksRef.current.find(book => book.id === bookId);
-        if (latest?.progressUpdatedAt === updatedAt) {
-          const synced = { ...latest,
-            progressCloudRevision: result.progressCloudRevision,
-            progressSyncConflict: result.progressSyncConflict,
-            pendingProgressSync: result.pendingProgressSync };
-          await updateBook(synced);
-          booksRef.current = booksRef.current.map(book => book.id === bookId ? synced : book);
-          setBooks(booksRef.current);
-        }
-        if (result.progressSyncConflict) {
-          setLastSyncError('Completion was saved locally; the cloud position conflicts with another device.');
-        }
-      } catch (reason) {
-        throw new Error('Marked as completed on this device. Cloud progress will retry: ' + String(reason));
-      }
-    }
-  }, [cloudRepo, cloudSession]);
-
   // All personal annotations share the existing private revision-safe notes
   // record. Save locally first, retaining edits if offline or a conflict occurs.
   const savePrivateNotes = useCallback(async (bookId: string, changes: Partial<Pick<LibraryBook,
@@ -1068,6 +1092,49 @@ export default function App() {
       throw new Error('Saved on this device, but cloud synchronisation is pending: ' + String(error));
     }
   }, [cloudRepo, cloudSession]);
+
+  const markNovelCompleted = useCallback(async (bookId: string) => {
+    let current = booksRef.current.find(book => book.id === bookId);
+    if (!current) throw new Error('Novel no longer exists');
+    if (isOngoingNovel(current)) throw new Error('This novel is still ongoing. Reaching its latest chapter means Caught up, not Finished.');
+    if (current.completedAt) return;
+    // Trying out is part of the synced notes, so leaving it needs its own upload.
+    // A failed upload stays pending and must not stop the completion.
+    let shelfFailure: unknown;
+    if (current.shelfStatus === 'trying') {
+      await savePrivateNotes(bookId, { shelfStatus: undefined }).catch(reason => { shelfFailure = reason; });
+      current = booksRef.current.find(book => book.id === bookId) ?? current;
+    }
+    const updatedAt = Math.max(Date.now(), (current.progressUpdatedAt || 0) + 1);
+    const updated: LibraryBook = { ...current, progress:100, completedAt:updatedAt, progressUpdatedAt:updatedAt,
+      pendingProgressSync:!!current.cloud, shelfStatus:undefined };
+    await updateBook(updated);
+    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
+    setBooks(booksRef.current);
+    if (updated.cloud && cloudSession && cloudRepo) {
+      const entry = findCloudEntryForBook([...cloudEntries.current.values()], updated);
+      if (!entry) throw new Error('Marked as completed locally; remote novel is not listed for cloud sync.');
+      try {
+        const result = await syncReadingRecord(cloudRepo, cloudSession, entry.id, updated);
+        const latest = booksRef.current.find(book => book.id === bookId);
+        if (latest?.progressUpdatedAt === updatedAt) {
+          const synced = { ...latest,
+            progressCloudRevision: result.progressCloudRevision,
+            progressSyncConflict: result.progressSyncConflict,
+            pendingProgressSync: result.pendingProgressSync };
+          await updateBook(synced);
+          booksRef.current = booksRef.current.map(book => book.id === bookId ? synced : book);
+          setBooks(booksRef.current);
+        }
+        if (result.progressSyncConflict) {
+          setLastSyncError('Completion was saved locally; the cloud position conflicts with another device.');
+        }
+      } catch (reason) {
+        throw new Error('Marked as completed on this device. Cloud progress will retry: ' + String(reason));
+      }
+    }
+    if (shelfFailure) throw new Error('Marked as completed. Its move out of Trying out is not synchronised yet: ' + String(shelfFailure));
+  }, [cloudRepo, cloudSession, savePrivateNotes]);
 
   const savePersonalTags = useCallback(async (bookId: string, tags: string[]) => {
     const current = booksRef.current.find(book => book.id === bookId);
@@ -1207,10 +1274,15 @@ export default function App() {
   }, [changeCollections]);
 
   const openBook = useCallback((book: LibraryBook, chapterHref?: string) => {
+    const request = Symbol(book.id);
+    pendingOpen.current = request;
+    setOpeningId(book.id);
     setLoadingBook(book.title);
+    setError(null);
     void (async () => {
       try {
         const epub = await getReadableEpub(book);
+        if (pendingOpen.current !== request) return;
         const prepared = { id: book.id, epub };
         readerFileRef.current = prepared;
         setReaderFile(prepared);
@@ -1218,17 +1290,21 @@ export default function App() {
         const updated = { ...current, lastOpenedAt: Date.now() };
         booksRef.current = booksRef.current.map(item => item.id === book.id ? updated : item);
         setBooks(booksRef.current);
-        setStartChapterHref(chapterHref || null);
         await updateBook(updated);
+        if (pendingOpen.current !== request) return;
+        setStartChapterHref(chapterHref || null);
         setDetailsId(book.id);
         setReadingId(book.id);
         navigate(namedNovelUrl(book, booksRef.current, true));
         setError(null);
         setNotice(null);
-      } catch (reason) { setError(`Unable to open novel: ${String(reason)}`); }
-      finally { setLoadingBook(null); }
+      } catch (reason) {
+        if (pendingOpen.current === request) setError(`Unable to open novel: ${String(reason)}`);
+      } finally {
+        if (pendingOpen.current === request) withdrawPendingOpen();
+      }
     })();
-  }, [getReadableEpub]);
+  }, [getReadableEpub, navigate, withdrawPendingOpen]);
 
   const recordProgress = useCallback((patch: Partial<LibraryBook>) => {
     if (!readingId) return;
@@ -1675,14 +1751,21 @@ export default function App() {
     [collections, detailBook?.id],
   );
   const { library: visibleLibraryBooks, localBackups } = useMemo(() => partitionLocalBackups(books), [books]);
-  // A numeric reader deep link takes priority over any saved CFI position.
+  // A chapter link that was deliberately opened takes priority over any saved
+  // CFI position. Addresses the reader wrote itself resume that position.
   // Current chapter changes are written with replaceState, so routine
   // scrolling never floods the browser history with hundreds of entries.
-  const currentRoute = parseLibraryRoute(window.location.pathname);
-  const requestedChapter = currentRoute.page === 'reader' ? currentRoute.chapter : undefined;
+  // A renamed novel stays open by ID although its old address no longer matches.
+  const novelNotFound = libraryReady && !activeBook && !detailBook && /^\/(?:novels|book)\//.test(window.location.pathname) &&
+    !resolveNovelRoute(parseLibraryRoute(window.location.pathname), books);
+  const requestedChapter = requestedReaderChapter(window.location.pathname, window.history.state);
   const readerOpen = libraryReady && !!activeBook && readerFile?.id === activeBook.id;
-  const sessionBanner = sessionExpired && cloudSession?.via === 'oauth' && libraryReady
-    ? <SessionExpiredBanner theme={settings.theme} inReader={readerOpen} onSignIn={() => startSignIn(false)} /> : null;
+  const reconnecting = openedOffline && !cloudSession && online;
+  const sessionBanner = !libraryReady ? null
+    : sessionExpired && (cloudSession?.via === 'oauth' || reconnecting)
+      ? <SessionExpiredBanner theme={settings.theme} inReader={readerOpen} onSignIn={() => startSignIn(false)} />
+      : authEntryError && reconnecting
+        ? <SessionUnavailableBanner theme={settings.theme} inReader={readerOpen} onRetry={() => recheckSession.current()} /> : null;
   return <>
     {authGate ? (
       <main className={`library-bootstrap theme-${settings.theme}`} aria-label="Private library sign-in">
@@ -1698,6 +1781,14 @@ export default function App() {
         <div className="library-bootstrap-mark" aria-hidden="true">✦</div>
         <strong>Taiyou's Novel Library</strong>
         <span>{cloudSession ? 'Checking your private catalogue…' : 'Opening your library…'}</span>
+      </main>
+    ) : novelNotFound ? (
+      <main className={`library-bootstrap theme-${settings.theme}`}>
+        <strong>Novel not found</strong>
+        <span role="status">{verifiedCloudCatalogue.current
+          ? 'No novel in your library matches this link. It may have been renamed or removed.'
+          : 'No novel on this device matches this link. Your full private library is not loaded, so it may still be there.'}</span>
+        <button type="button" className="primary-button" onClick={() => navigate('/library')}>Browse all books</button>
       </main>
     ) : activeBook && readerFile?.id !== activeBook.id ? (
       <div className={`reader-route-loading theme-${settings.theme}`} role="status">
@@ -1715,8 +1806,9 @@ export default function App() {
           const currentBook = resolveNovelRoute(current, booksRef.current);
           if (current.page !== 'reader' || currentBook?.id !== activeBook.id) return;
           const chapterUrl = namedNovelUrl(activeBook, booksRef.current, true, chapter);
-          if (window.location.pathname !== chapterUrl) {
-            window.history.replaceState(window.history.state, '', chapterUrl + window.location.search + window.location.hash);
+          // Mark even an unchanged address: the chapter it asked for is now open.
+          if (window.location.pathname !== chapterUrl || requestedReaderChapter(chapterUrl, window.history.state)) {
+            window.history.replaceState(readerPositionState(window.history.state), '', chapterUrl + window.location.search + window.location.hash);
           }
         }}
         onBack={goLibrary} collections={collections.filter(c => !c.deleted)} onBrowseLibrary={browseLibraryFromNovel}
@@ -1727,24 +1819,8 @@ export default function App() {
         collections={collections.filter(c => !c.deleted)} membershipPaths={detailMemberships} onBrowseLibrary={browseLibraryFromNovel}
         onToggleCollection={(collectionId, include) => changeCollectionMembership(collectionId, detailBook.id, include)}
         onCreateCollectionForBook={(name, parentId) => createCollectionWithNovel(detailBook.id, name, parentId)}
-        onLoadChapters={() => loadChapterCatalog(detailBook.id, detailBook.chapterCount, async () => {
-          if (readerFileRef.current?.id === detailBook.id) return readerFileRef.current.epub;
-          try { return await getBookFile(detailBook.id); }
-          catch { /* Preview can read a hosted EPUB without caching it. */ }
-          if (!detailBook.cloud || !cloudRepo || !cloudSession) {
-            throw new Error('Connect your private library to browse this EPUB’s chapters.');
-          }
-          let entry = findCloudEntryForBook([...cloudEntries.current.values()], detailBook);
-          if (!entry) {
-            const latest = await fetchCloudCatalog(validateDatasetRepo(cloudRepo), cloudSession);
-            cloudEntries.current = new Map(latest.books.map(item => [item.id, item]));
-            entry = findCloudEntryForBook(latest.books, detailBook);
-          }
-          if (!entry) throw new Error('Novel EPUB is missing from the verified private catalogue.');
-          // Deliberately omit saveBook(): only explicit Save offline and
-          // direct user imports should persist EPUBs in browser IndexedDB.
-          return fetchCloudEpub(cloudRepo, entry, cloudSession);
-        })}
+        opening={openingId === detailBook.id} savingOffline={cachingIds.includes(detailBook.id)} notice={notice}
+        onLoadChapters={() => loadChapterCatalog(detailBook.id, detailBook.chapterCount, () => getReadableEpub(detailBook))}
         onBack={goLibrary} onRead={() => openBook(detailBook)} readHref={namedNovelUrl(detailBook, books, true)}
         onReadChapter={href => openBook(detailBook, href)}
         onDownloadEpub={() => downloadEpub(detailBook)}
