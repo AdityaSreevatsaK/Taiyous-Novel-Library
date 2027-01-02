@@ -83,6 +83,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   if (!configured(env)) return reject(503, 'Hugging Face session encryption is not configured');
   const auth = await authorise(request, env);
   if (!auth) return reject(401, 'Sign in with your Hugging Face owner account first');
+  if (auth instanceof Response) return auth;
   const respond = (response: Response) => attachRenewal(response, auth);
   const action = new URL(request.url).searchParams.get('action');
 

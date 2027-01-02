@@ -590,13 +590,17 @@ export default function App() {
   }, [cloudRepo, cloudSession, refreshCloud]);
 
 
+  const uploadProgress = useRef<() => void>(() => undefined);
   // Persist in-reader progress periodically, avoiding one dataset commit per scroll.
   // Pending metadata stays in IndexedDB and survives offline sessions.
   useEffect(() => {
     if (!cloudRepo || !cloudSession) return;
     let busy = false;
+    let requestedAgain = false;
     const sync = async () => {
-      if (automaticRefreshPaused.current || busy || syncRef.current || !navigator.onLine) return;
+      if (automaticRefreshPaused.current || syncRef.current || !navigator.onLine) return;
+      // One upload pass at a time; a request during a pass runs straight after it.
+      if (busy) { requestedAgain = true; return; }
       busy = true;
       let syncFailures = 0;
       try {
@@ -649,11 +653,26 @@ export default function App() {
           setLastSyncError(previous => previous?.startsWith('Reading positions') ? null : previous);
         }
       } finally { busy = false; }
+      if (requestedAgain) { requestedAgain = false; void sync(); }
     };
     const timer = window.setInterval(() => { void sync(); }, 60000);
+    const onHidden = () => { if (document.visibilityState === 'hidden') void sync(); };
+    uploadProgress.current = () => { void sync(); };
     window.addEventListener('online', sync);
-    return () => { window.clearInterval(timer); window.removeEventListener('online', sync); };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.clearInterval(timer);
+      uploadProgress.current = () => undefined;
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
   }, [cloudRepo, cloudSession]);
+  // Leaving the reader, or switching novels, uploads the position without
+  // waiting for the timer.
+  useEffect(() => {
+    if (!readingId) return;
+    return () => uploadProgress.current();
+  }, [readingId]);
 
   const saveCloudRepository = useCallback((value: string) => {
     try {

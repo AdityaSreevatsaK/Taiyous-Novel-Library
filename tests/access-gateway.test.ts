@@ -93,6 +93,43 @@ describe('HF OAuth private dataset gateway', () => {
       request: new Request(url, { headers: { Cookie: cookie.split(';')[0] } }), env,
     })).status).toBe(401);
   });
+  it('keeps the session when Hugging Face cannot renew it, and rejects a refused renewal', async () => {
+    const session: OAuthSession = { access: 'hf_oauth_old', refresh: 'refresh-1', username: owner, expires: Date.now() - 60_000 };
+    const open = (cookie: string) => library({ request: new Request(origin + '/api/library?action=session', {
+      headers: { Cookie: cookie.split(';')[0] } }), env });
+    const sent: string[] = [];
+    const provider = (token: () => Response, account: () => Response = () => new Response('{}', { status: 500 })) =>
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, opts?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/oauth/token')) {
+          sent.push(new URLSearchParams(opts?.body as string).get('refresh_token')!);
+          return token();
+        }
+        return url.endsWith('/api/whoami-v2') ? account() : new Response(JSON.stringify({ private: true }));
+      }));
+    const cookie = await sessionCookie(session, env);
+
+    for (const failure of [() => new Response('', { status: 502 }), () => { throw new DOMException('slow', 'TimeoutError'); }]) {
+      provider(failure);
+      const result = await open(cookie);
+      expect(result.status).toBe(503);
+      expect(result.headers.get('Set-Cookie')).toBeNull();
+    }
+    provider(() => new Response('{"error":"invalid_grant"}', { status: 400 }));
+    expect((await open(cookie)).status).toBe(401);
+
+    // Renewed, but the account check failed: keep the new refresh token, unverified.
+    const renewal = () => new Response(JSON.stringify({ access_token: 'hf_oauth_new', refresh_token: 'refresh-2', expires_in: 3600 }));
+    provider(renewal);
+    const unverified = await open(cookie);
+    expect(unverified.status).toBe(503);
+    const kept = unverified.headers.get('Set-Cookie')!;
+    provider(renewal, () => new Response(JSON.stringify({ name: guest })));
+    expect((await open(kept)).status).toBe(401);
+    provider(renewal, () => new Response(JSON.stringify({ name: owner })));
+    expect((await open(kept)).status).toBe(200);
+    expect(sent.slice(-2)).toEqual(['refresh-2', 'refresh-2']);
+  });
   it('initiates an external public OAuth PKCE login with an encrypted state cookie', async () => {
     const response = await oauth({ request: new Request(origin + '/api/oauth/login'), env });
     expect(response.status).toBe(303);
