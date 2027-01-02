@@ -139,9 +139,13 @@ export default function App() {
   // reader bookmarks use a single short-lived in-memory Blob instead.
   const [readerFile, setReaderFile] = useState<{ id: string; epub: Blob } | null>(null);
   const readerFileRef = useRef<{ id: string; epub: Blob } | null>(null);
+  const epubReads = useRef(new Map<string, Promise<Blob>>());
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineShellReady, setOfflineShellReady] = useState(false);
-  const [, setCachingId] = useState<string | null>(null);
+  const [cachingIds, setCachingIds] = useState<string[]>([]);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  // The book being prepared after a tap. Navigating elsewhere withdraws it.
+  const pendingOpen = useRef<symbol | null>(null);
   const [bulkOfflineProgress, setBulkOfflineProgress] = useState<{ done: number; total: number } | null>(null);
   const filePicker = useRef<HTMLInputElement | null>(null);
   // A successful EPUB export is required IN THIS SESSION before Master
@@ -193,12 +197,19 @@ export default function App() {
     () => onlineForUsage.current,
   ), []);
 
+  const withdrawPendingOpen = useCallback(() => {
+    if (!pendingOpen.current) return;
+    pendingOpen.current = null;
+    setOpeningId(null);
+    setLoadingBook(null);
+  }, []);
   const navigate = useCallback((path: string, replace = false) => {
+    withdrawPendingOpen();
     if (window.location.pathname !== path) {
       window.history[replace ? 'replaceState' : 'pushState'](null, '', path);
     }
     setRoutePath(path);
-  }, []);
+  }, [withdrawPendingOpen]);
   // The SPA keeps its root scrolling element across page changes.
   // A novel details page must ALWAYS open at its top, not at the previous
   // catalogue scroll position. Also reset on browser Back/Forward routes.
@@ -227,6 +238,7 @@ export default function App() {
   }, [navigate]);
   useEffect(() => {
     const updateFromURL = () => {
+      withdrawPendingOpen();
       const path = window.location.pathname;
       const route = parseLibraryRoute(path);
       const book = resolveNovelRoute(route, booksRef.current);
@@ -238,7 +250,7 @@ export default function App() {
     };
     window.addEventListener('popstate', updateFromURL);
     return () => window.removeEventListener('popstate', updateFromURL);
-  }, []);
+  }, [withdrawPendingOpen]);
 
   // A name-only deep link is resolved as soon as the local/cloud catalogue is
   // available. Legacy /book/<id> bookmarks are canonicalised without reloading.
@@ -808,9 +820,13 @@ export default function App() {
   // Reading a hosted EPUB is not an opt-in download. Prefer any existing
   // offline copy, otherwise fetch a VERIFIED cloud EPUB into memory only.
   // Never call saveBook(), and never change the Available offline shelf here.
-  const getReadableEpub = useCallback(async (book: LibraryBook): Promise<Blob> => {
-    if (readerFileRef.current?.id === book.id) return readerFileRef.current.epub;
-    return readEpubWithoutCaching(book,
+  // Everything that needs the same EPUB shares one read, and the last hosted
+  // copy stays in memory, so the chapter list and the reader download it once.
+  const getReadableEpub = useCallback((book: LibraryBook): Promise<Blob> => {
+    if (readerFileRef.current?.id === book.id) return Promise.resolve(readerFileRef.current.epub);
+    const reading = epubReads.current.get(book.id);
+    if (reading) return reading;
+    const read = readEpubWithoutCaching(book,
       getBookFile,
       async () => {
         if (!cloudRepo || !cloudSession) {
@@ -825,9 +841,13 @@ export default function App() {
         if (!entry) {
           throw new Error(`No matching hosted EPUB was found for "${book.title}" after refreshing the private catalogue. Check the catalogue and original files; do not re-upload or delete anything yet.`);
         }
-        return fetchCloudEpub(cloudRepo, entry, cloudSession);
+        const epub = await fetchCloudEpub(cloudRepo, entry, cloudSession);
+        readerFileRef.current = { id: book.id, epub };
+        return epub;
       },
-    );
+    ).finally(() => { epubReads.current.delete(book.id); });
+    epubReads.current.set(book.id, read);
+    return read;
   }, [cloudRepo, cloudSession]);
 
   // ONLY these explicit Save offline operations persist an EPUB. A previous
@@ -876,8 +896,9 @@ export default function App() {
   }, [libraryReady, readingId, books, readerFile?.id, getReadableEpub, navigate]);
 
   const makeAvailableOffline = useCallback(async (book: LibraryBook) => {
-    setCachingId(book.id);
+    setCachingIds(ids => [...ids, book.id]);
     setError(null);
+    setNotice(null);
     try {
       if (!online && !cachedEpubIds.includes(book.id)) throw new Error('Connect to the internet and the private novel dataset to cache this EPUB.');
       await ensureCached(book);
@@ -890,7 +911,7 @@ export default function App() {
         : 'Browser storage may be cleared automatically. Export an EPUB backup.'}`);
     } catch (reason) {
       setError(`Unable to prepare offline EPUB: ${String(reason)}`);
-    } finally { setCachingId(null); }
+    } finally { setCachingIds(ids => ids.filter(id => id !== book.id)); }
   }, [online, cachedEpubIds, ensureCached]);
 
   const saveAllOffline = useCallback(async () => {
@@ -1220,10 +1241,15 @@ export default function App() {
   }, [changeCollections]);
 
   const openBook = useCallback((book: LibraryBook, chapterHref?: string) => {
+    const request = Symbol(book.id);
+    pendingOpen.current = request;
+    setOpeningId(book.id);
     setLoadingBook(book.title);
+    setError(null);
     void (async () => {
       try {
         const epub = await getReadableEpub(book);
+        if (pendingOpen.current !== request) return;
         const prepared = { id: book.id, epub };
         readerFileRef.current = prepared;
         setReaderFile(prepared);
@@ -1231,17 +1257,21 @@ export default function App() {
         const updated = { ...current, lastOpenedAt: Date.now() };
         booksRef.current = booksRef.current.map(item => item.id === book.id ? updated : item);
         setBooks(booksRef.current);
-        setStartChapterHref(chapterHref || null);
         await updateBook(updated);
+        if (pendingOpen.current !== request) return;
+        setStartChapterHref(chapterHref || null);
         setDetailsId(book.id);
         setReadingId(book.id);
         navigate(namedNovelUrl(book, booksRef.current, true));
         setError(null);
         setNotice(null);
-      } catch (reason) { setError(`Unable to open novel: ${String(reason)}`); }
-      finally { setLoadingBook(null); }
+      } catch (reason) {
+        if (pendingOpen.current === request) setError(`Unable to open novel: ${String(reason)}`);
+      } finally {
+        if (pendingOpen.current === request) withdrawPendingOpen();
+      }
     })();
-  }, [getReadableEpub]);
+  }, [getReadableEpub, navigate, withdrawPendingOpen]);
 
   const recordProgress = useCallback((patch: Partial<LibraryBook>) => {
     if (!readingId) return;
@@ -1745,24 +1775,8 @@ export default function App() {
         collections={collections.filter(c => !c.deleted)} membershipPaths={detailMemberships} onBrowseLibrary={browseLibraryFromNovel}
         onToggleCollection={(collectionId, include) => changeCollectionMembership(collectionId, detailBook.id, include)}
         onCreateCollectionForBook={(name, parentId) => createCollectionWithNovel(detailBook.id, name, parentId)}
-        onLoadChapters={() => loadChapterCatalog(detailBook.id, detailBook.chapterCount, async () => {
-          if (readerFileRef.current?.id === detailBook.id) return readerFileRef.current.epub;
-          try { return await getBookFile(detailBook.id); }
-          catch { /* Preview can read a hosted EPUB without caching it. */ }
-          if (!detailBook.cloud || !cloudRepo || !cloudSession) {
-            throw new Error('Connect your private library to browse this EPUB’s chapters.');
-          }
-          let entry = findCloudEntryForBook([...cloudEntries.current.values()], detailBook);
-          if (!entry) {
-            const latest = await fetchCloudCatalog(validateDatasetRepo(cloudRepo), cloudSession);
-            cloudEntries.current = new Map(latest.books.map(item => [item.id, item]));
-            entry = findCloudEntryForBook(latest.books, detailBook);
-          }
-          if (!entry) throw new Error('Novel EPUB is missing from the verified private catalogue.');
-          // Deliberately omit saveBook(): only explicit Save offline and
-          // direct user imports should persist EPUBs in browser IndexedDB.
-          return fetchCloudEpub(cloudRepo, entry, cloudSession);
-        })}
+        opening={openingId === detailBook.id} savingOffline={cachingIds.includes(detailBook.id)} notice={notice}
+        onLoadChapters={() => loadChapterCatalog(detailBook.id, detailBook.chapterCount, () => getReadableEpub(detailBook))}
         onBack={goLibrary} onRead={() => openBook(detailBook)} readHref={namedNovelUrl(detailBook, books, true)}
         onReadChapter={href => openBook(detailBook, href)}
         onDownloadEpub={() => downloadEpub(detailBook)}

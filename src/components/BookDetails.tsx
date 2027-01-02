@@ -59,10 +59,14 @@ interface Props {
   onBrowseTag: (tag: string) => void;
   onBrowseAuthor: (author: string) => void;
   onMarkCompleted: () => Promise<void>;
+  /** This novel is being prepared for the reader. */
+  opening: boolean;
+  savingOffline: boolean;
+  notice: string | null;
   error: string | null;
 }
 
-export default function BookDetails({ book, availableTags, cloudSettings, theme, onThemeChange, onBack, collections, membershipPaths, onBrowseLibrary, onToggleCollection, onCreateCollectionForBook, onRead, readHref, onDownloadEpub, isCachedOffline, onSaveOffline, onRemoveOffline, onDeleteLocal, masterActions, onDownloadArchive, cloudConnected, cloudRepo, cloudSession, onReadChapter, onLoadChapters, onSaveTags, onSaveSummary, onSaveReview, onSetTrial, onBrowseTag, onBrowseAuthor, onMarkCompleted, error }: Props) {
+export default function BookDetails({ book, availableTags, cloudSettings, theme, onThemeChange, onBack, collections, membershipPaths, onBrowseLibrary, onToggleCollection, onCreateCollectionForBook, onRead, readHref, onDownloadEpub, isCachedOffline, onSaveOffline, onRemoveOffline, onDeleteLocal, masterActions, onDownloadArchive, cloudConnected, cloudRepo, cloudSession, onReadChapter, onLoadChapters, onSaveTags, onSaveSummary, onSaveReview, onSetTrial, onBrowseTag, onBrowseAuthor, onMarkCompleted, opening, savingOffline, notice, error }: Props) {
   const [masterNovelId, setMasterNovelId] = useState<string|null>(null);
   useEffect(()=>{setMasterNovelId(null);},[book.id]);
   const [tagInput, setTagInput] = useState('');
@@ -155,6 +159,10 @@ export default function BookDetails({ book, availableTags, cloudSettings, theme,
     try { await onSaveSummary(summaryDraft); setEditingSummary(false); setFeedback('Summary saved. Private cloud sync follows when connected.'); }
     catch (reason) { setFeedback(reason instanceof Error ? reason.message : 'Could not save your summary.'); }
     finally { setSaving(false); }
+  }
+
+  function startReading() {
+    if (!opening) onRead();
   }
 
   function prepareArchive() {
@@ -263,7 +271,7 @@ export default function BookDetails({ book, availableTags, cloudSettings, theme,
                 .catch(reason => setFeedback(String(reason instanceof Error ? reason.message : reason)))
                 .finally(() => setSaving(false));
             }}><Bookmark size={18} aria-hidden="true" />{book.shelfStatus === 'trying' ? 'Move to regular library' : 'Add to Trying out'}</button>
-            <a href={readHref} className="details-start" onClick={event => openNovelInCurrentTab(event, onRead)}>{book.progress > 0 || !!book.lastCfi || (book.currentChapterNumber ?? 0) > 1 || (book.currentChapterIndex ?? 0) > 0 ? 'Continue reading' : 'Start reading'} <ArrowRight size={18} aria-hidden="true" /></a>
+            <a href={readHref} className="details-start" aria-disabled={opening || undefined} onClick={event => openNovelInCurrentTab(event, startReading)}>{opening ? 'Opening…' : book.progress > 0 || !!book.lastCfi || (book.currentChapterNumber ?? 0) > 1 || (book.currentChapterIndex ?? 0) > 0 ? 'Continue reading' : 'Start reading'} <ArrowRight size={18} aria-hidden="true" /></a>
             <button type="button" className="details-download" disabled={downloading} onClick={() => {
               setDownloading(true); setFeedback(null);
               void onDownloadEpub().catch(reason => setFeedback(`Download failed: ${String(reason)}`)).finally(() => setDownloading(false));
@@ -283,6 +291,9 @@ export default function BookDetails({ book, availableTags, cloudSettings, theme,
         }} />}
       {error && <div className="alert error-alert" role="alert">{error}</div>}
       {feedback && <p className="details-feedback" role="status">{feedback}</p>}
+      {/* Fixed on screen: the action can be far below the top of this page. */}
+      {(opening || savingOffline || notice) && <p className="details-progress-notice" role="status">
+        {opening ? `Opening “${book.title}”…` : savingOffline ? `Saving “${book.title}” for offline reading…` : notice}</p>}
 
       <div className="details-columns">
         <aside className="details-aside">
@@ -291,7 +302,7 @@ export default function BookDetails({ book, availableTags, cloudSettings, theme,
             <div className="details-progress-track"><i style={{ width: `${Math.max(0, Math.min(book.progress, 100))}%` }} /></div>
             <div className="details-progress-status">{readingProgressLabel(book)}</div>
             <div className="details-location"><span>{book.currentChapterNumber ? 'Chapter' : 'Last reading position'}</span><strong>{chapterText}</strong></div>
-            <a href={readHref} className="details-resume" onClick={event => openNovelInCurrentTab(event, onRead)}>{book.progress > 0 ? 'Resume at saved position' : 'Begin this novel'} <ArrowRight size={17} /></a>
+            <a href={readHref} className="details-resume" aria-disabled={opening || undefined} onClick={event => openNovelInCurrentTab(event, startReading)}>{opening ? 'Opening…' : book.progress > 0 ? 'Resume at saved position' : 'Begin this novel'} <ArrowRight size={17} /></a>
             {!isOngoingNovel(book) && !isFinished(book) && <button type="button" className="details-mark-completed" disabled={markingCompleted}
               onClick={() => {
                 void (async () => {
@@ -347,7 +358,7 @@ export default function BookDetails({ book, availableTags, cloudSettings, theme,
                 ? book.cloud
                   ? <button type="button" className="secondary-button" onClick={onRemoveOffline}><Download size={15} /> Remove offline EPUB</button>
                   : <span className="details-muted small">Local-only EPUB. Export a backup before removing this novel.</span>
-                : <button type="button" className="secondary-button" onClick={onSaveOffline}><Download size={15} /> Save for offline reading</button>}
+                : <button type="button" className="secondary-button" disabled={savingOffline} onClick={onSaveOffline}><Download size={15} /> {savingOffline ? 'Saving for offline…' : 'Save for offline reading'}</button>}
               {onDownloadArchive && <details className="details-archive-tools">
                 <summary>Original ZIP backup (advanced)</summary>
                 <p className="details-help">This is the original uploaded archive. For normal reading and offline use, choose EPUB.</p>
