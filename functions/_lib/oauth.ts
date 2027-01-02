@@ -117,16 +117,22 @@ export async function readSession(request: Request, env: Bindings): Promise<OAut
       !Number.isFinite(session.expires) || typeof session.expires !== 'number') return null;
   return session;
 }
+/** Hugging Face could not answer. This says nothing about whether the sign-in is valid. */
+class ProviderUnavailableError extends Error {}
+const isTemporary = (status: number): boolean => status >= 500 || status === 408 || status === 429;
+
+async function lookUpUsername(access: string): Promise<string | null> {
+  const response = await fetch(AUTH_BASE + '/api/whoami-v2', {
+    headers: { Authorization: 'Bearer ' + access }, cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (isTemporary(response.status)) throw new ProviderUnavailableError();
+  if (!response.ok) return null;
+  const data = await response.json() as { name?: string };
+  return typeof data.name === 'string' ? data.name : null;
+}
 export async function hfWhoAmI(access: string): Promise<string | null> {
-  try {
-    const response = await fetch(AUTH_BASE + '/api/whoami-v2', {
-      headers: { Authorization: 'Bearer ' + access }, cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) return null;
-    const data = await response.json() as { name?: string };
-    return typeof data.name === 'string' ? data.name : null;
-  } catch { return null; }
+  try { return await lookUpUsername(access); } catch { return null; }
 }
 export function ownerMatches(username: string | null): boolean {
   return !!username && username.toLowerCase() === DATASET_REPO.split('/')[0].toLowerCase();
@@ -147,6 +153,7 @@ export async function requestToken(params: Record<string, string>): Promise<Toke
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params), signal: AbortSignal.timeout(15_000),
   });
+  if (isTemporary(response.status)) throw new ProviderUnavailableError();
   if (!response.ok) return null;
   const result = await response.json() as Partial<TokenResponse>;
   if (typeof result.access_token !== 'string' || !result.access_token.startsWith('hf_') ||
@@ -174,23 +181,41 @@ export async function revokeSession(session: OAuthSession): Promise<boolean> {
     return response.status === 202;
   } catch { return false; }
 }
-export async function authorise(request: Request, env: Bindings): Promise<AuthorisedSession | null> {
+const temporarilyUnavailable = (): Response => {
+  const response = secureResponse({ error: 'Hugging Face is temporarily unavailable. You are still signed in; try again shortly' }, 503);
+  response.headers.set('Retry-After', '30');
+  return response;
+};
+/** Returns null when there is no valid sign-in, or a ready 503 response when
+ * renewal could not be decided. The 503 never carries private data. */
+export async function authorise(request: Request, env: Bindings): Promise<AuthorisedSession | Response | null> {
   if (!configured(env)) return null;
   const session = await readSession(request, env);
   if (!session) return null;
   if (session.expires > Date.now() + 60000) return { session };
   if (!session.refresh) return null;
+  let token: TokenResponse | null;
   try {
-    const token = await requestToken({
+    token = await requestToken({
       grant_type: 'refresh_token', refresh_token: session.refresh,
       client_id: CLIENT_ID,
     });
-    if (!token) return null;
-    const username = await hfWhoAmI(token.access_token);
-    if (!ownerMatches(username)) return null;
-    const renewed = parseToken(token, username!, session.refresh);
-    return { session: renewed, renewal: await sessionCookie(renewed, env) };
-  } catch { return null; }
+  } catch { return temporarilyUnavailable(); }
+  if (!token) return null;
+  const renewed = parseToken(token, session.username, session.refresh);
+  let username: string | null;
+  try {
+    username = await lookUpUsername(token.access_token);
+  } catch {
+    // The old refresh token may already be spent, so keep the new one. Store it
+    // as expired: the next request must renew and verify the account again.
+    const response = temporarilyUnavailable();
+    response.headers.append('Set-Cookie', await sessionCookie({ ...renewed, expires: 0 }, env));
+    return response;
+  }
+  if (!ownerMatches(username)) return null;
+  const verified = { ...renewed, username: username! };
+  return { session: verified, renewal: await sessionCookie(verified, env) };
 }
 export function attachRenewal(response: Response, auth: AuthorisedSession): Response {
   if (auth.renewal) response.headers.append('Set-Cookie', auth.renewal);

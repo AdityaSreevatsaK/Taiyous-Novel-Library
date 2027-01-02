@@ -23,21 +23,24 @@ import PublicationCornerRibbon from './PublicationCornerRibbon';
 import { openNovelInCurrentTab, openInternalLinkInCurrentTab, revealClippedLinkTitle } from '../lib/novel-links';
 import { buildNovelRouteIndex, namedNovelUrl } from '../lib/routes';
 import { cataloguePage, readCatalogueHistoryPage, catalogueHistoryState } from '../lib/catalogue-page';
+import { readLibraryView, rememberLibraryView, type LibrarySort, type LibraryView } from '../lib/library-view';
 import { bookTags, includesTag, alphabeticalTagCounts } from '../lib/tags';
 import type { CloudSession } from '../lib/cloud';
 import { collectionAncestors, collectionChildren, collectionDescendantIds, collectionTree, type BookCollection } from '../lib/collections';
 import { libraryAuthorUrl, libraryCollectionUrl, libraryShelfUrl, libraryTagUrl, parseLibraryViewPath, type ShelfFilter } from '../lib/library-routes';
 
 type Filter = ShelfFilter;
-type Sort = 'recent' | 'title' | 'added' | 'publication';
+type Sort = LibrarySort;
 
 // Only ordinary title-sorted, unsearched views restore a page from their own
 // browser history entry. Search text and personal records are not persisted.
 function initialCatalogueCursor(path: string) {
   const view = parseLibraryViewPath(path);
+  const saved = readLibraryView();
   return {
-    scope: JSON.stringify([path, view.filter, view.tag, view.author, view.collectionId, 'title', '', '']),
-    page: readCatalogueHistoryPage(window.history.state, path),
+    scope: JSON.stringify([path, view.filter, view.tag, view.author, view.collectionId,
+      saved?.sort ?? 'title', '', saved?.query ?? '']),
+    page: saved?.page ?? readCatalogueHistoryPage(window.history.state, path),
   };
 }
 
@@ -292,8 +295,8 @@ export default function LibraryDashboard({
   const isMasterControls = libraryPath === '/master-controls' || libraryPath === libraryShelfUrl('analytics');
   const [filter, setFilter] = useState<Filter>(() => parseLibraryViewPath(libraryPath).filter);
   const [showAdvanced, setShowAdvanced] = useState(() => parseLibraryViewPath(libraryPath).advanced);
-  const [sort, setSort] = useState<Sort>('title');
-  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>(() => readLibraryView()?.sort ?? 'title');
+  const [query, setQuery] = useState(() => readLibraryView()?.query ?? '');
   const [catalogueCursor, setCatalogueCursor] = useState(() => initialCatalogueCursor(libraryPath));
   const catalogueTop = useRef<HTMLDivElement | null>(null);
   const [selectedTag, setSelectedTag] = useState(() => parseLibraryViewPath(libraryPath).tag || initialTag);
@@ -310,8 +313,17 @@ export default function LibraryDashboard({
     setSelectedAuthor(view.author);
     setSelectedCollectionId(view.collectionId);
     setCatalogueCursor(initialCatalogueCursor(libraryPath));
-    setQuery('');
+    const saved = readLibraryView();
+    setQuery(saved?.query ?? '');
+    if (saved) setSort(saved.sort);
+    // The chosen sort carries over to another shelf, so Back must find it there.
+    else if (sort !== 'title') rememberView({ query: '' });
   }, [libraryPath]);
+  function rememberView(change: Partial<LibraryView>) {
+    if (window.location.pathname === libraryPath) rememberLibraryView({ sort, query, page: 1, ...change });
+  }
+  function changeQuery(next: string) { setQuery(next); rememberView({ query: next }); }
+  function changeSort(next: Sort) { setSort(next); rememberView({ sort: next }); }
   // A brand-new offline session defaults to downloaded books, without
   // hijacking an explicit analytics/tag/collection URL.
   useEffect(() => {
@@ -403,6 +415,7 @@ export default function LibraryDashboard({
         window.history.replaceState(catalogueHistoryState(window.history.state, libraryPath, selectedPage), '');
       } catch { /* Pagination still works if browser history is unavailable. */ }
     }
+    if (!globalSearch) rememberView({ page: selectedPage });
     if (fromBottom) {
       catalogueTop.current?.scrollIntoView({ block: 'start' });
       catalogueTop.current?.focus({ preventScroll: true });
@@ -726,7 +739,7 @@ export default function LibraryDashboard({
                 </a>)}
               </div> : <p>No subcollections yet. Create one here, or move another collection under this one.</p>}
             </section>
-          </>}<div className="library-toolbar"><div className="toolbar-right"><label className="tag-filter"><Tag size={16} /><select aria-label="Filter novels by tag" value={selectedTag} onChange={(e) => browseTag(e.target.value)}><option value="">All tags</option>{availableTags.map(({tag, count}) => <option key={tag} value={tag}>{tag} ({count})</option>)}</select><ChevronDown size={14} /></label><label className="search-field"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={selectedCollection ? `Search ${selectedCollection.name}…` : selectedTag ? `Search ${displayTag} novels…` : "Search this shelf…"} aria-label="Search within current list" />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label><label className="sort-field"><Settings2 size={16} /><select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort books"><option value="title">Title A–Z</option><option value="recent">Recent</option><option value="added">Date added</option><option value="publication">Publication status</option></select><ChevronDown size={14} /></label></div></div>
+          </>}<div className="library-toolbar"><div className="toolbar-right"><label className="tag-filter"><Tag size={16} /><select aria-label="Filter novels by tag" value={selectedTag} onChange={(e) => browseTag(e.target.value)}><option value="">All tags</option>{availableTags.map(({tag, count}) => <option key={tag} value={tag}>{tag} ({count})</option>)}</select><ChevronDown size={14} /></label><label className="search-field"><Search size={17} /><input value={query} onChange={(e) => changeQuery(e.target.value)} placeholder={selectedCollection ? `Search ${selectedCollection.name}…` : selectedTag ? `Search ${displayTag} novels…` : "Search this shelf…"} aria-label="Search within current list" />{query && <button aria-label="Clear search" onClick={() => changeQuery('')}><X size={14} /></button>}</label><label className="sort-field"><Settings2 size={16} /><select value={sort} onChange={(e) => changeSort(e.target.value as Sort)} aria-label="Sort books"><option value="title">Title A–Z</option><option value="recent">Recent</option><option value="added">Date added</option><option value="publication">Publication status</option></select><ChevronDown size={14} /></label></div></div>
 
             <div ref={catalogueTop} tabIndex={-1} className="catalogue-page-anchor">{catalogueControls('top')}</div>
             {visible.length ? <div className="book-grid">{rendered.map((book) => <article className="book-tile" key={book.id}><a className="cover-button" href={novelRoutes.get(book.id) ?? namedNovelUrl(book, allBooks)}

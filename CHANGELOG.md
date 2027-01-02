@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Reader: reload, browser Back and signing in again resume the saved position; a chapter link opened on purpose still opens that chapter. An inexact position is no longer saved while the exact one is being opened.
+- Reader: Next and Previous reach files missing from the contents list, chapters that share a file, and files with the same name in different folders. Arrow keys and Escape work after clicking in the book, and the chapter picker takes and returns focus.
+- Offline: reconnecting after an offline start keeps the reader open, also when the sign-in has expired or the server cannot be reached.
+- Sync: the reading position is uploaded when you leave the reader or hide the page, as well as every minute. Completing a Trying out novel also synchronises its shelf.
+- Sign-in: a Hugging Face timeout, rate limit or server error during renewal returns HTTP 503 and keeps the session; a refused renewal still returns 401.
+- Library: Start reading and Save offline show progress, one EPUB download is shared, and leaving cancels a pending open. Importing a hosted novel stores its EPUB on the device. Sort and shelf search survive Back, and an unknown novel link says so.
 - Reader: a chapter that fails to open now offers Try again and Back to chapter. Escape closes Contents and Appearance.
 - Sign-in: an expired session shows a slim Sign in again notice without closing the reader or library; HTTP 403 is still reported as a permission problem.
 - CI: upload the checked production build before installing browser test tooling, pin Wrangler in Verify, and check the exact `img-src` photo source.
