@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import ePub from 'epubjs';
 import {
   ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, List, Minus,
@@ -130,6 +130,17 @@ function anchorTop(viewport: HTMLElement | null, fragment: string): number {
   return frame.getBoundingClientRect().top - view.getBoundingClientRect().top + (anchor?.getBoundingClientRect().top || 0);
 }
 
+function keepFocusInside(event: ReactKeyboardEvent<HTMLElement>) {
+  const dialog = event.currentTarget;
+  const controls = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
+  const first = controls[0], last = controls[controls.length - 1];
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+    event.preventDefault(); last?.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault(); first?.focus();
+  }
+}
+
 export default function Reader({ book, epub, settings, onSettings, onBack, collections, onBrowseLibrary, onNovelDetails, onProgress, initialChapterHref, initialChapterNumber, onChapterChange, sessionNotice }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const bookRef = useRef<any>(null);
@@ -157,6 +168,9 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
   const [chapterPickerOpen, setChapterPickerOpen] = useState(false);
   const [chapterSearch, setChapterSearch] = useState('');
   const pickerListRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLElement>(null);
+  const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const handleKeyRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
   const [chapterScrollIndex, setChapterScrollIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -261,6 +275,8 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
             for (const type of ['scroll', 'wheel', 'pointerdown', 'keydown', 'touchstart']) {
               doc.addEventListener(type, activity, { capture: true, passive: true });
             }
+            // Keys pressed inside the EPUB frame never reach the app's document.
+            doc.addEventListener('keydown', event => handleKeyRef.current(event));
           }
 
           if (!doc.querySelector('style[data-taiyou-hide-empty-embeds]')) {
@@ -512,15 +528,27 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         setChapterPickerOpen(false);
         return;
       }
+      // Leave browser shortcuts such as Alt+Left (Back) alone.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const node = event.target as HTMLElement | null;
-      if (node && (node.tagName === 'INPUT' || node.tagName === 'SELECT' || node.tagName === 'BUTTON' || node.isContentEditable)) return;
+      const control = node?.tagName === 'BUTTON' && !node.closest('.reader-chapter-footer');
+      if (node && (node.tagName === 'INPUT' || node.tagName === 'SELECT' || control || node.isContentEditable)) return;
       if (panel || chapterPickerOpen) return;
       if (event.key === 'ArrowRight') { event.preventDefault(); void turn('next'); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); void turn('prev'); }
     }
+    handleKeyRef.current = handleKey;
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
   }, [panel, chapterPickerOpen, turn]);
+
+  // Before paint, so an element that takes focus as the picker closes keeps it.
+  useLayoutEffect(() => {
+    if (!chapterPickerOpen) return;
+    // Not the search field: that would open the keyboard over the list on phones.
+    pickerRef.current?.focus();
+    return () => pickerTrigger.current?.focus();
+  }, [chapterPickerOpen]);
 
   useEffect(() => {
     // EPUB.js owns its iframe dimensions. Resizing the CSS container alone is
@@ -634,7 +662,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
           <ChevronLeft size={19} /><span>Previous chapter</span>
         </button>
         <button type="button" className="reader-footer-jump" aria-label="Jump to chapter"
-          aria-haspopup="dialog" aria-expanded={chapterPickerOpen}
+          ref={pickerTrigger} aria-haspopup="dialog" aria-expanded={chapterPickerOpen}
           disabled={loading || moving || !!error || !chapters.length} onClick={openChapterPicker}>
           <span>{currentChapterIndex >= 0
             ? `${displayedChapterIndex} / ${displayedChapterCount} · ${chapters[currentChapterIndex].label}`
@@ -653,7 +681,10 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         if (event.target === event.currentTarget) setChapterPickerOpen(false);
       }}>
         <section className="reader-chapter-picker" role="dialog" aria-modal="true" aria-label="Choose chapter"
-          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setChapterPickerOpen(false); } }}>
+          ref={pickerRef} tabIndex={-1} onKeyDown={event => {
+            if (event.key === 'Escape') { event.stopPropagation(); setChapterPickerOpen(false); }
+            if (event.key === 'Tab') keepFocusInside(event);
+          }}>
           <header className="reader-chapter-picker-header">
             <div>
               <h2>Chapter navigation</h2>

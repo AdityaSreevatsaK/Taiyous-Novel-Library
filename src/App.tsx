@@ -738,27 +738,33 @@ export default function App() {
     setNotice(null);
     let added = 0;
     let duplicate = 0;
+    let saved = 0;
     let published = 0;
     const failures: string[] = [];
     try {
-      const existing = new Set(booksRef.current.map(book => book.id));
+      // A hosted novel can be listed without its EPUB being on this device.
+      const downloaded = new Set(await getCachedEpubIds());
+      const known = new Map([...await getBooks(), ...booksRef.current].map(book => [book.id, book]));
       for (const file of selected) {
         try {
           const imported = await prepareImport(file);
           const { metadata, epub } = imported;
-          const alreadyLocal = existing.has(metadata.id);
-          if (!alreadyLocal) {
-            await saveBook(metadata, epub);
-            existing.add(metadata.id);
-            added++;
-          } else duplicate++;
+          const existing = known.get(metadata.id);
+          if (downloaded.has(metadata.id)) duplicate++;
+          else {
+            // Keep the existing record: it holds reading progress and notes.
+            await saveBook(booksRef.current.find(book => book.id === metadata.id) || existing || metadata, epub);
+            downloaded.add(metadata.id);
+            known.set(metadata.id, existing || metadata);
+            if (existing) saved++; else added++;
+          }
           if (cloudRepo && cloudSession) {
             // Cloud is the same private data folder regardless of which device
             // initiated the upload. A ZIP archive and extracted EPUB both go in.
             try {
               const result = await uploadNovelToCloud(cloudRepo, cloudSession, file, imported);
               if (result === 'added') published++;
-              const current = booksRef.current.find(book => book.id === metadata.id) || metadata;
+              const current = booksRef.current.find(book => book.id === metadata.id) || existing || metadata;
               const hasLocalNotes = !!(current.shelfStatus || current.personalRating ||
                 current.personalReview?.trim() || current.personalTags?.length || current.userDescription);
               await updateBook({
@@ -781,15 +787,15 @@ export default function App() {
       booksRef.current = visible;
       setBooks(visible);
       setCachedEpubIds(cachedIds);
-      if (added || duplicate || published) {
-        const localText = `${added} newly imported, ${duplicate} already on this device.`;
+      if (added || duplicate || saved || published) {
+        const localText = `${added} newly imported, ${saved ? `${saved} saved for offline use, ` : ''}${duplicate} already on this device.`;
         const remoteText = cloudRepo && cloudSession
           ? ` ${published} uploaded to the private cloud library.`
           : ' Local import only. Connect Hugging Face Cloud to publish novels for your other devices.';
         setNotice(localText + remoteText);
       }
       if (failures.length) setError(failures.slice(0, 3).join(' | ') + (failures.length > 3 ? ` (+${failures.length - 3} more)` : ''));
-      if (cloudRepo && cloudSession && (published || duplicate)) await refreshCloud(cloudRepo, cloudSession);
+      if (cloudRepo && cloudSession && (published || duplicate || saved)) await refreshCloud(cloudRepo, cloudSession);
     } catch (reason) { setError(`Unable to save novels: ${String(reason)}`); }
     finally {
       setImporting(false);
@@ -1044,41 +1050,6 @@ export default function App() {
     return () => { cancelled = true; clearTimeout(handle); };
   }, [detailsId, readingId, cachedEpubIds]);
 
-  const markNovelCompleted = useCallback(async (bookId: string) => {
-    const current = booksRef.current.find(book => book.id === bookId);
-    if (!current) throw new Error('Novel no longer exists');
-    if (isOngoingNovel(current)) throw new Error('This novel is still ongoing. Reaching its latest chapter means Caught up, not Finished.');
-    if (current.completedAt) return;
-    const updatedAt = Math.max(Date.now(), (current.progressUpdatedAt || 0) + 1);
-    const updated: LibraryBook = { ...current, progress:100, completedAt:updatedAt, progressUpdatedAt:updatedAt,
-      pendingProgressSync:!!current.cloud, shelfStatus:undefined };
-    await updateBook(updated);
-    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
-    setBooks(booksRef.current);
-    if (updated.cloud && cloudSession && cloudRepo) {
-      const entry = findCloudEntryForBook([...cloudEntries.current.values()], updated);
-      if (!entry) throw new Error('Marked as completed locally; remote novel is not listed for cloud sync.');
-      try {
-        const result = await syncReadingRecord(cloudRepo, cloudSession, entry.id, updated);
-        const latest = booksRef.current.find(book => book.id === bookId);
-        if (latest?.progressUpdatedAt === updatedAt) {
-          const synced = { ...latest,
-            progressCloudRevision: result.progressCloudRevision,
-            progressSyncConflict: result.progressSyncConflict,
-            pendingProgressSync: result.pendingProgressSync };
-          await updateBook(synced);
-          booksRef.current = booksRef.current.map(book => book.id === bookId ? synced : book);
-          setBooks(booksRef.current);
-        }
-        if (result.progressSyncConflict) {
-          setLastSyncError('Completion was saved locally; the cloud position conflicts with another device.');
-        }
-      } catch (reason) {
-        throw new Error('Marked as completed on this device. Cloud progress will retry: ' + String(reason));
-      }
-    }
-  }, [cloudRepo, cloudSession]);
-
   // All personal annotations share the existing private revision-safe notes
   // record. Save locally first, retaining edits if offline or a conflict occurs.
   const savePrivateNotes = useCallback(async (bookId: string, changes: Partial<Pick<LibraryBook,
@@ -1121,6 +1092,49 @@ export default function App() {
       throw new Error('Saved on this device, but cloud synchronisation is pending: ' + String(error));
     }
   }, [cloudRepo, cloudSession]);
+
+  const markNovelCompleted = useCallback(async (bookId: string) => {
+    let current = booksRef.current.find(book => book.id === bookId);
+    if (!current) throw new Error('Novel no longer exists');
+    if (isOngoingNovel(current)) throw new Error('This novel is still ongoing. Reaching its latest chapter means Caught up, not Finished.');
+    if (current.completedAt) return;
+    // Trying out is part of the synced notes, so leaving it needs its own upload.
+    // A failed upload stays pending and must not stop the completion.
+    let shelfFailure: unknown;
+    if (current.shelfStatus === 'trying') {
+      await savePrivateNotes(bookId, { shelfStatus: undefined }).catch(reason => { shelfFailure = reason; });
+      current = booksRef.current.find(book => book.id === bookId) ?? current;
+    }
+    const updatedAt = Math.max(Date.now(), (current.progressUpdatedAt || 0) + 1);
+    const updated: LibraryBook = { ...current, progress:100, completedAt:updatedAt, progressUpdatedAt:updatedAt,
+      pendingProgressSync:!!current.cloud, shelfStatus:undefined };
+    await updateBook(updated);
+    booksRef.current = booksRef.current.map(book => book.id === bookId ? updated : book);
+    setBooks(booksRef.current);
+    if (updated.cloud && cloudSession && cloudRepo) {
+      const entry = findCloudEntryForBook([...cloudEntries.current.values()], updated);
+      if (!entry) throw new Error('Marked as completed locally; remote novel is not listed for cloud sync.');
+      try {
+        const result = await syncReadingRecord(cloudRepo, cloudSession, entry.id, updated);
+        const latest = booksRef.current.find(book => book.id === bookId);
+        if (latest?.progressUpdatedAt === updatedAt) {
+          const synced = { ...latest,
+            progressCloudRevision: result.progressCloudRevision,
+            progressSyncConflict: result.progressSyncConflict,
+            pendingProgressSync: result.pendingProgressSync };
+          await updateBook(synced);
+          booksRef.current = booksRef.current.map(book => book.id === bookId ? synced : book);
+          setBooks(booksRef.current);
+        }
+        if (result.progressSyncConflict) {
+          setLastSyncError('Completion was saved locally; the cloud position conflicts with another device.');
+        }
+      } catch (reason) {
+        throw new Error('Marked as completed on this device. Cloud progress will retry: ' + String(reason));
+      }
+    }
+    if (shelfFailure) throw new Error('Marked as completed. Its move out of Trying out is not synchronised yet: ' + String(shelfFailure));
+  }, [cloudRepo, cloudSession, savePrivateNotes]);
 
   const savePersonalTags = useCallback(async (bookId: string, tags: string[]) => {
     const current = booksRef.current.find(book => book.id === bookId);
@@ -1741,6 +1755,9 @@ export default function App() {
   // CFI position. Addresses the reader wrote itself resume that position.
   // Current chapter changes are written with replaceState, so routine
   // scrolling never floods the browser history with hundreds of entries.
+  // A renamed novel stays open by ID although its old address no longer matches.
+  const novelNotFound = libraryReady && !activeBook && !detailBook && /^\/(?:novels|book)\//.test(window.location.pathname) &&
+    !resolveNovelRoute(parseLibraryRoute(window.location.pathname), books);
   const requestedChapter = requestedReaderChapter(window.location.pathname, window.history.state);
   const readerOpen = libraryReady && !!activeBook && readerFile?.id === activeBook.id;
   const reconnecting = openedOffline && !cloudSession && online;
@@ -1764,6 +1781,14 @@ export default function App() {
         <div className="library-bootstrap-mark" aria-hidden="true">✦</div>
         <strong>Taiyou's Novel Library</strong>
         <span>{cloudSession ? 'Checking your private catalogue…' : 'Opening your library…'}</span>
+      </main>
+    ) : novelNotFound ? (
+      <main className={`library-bootstrap theme-${settings.theme}`}>
+        <strong>Novel not found</strong>
+        <span role="status">{verifiedCloudCatalogue.current
+          ? 'No novel in your library matches this link. It may have been renamed or removed.'
+          : 'No novel on this device matches this link. Your full private library is not loaded, so it may still be there.'}</span>
+        <button type="button" className="primary-button" onClick={() => navigate('/library')}>Browse all books</button>
       </main>
     ) : activeBook && readerFile?.id !== activeBook.id ? (
       <div className={`reader-route-loading theme-${settings.theme}`} role="status">
