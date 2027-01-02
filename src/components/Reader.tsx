@@ -130,6 +130,14 @@ function anchorTop(viewport: HTMLElement | null, fragment: string): number {
   return frame.getBoundingClientRect().top - view.getBoundingClientRect().top + (anchor?.getBoundingClientRect().top || 0);
 }
 
+/** EPUB.js measures an anchor or position before the reader's styles are applied
+ * to a newly loaded file, so it can stop far from it. Showing the same target
+ * again, now that the file is laid out, moves to the exact place. */
+async function displayTarget(renderer: any, target: string | undefined): Promise<void> {
+  await renderer.display(target);
+  if (target && (target.includes('#') || target.startsWith('epubcfi('))) await renderer.display(target);
+}
+
 function keepFocusInside(event: ReactKeyboardEvent<HTMLElement>) {
   const dialog = event.currentTarget;
   const controls = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
@@ -450,12 +458,12 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
         }
         const resumeFallback = modeFallback || plan.fallback;
         try {
-          await renderer.display(target);
+          await displayTarget(renderer, target);
         } catch (previousPositionError) {
           if (cancelled) return;
           if (target && target !== resumeFallback) {
             setPositionNotice('The saved exact position could not be opened. Resumed at an available chapter.');
-            await renderer.display(resumeFallback);
+            await displayTarget(renderer, resumeFallback);
           } else throw previousPositionError;
         }
         if (!cancelled) { requestedTarget.current = null; setLoading(false); }
@@ -513,7 +521,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     setMoving(true);
     requestedTarget.current = href;
     try {
-      await renditionRef.current.display(href);
+      await displayTarget(renditionRef.current, href);
       requestedTarget.current = null;
     } catch (reason) {
       fail(`Could not open ${direction === 'next' ? 'next' : 'previous'} chapter: ${String(reason)}`);
@@ -583,7 +591,7 @@ export default function Reader({ book, epub, settings, onSettings, onBack, colle
     openedStop.current = stops.findIndex(stop => stop.href === href);
     setMoving(true);
     requestedTarget.current = href;
-    try { await renditionRef.current.display(href); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
+    try { await displayTarget(renditionRef.current, href); requestedTarget.current = null; setPanel(null); setChapterPickerOpen(false); return true; }
     catch (reason) { fail(`Could not open chapter: ${String(reason)}`); return false; }
     finally { setMoving(false); }
   }
