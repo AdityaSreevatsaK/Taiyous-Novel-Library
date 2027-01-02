@@ -3,7 +3,7 @@
 **Evidence reconciled:** 2 January 2027.\
 **Repository:** AdityaSreevatsaK/Taiyous-Novel-Library (public source; private HF Dataset).  
 **Production:** https://taiyous-novel-library.pages.dev; Cloudflare Pages + Functions; `master`.  
-**Audited deployed base master:** `028e7bda8393391cc3c1df5a6603c93bc401b017` ([#185](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/185)).
+**Audited deployed base master:** `31a44362cc8116c7ae1230f6745b435cb66e28ed` ([#184](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/pull/184)).
 
 This is dated evidence, not live telemetry. Follow [AGENTS.md](../AGENTS.md) before substantial tasks. Older snapshots remain in [Git history](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/blob/b04bcb3fb0ec7f38223bc4739753becc6d25fa0a/docs/PROJECT_STATE.md).
 
@@ -11,13 +11,13 @@ This is dated evidence, not live telemetry. Follow [AGENTS.md](../AGENTS.md) bef
 
 | Gate | Result |
 | --- | --- |
-| Master Verify | Passed [53280571992](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280571992) on `028e7bda`; the reader preview and dialogue latency jobs and the optional screenshot step were skipped |
-| CodeQL | Passed [53280572034](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280572034) on `028e7bda` |
-| Real disposable HF / two-browser integration | Passed [53280572059](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280572059) on `028e7bda`; execution step succeeded, blocked-secret gate skipped |
-| Automatic dispatcher | Passed [53280958178](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280958178) on `028e7bda` |
-| Deploy Application | Passed [53280969011](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280969011) on `028e7bda`; the offline reload check, Cloudflare publication, public OAuth metadata check and anonymous private API rejection steps succeeded |
-| Live site, read-only check | On 2 January 2027 the home page returned 200, anonymous `/api/library` returned 401, and the live script contained the #185 reader-history code |
-| Code and secret scanning | No open alerts on 23 December 2026; not rechecked for #185 |
+| Master Verify | Passed [53288193620](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53288193620) on `31a44362`; the reader preview and dialogue latency jobs and the optional screenshot step were skipped |
+| CodeQL | Passed [53288193783](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53288193783) on `31a44362` |
+| Real disposable HF / two-browser integration | Passed [53288193856](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53288193856) on `31a44362`; execution step succeeded, blocked-secret gate skipped |
+| Automatic dispatcher | Passed [53288603374](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53288603374) on `31a44362` |
+| Deploy Application | Passed [53288614344](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53288614344) on `31a44362`; the offline reload check, Cloudflare publication, public OAuth metadata check and anonymous private API rejection steps succeeded |
+| Live site, read-only check | On 2 January 2027, after the `31a44362` deployment, the home page returned 200 and anonymous `/api/library` returned 401 |
+| Code and secret scanning | No open alerts on 23 December 2026; not rechecked for #183–#186 |
 | Owner production acceptance | Pending, including #175, #178 and #185; not implied by CI or isolated integration |
 
 Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) and three failing bulk GETs (~9 seconds combined), before #171 publication. After #171, the owner reported repeated successful bulk requests. #175 addresses repeated reads and foreground overhead; the original 502 cause, current owner dataset mode and actual request/latency reduction remain unverified. The 2 January 2027 update used repository contents, GitHub results and the read-only live check above. Real sign-in, a physical phone, two-device sync on real devices, and encrypted backup and restore were not tested.
@@ -69,7 +69,10 @@ Owner screenshots on 20 December showed successful catalogue retrieval (778 ms) 
 | #180 | Retention keeps `idle` deployments that Cloudflare marks as skipped; at `0dd28161`, Verify [51145911724](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51145911724), CodeQL [51145911651](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51145911651) and deploy [51146571147](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51146571147) passed |
 | #181 | Housekeeping documentation; at `d01abcea`, Verify [51261545349](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51261545349), CodeQL [51261544996](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51261544996) and deploy [51262108381](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/51262108381) passed |
 | #182 | Release evidence update for #181, merged at `15a9f0d2` |
-| #185 | Saved reading place, reading order, offline reconnect, sign-in renewal and library fixes; no stored format or dependency change; merged 2 January 2027 at `028e7bda`; gates above; owner acceptance pending |
+| #185 | Saved reading place, reading order, offline reconnect, sign-in renewal and library fixes; no stored format or dependency change; merged 2 January 2027 at `028e7bda`; Verify [53280571992](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280571992), CodeQL [53280572034](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280572034), disposable HF [53280572059](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280572059) and deploy [53280969011](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53280969011) passed; owner acceptance pending |
+| #186 | Release evidence update for #185, merged at `05fa01ec` |
+| #183 | Dependabot: CodeQL action 4.39.5 to 4.39.7; at `bbe164ce`, Verify [53286323258](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53286323258), CodeQL [53286323315](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53286323315) and deploy [53286733648](https://github.com/AdityaSreevatsaK/Taiyous-Novel-Library/actions/runs/53286733648) passed |
+| #184 | Dependabot: 33 npm minor and patch updates, including `@huggingface/hub` 2.19.0; no application source change; merged at `31a44362`; gates above |
 
 ## Roadmap and open gates
 
